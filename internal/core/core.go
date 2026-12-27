@@ -12,6 +12,14 @@ import (
 // ErrNotRunning is returned by operations that need a running core.
 var ErrNotRunning = errors.New("core is not running")
 
+// ErrTUNOtherAccount: enhanced mode (TUN) already runs for another account
+// on this computer (Windows), and only one can have it on at a time.
+var ErrTUNOtherAccount = errors.New("enhanced mode is on for another account on this computer")
+
+// TUNOtherAccountCode names ErrTUNOtherAccount between the Linker Helper
+// and Linker (core/remote).
+const TUNOtherAccountCode = "tun.other_account"
+
 type userTestKey struct{}
 
 // UserTest marks a Test the user asked for (a speed test on a page or

@@ -204,6 +204,28 @@ are in [design-windows-all-users.md](design-windows-all-users.md).
   refused, the installed file matches the release's `SHA256SUMS`, and
   the replaced version is kept (`scripts/windows-allusers/release-update.ps1`).
 
+### Several people signed in at once
+
+Each person signed in runs their own Linker, with their own profile,
+whether Linker is installed for everyone or per person.
+
+- **Ports:** Linker's control port moves to a free one when it is taken.
+  A profile made on first start takes the first free proxy port from
+  7890 (and browser port from 7900), so a second person's Linker starts
+  without a port clash; an existing profile keeps its ports.
+- **The proxy port is shared:** it listens on `127.0.0.1`, and other
+  accounts on this computer can use it too. Proxy authentication would
+  limit it to one account, but the Windows system proxy cannot send it.
+- **System proxy:** a per-person setting, so each person's points at
+  their own Linker.
+- **Enhanced mode:** the virtual adapter and routes are the computer's,
+  so only one account at a time can use it. While it is on for one
+  account, turning it on in another says "Enhanced mode is on for another
+  account on this computer. Turn it off there first." before anything
+  changes, and that Linker stays in normal mode. The Linker Helper
+  serves the account that installed it, and is not replaced for another
+  account while enhanced mode is on.
+
 ## Taskbar jump list
 
 Right-clicking Linker's taskbar button (or a pinned Linker) shows a jump list
