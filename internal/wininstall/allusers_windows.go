@@ -40,6 +40,12 @@ func ExitCode(err error) int {
 		return ExitNewerThere
 	case errors.Is(err, errUnsafeFolder):
 		return ExitUnsafeFolder
+	case errors.Is(err, update.ErrChecksum):
+		return ExitChecksum
+	case errors.Is(err, errNotNewer):
+		return ExitNotNewer
+	case errors.Is(err, errNoPrevious):
+		return ExitNoPrevious
 	}
 	return ExitFailed
 }

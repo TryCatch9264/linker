@@ -130,6 +130,35 @@ func dispatchMachineUninstall(args []string) (bool, int) {
 	return true, wininstall.ExitCode(err)
 }
 
+// dispatchUpdateStep is an elevated update step of Linker installed for
+// everyone: --apply-update, --rollback or --forget-previous, started by a
+// person's Linker (installAllUsersUpdate, allUsersInstall). It runs only
+// as the installed program, elevated, and reports only through its exit
+// code.
+func dispatchUpdateStep(args []string) (bool, int) {
+	if isPreview() {
+		return false, 0
+	}
+	a, err := wininstall.ParseUpdateArgs(args)
+	if a.Step == wininstall.NoUpdateStep {
+		return false, 0
+	}
+	if err != nil {
+		log.Printf("update for all users: %v", err)
+		return true, wininstall.ExitFailed
+	}
+	exe, err := os.Executable()
+	if err != nil || !elevation.IsElevated() || !wininstall.RunsForAllUsers(exe) {
+		return true, wininstall.ExitFailed
+	}
+	systemDLLsOnly()
+	err = wininstall.RunUpdateStep(a)
+	if err != nil {
+		log.Printf("update for all users: %v", err)
+	}
+	return true, wininstall.ExitCode(err)
+}
+
 // machineUninstall removes the all-users install (elevated), and with it
 // the app block's filters, as a per-user uninstall does. The Linker
 // Helper stays (docs/design-windows-all-users.md): another account's

@@ -117,6 +117,9 @@ type Config struct {
 	// InstallUpdate installs a downloaded, verified release file and
 	// restarts the app (the app sets it).
 	InstallUpdate func(path string) error
+	// Shared: the app is installed for every account of the computer;
+	// updates and going back ask for administrator rights (the app sets it).
+	Shared SharedInstall
 	// NoUpdates, when set, says why this build does not look for updates
 	// (a preview build).
 	NoUpdates string
@@ -304,6 +307,7 @@ type Service struct {
 	dockHook      func(hide bool)
 	helperSetup   api.HelperSetup
 	installUpdate func(path string) error
+	shared        SharedInstall
 	// rollingBack: one POST /v1/update/rollback at a time.
 	rollingBack sync.Mutex
 	// gatewayOn mirrors prof.GatewayOn() for readers that do not hold mu
@@ -587,7 +591,7 @@ func New(cfg Config) (*Service, error) {
 	if cfg.Core == nil {
 		return nil, errors.New("daemon: no core")
 	}
-	s := &Service{collectNetwork: cfg.NetworkAudit, home: cfg.Home, appExe: cfg.AppExe, installHelper: cfg.InstallHelper, helperReg: cfg.HelperRegistration, helperApprove: cfg.OpenHelperApproval, helperSetup: cfg.HelperSetup, installUpdate: cfg.InstallUpdate,
+	s := &Service{collectNetwork: cfg.NetworkAudit, home: cfg.Home, appExe: cfg.AppExe, installHelper: cfg.InstallHelper, helperReg: cfg.HelperRegistration, helperApprove: cfg.OpenHelperApproval, helperSetup: cfg.HelperSetup, installUpdate: cfg.InstallUpdate, shared: cfg.Shared,
 		noUpdates: cfg.NoUpdates, server: cfg.Server, updateAPI: cfg.UpdateAPI, core: cfg.Core, sys: cfg.SystemProxy, http: cfg.HTTPClient, subs: map[string]*subCache{}, logs: newLogRing(),
 		secrets: cfg.Secrets}
 	if cfg.ClaudeCode != "" {

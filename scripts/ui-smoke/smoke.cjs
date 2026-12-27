@@ -4131,6 +4131,40 @@ async function interactions(browser, base, api, shots) {
       }
     });
 
+    await step(page, problems, shots, "Settings › Update, installed for everyone: the shield, and a restart when another account updated", async () => {
+      // The update API is answered here: nothing is installed.
+      let cur;
+      const upd = (r) => r.fulfill({ json: cur });
+      await page.route("**/v1/update**", upd);
+      const open = async () => {
+        await page.goto(`${base}/#settings`);
+        await page.reload();
+        await page.locator("main [data-update]").waitFor();
+      };
+      try {
+        // Downloaded: installing shows the shield.
+        cur = { current: "v0.3.8", latest: "v0.3.9", newer: true, downloaded: true, can_install: true, needs_admin: true, asset: "Linker_v0.3.9_windows_amd64.exe", reminders: true };
+        await open();
+        await page.locator("main [data-update=downloaded] [data-needs-admin]").waitFor();
+
+        // Another account updated it: restart, not the update again.
+        cur = { current: "v0.3.8", latest: "v0.3.9", newer: false, installed: "v0.3.9", can_install: true, needs_admin: true, reminders: true };
+        await open();
+        await page.locator("main [data-update=installed] [data-restart-to-use]").waitFor();
+        await page.getByText("v0.3.9 is installed for everyone; restart Linker to use it").waitFor();
+
+        // The kept version: going back asks an administrator; no end date.
+        cur = { current: "v0.3.9", latest: "v0.3.9", newer: false, reminders: true, previous: { version: "v0.3.8", at: new Date().toISOString(), until: "0001-01-01T00:00:00Z", can_rollback: true, needs_admin: true } };
+        await open();
+        const row = page.locator("main [data-previous-version]");
+        await row.waitFor();
+        if ((await row.innerText()).includes("kept until")) throw new Error(`row: ${await row.innerText()}`);
+        if (!(await row.locator("[data-go-back] svg").count())) throw new Error("no shield on Go back");
+      } finally {
+        await page.unroute("**/v1/update**", upd);
+      }
+    });
+
     await step(page, problems, shots, "Settings › Install for everyone (Windows): asks first, sends the request, and says so when installed", async () => {
       // The app's answers are given here: nothing is installed.
       let scope = "user";
