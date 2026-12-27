@@ -4,9 +4,12 @@ package wininstall
 
 import (
 	"crypto/sha256"
+	"crypto/x509"
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -162,4 +165,23 @@ func TestApplyUpdateRefusesUnsafeStaging(t *testing.T) {
 		t.Errorf("program holds %q", got)
 	}
 	_ = os.RemoveAll(m.StagingDir())
+}
+
+// TestSumsClientTrustsMachineRootsOnly: the client that fetches
+// SHA256SUMS trusts the computer's root stores only, so a server whose
+// certificate no such root signed is refused.
+func TestSumsClientTrustsMachineRootsOnly(t *testing.T) {
+	roots, err := machineRoots()
+	if err != nil {
+		t.Fatalf("machineRoots: %v", err)
+	}
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Write([]byte("sums"))
+	}))
+	defer srv.Close()
+	_, err = sumsClient(nil, roots).Get(srv.URL)
+	var unknown x509.UnknownAuthorityError
+	if !errors.As(err, &unknown) {
+		t.Fatalf("a server no machine root signed: %v", err)
+	}
 }

@@ -176,8 +176,11 @@ are in [design-windows-all-users.md](design-windows-all-users.md).
     administrator rights.
   - That step copies the update into its own admin-only
     `%ProgramData%\Linker\App\staging`, checks that copy against the
-    release's `SHA256SUMS`, which it fetches itself (through the person's
-    Linker first, then directly), and installs only a newer version.
+    release's `SHA256SUMS`, which it fetches itself, and installs only a
+    newer version. It fetches directly, or through the person's Linker
+    when GitHub is not reachable directly. Either way it trusts only
+    the computer's root certificates (LocalMachine ROOT and AuthRoot), not
+    ones an account added for itself.
   - It replaces the program while it runs and reports only an exit code
     (6 checksum mismatch, 7 not newer); the person's Linker then restarts
     from the new program.

@@ -3,7 +3,10 @@
 package wininstall
 
 import (
+	"bytes"
 	"context"
+	"crypto/tls"
+	"crypto/x509"
 	"errors"
 	"fmt"
 	"net/http"
@@ -12,6 +15,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"time"
+	"unsafe"
 
 	"github.com/Microsoft/go-winio"
 	"golang.org/x/sys/windows"
@@ -208,14 +212,20 @@ func replaceKeeping(l Layout, staged, have, to string) error {
 	return nil
 }
 
-// fetchSums fetches release version's SHA256SUMS over HTTPS: through the
-// person's Linker first when given, then directly.
+// fetchSums fetches release version's SHA256SUMS over HTTPS: directly
+// first, then through the person's Linker when given. Either way the
+// server must prove it is GitHub to a root in the computer's own stores
+// (machineRoots), so the route, which the person controls, cannot change
+// what is trusted.
 func fetchSums(version, proxy string) ([]byte, error) {
-	var clients []*http.Client
-	if proxy != "" {
-		clients = append(clients, sumsClient(&url.URL{Scheme: "http", Host: proxy}))
+	roots, err := machineRoots()
+	if err != nil {
+		return nil, fmt.Errorf("the computer's root certificates: %w", err)
 	}
-	clients = append(clients, sumsClient(nil))
+	clients := []*http.Client{sumsClient(nil, roots)}
+	if proxy != "" {
+		clients = append(clients, sumsClient(&url.URL{Scheme: "http", Host: proxy}, roots))
+	}
 	var errs []error
 	for _, c := range clients {
 		ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
@@ -229,14 +239,15 @@ func fetchSums(version, proxy string) ([]byte, error) {
 	return nil, errors.Join(errs...)
 }
 
-// sumsClient is an HTTPS client, through proxy when set, that follows
-// only HTTPS redirects.
-func sumsClient(proxy *url.URL) *http.Client {
+// sumsClient is an HTTPS client, through proxy when set, that trusts only
+// roots and follows only HTTPS redirects.
+func sumsClient(proxy *url.URL, roots *x509.CertPool) *http.Client {
 	tr := http.DefaultTransport.(*http.Transport).Clone()
 	tr.Proxy = nil
 	if proxy != nil {
 		tr.Proxy = http.ProxyURL(proxy)
 	}
+	tr.TLSClientConfig = &tls.Config{RootCAs: roots, MinVersion: tls.VersionTLS12}
 	return &http.Client{
 		Timeout:   45 * time.Second,
 		Transport: tr,
@@ -250,4 +261,46 @@ func sumsClient(proxy *url.URL) *http.Client {
 			return nil
 		},
 	}
+}
+
+// machineRoots are the root certificates of the computer (LocalMachine
+// ROOT and AuthRoot), which only administrators change. Go's default
+// verifier on Windows also trusts the current account's own roots
+// (CurrentUser\Root), which that account can add to without
+// administrator rights; with RootCAs set, Go checks against this pool
+// alone.
+func machineRoots() (*x509.CertPool, error) {
+	pool := x509.NewCertPool()
+	n := 0
+	for _, name := range []string{"ROOT", "AuthRoot"} {
+		p, err := windows.UTF16PtrFromString(name)
+		if err != nil {
+			return nil, err
+		}
+		store, err := windows.CertOpenStore(windows.CERT_STORE_PROV_SYSTEM, 0, 0,
+			windows.CERT_SYSTEM_STORE_LOCAL_MACHINE|windows.CERT_STORE_READONLY_FLAG|windows.CERT_STORE_OPEN_EXISTING_FLAG, uintptr(unsafe.Pointer(p)))
+		if err != nil {
+			if name == "ROOT" {
+				return nil, err
+			}
+			continue
+		}
+		var cc *windows.CertContext
+		for {
+			cc, err = windows.CertEnumCertificatesInStore(store, cc)
+			if err != nil || cc == nil {
+				break
+			}
+			der := unsafe.Slice(cc.EncodedCert, cc.Length)
+			if cert, err := x509.ParseCertificate(bytes.Clone(der)); err == nil {
+				pool.AddCert(cert)
+				n++
+			}
+		}
+		windows.CertCloseStore(store, 0)
+	}
+	if n == 0 {
+		return nil, errors.New("no root certificates in the computer's stores")
+	}
+	return pool, nil
 }
