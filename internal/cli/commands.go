@@ -3110,14 +3110,14 @@ func init() {
 			},
 		},
 		{
-			Noun: "sysproxy", Verb: "enable", Summary: "point the OS HTTP/HTTPS/SOCKS proxy at Linker (macOS, Windows)", DryRun: true,
+			Noun: "sysproxy", Verb: "enable", Summary: "point the OS HTTP/HTTPS/SOCKS proxy at Linker (macOS, Windows); on macOS this applies to every account on the computer", DryRun: true,
 			Run: func(ctx context.Context, e *Env) (any, error) {
 				return do[api.Change](ctx, e, http.MethodPost, "/v1/system-proxy", api.SystemProxyRequest{Enabled: true, DryRun: dry(e)})
 			},
 			Human: humanChange,
 		},
 		{
-			Noun: "sysproxy", Verb: "disable", Summary: "turn the OS proxy off", DryRun: true,
+			Noun: "sysproxy", Verb: "disable", Summary: "turn the OS proxy off (on macOS for every account on the computer)", DryRun: true,
 			Run: func(ctx context.Context, e *Env) (any, error) {
 				return do[api.Change](ctx, e, http.MethodPost, "/v1/system-proxy", api.SystemProxyRequest{Enabled: false, DryRun: dry(e)})
 			},

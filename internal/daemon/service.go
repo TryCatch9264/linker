@@ -3144,6 +3144,9 @@ func (s *Service) UpdateSubscriptions(ctx context.Context, names []string) ([]ap
 			if err := s.saveSub(res.Name, c); err != nil {
 				return results, errorf(api.CodeInternal, "", "%v", err)
 			}
+		} else if errors.Is(ctx.Err(), context.Canceled) {
+			// Linker quit or the caller left during the update: that says
+			// nothing about the provider, and is no failure to count.
 		} else {
 			// Keep the cached nodes; remember the failure for backing off.
 			old := s.loadSub(res.Name)
