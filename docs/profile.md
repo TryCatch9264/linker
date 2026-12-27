@@ -118,6 +118,7 @@ A sing-box JSON config, as the official sing-box apps take as a subscription, or
 | `ssh` | `ssh://user:pass@host:port` | `ssh` | password or private key, `host_key` pinning |
 | `snell` | — | `snell` | versions 4, 5 and 6; v5 connects with the v4 protocol (v5 servers accept it); `obfs: http`/`tls` with `obfs_host` (v4/v5) |
 | `socks`, `http` | `socks5://`, `http(s)://` | `socks5`, `http` | |
+| any of `socks`, `http`, `ssh`, `shadowsocks` over a DNS tunnel | `slipnet://` (SlipNet) | — | `dnstt` block, below |
 
 Naive (`naive+https://`) is reported as not supported yet: the core needs an extra native library for it.
 
@@ -250,13 +251,36 @@ AmneziaWG 3.x adds `header_protection_key` (a secret, masked and exported as a p
 
 An AmneziaWG line runs on Linker's own network stack, as WireGuard does, on every platform. It exports as Clash `amnezia-wg-option` (1.0 to 2.0 settings; 3.x settings have no Clash form). It has no share link and no sing-box export, since the official sing-box has no AmneziaWG.
 
+**DNS tunnel (DNSTT)**: a line whose connections travel in DNS queries and answers, for networks where nothing but DNS gets through (mobile "whitelist" shutdowns). The tunnel is [dnstt](https://www.bamsoftware.com/software/dnstt/) (David Fifield, public domain): the client sends its data in the names it asks for under a domain delegated to the tunnel's server, and the server answers in TXT records. It is slow (a few Mbit/s at best, often less) and easy to recognise, so use it when nothing else connects.
+
+The tunnel's server (`dnstt-server`) forwards every connection to one address, a SOCKS5, HTTP, SSH or Shadowsocks server. In Linker that is a line of one of those types with a `dnstt` block: the line runs over the tunnel, and its `server` and `port` are that address as the tunnel's server sees it (often `127.0.0.1`). They are never dialed from your device, and a name there is never looked up. The line's own authentication (a SOCKS5 password, an SSH key) works as usual, and an SSH or Shadowsocks line encrypts its traffic end to end inside the tunnel, which also encrypts it (Noise).
+
+```yaml
+  - name: RU tunnel
+    type: ssh
+    server: 127.0.0.1
+    port: 22
+    username: user
+    password: "..."
+    dnstt:
+      domain: t.example.com        # delegated (NS) to the tunnel's server
+      public_key: 0123...cdef      # the server's key, 64 hex digits (server.pub)
+      resolver: system             # default; or 1.1.1.1, udp://, tcp://, tls://, https://
+```
+
+`resolver` is the DNS server the queries go to. `system`, the default, is the network's own resolver: in a shutdown it is often the only one that answers. In enhanced mode on a computer, that is the resolver the network hands out (DHCP), since the system's points back at Linker; on phones it is the system's. A public resolver over UDP, TCP, TLS (DoT) or HTTPS (DoH) may be faster where it is reachable. A resolver given by name is looked up with the direct DNS server. The queries always go from your device to that resolver: never through a proxy, a `via` chain or the tunnel. A line over a DNS tunnel cannot go through another line (`via`): it refuses connections. A resolver that answers HTTP 429 (too many requests) makes the line pause for 10 seconds; other failures, briefly and longer each time.
+
+A tunnel opens on the line's first connection and closes after two minutes without one, so an unused line sends no queries. In enhanced mode on macOS and Linux it needs an updated Linker Helper; until then the line refuses connections. On iPhone and iPad the tunnel buffers less (128 KiB per connection), to stay within the system's memory limit for VPNs.
+
+**SlipNet** (Android and desktop) shares DNSTT profiles as `slipnet://` links, which Linker imports: a `dnstt` profile becomes a SOCKS5 line over the tunnel, a `dnstt_ssh` profile an SSH line (its SSH host, port, user and password). The resolver is the profile's DoH URL, or the first of its resolvers over UDP, TCP or TLS; SlipNet's own settings (local port, congestion control and so on) are left out. Other SlipNet profile types (NoizDNS, VayDNS, plain SSH or SOCKS, VLESS) and encrypted profiles (`slipnet-enc://`) are not imported. A line over a DNS tunnel has no share link or export (no other client Linker writes for reads it), and backups without credentials leave out its `public_key`.
+
 ## Sharing and exporting nodes
 
 A node's share link (`linker node share --name <node>`, the share button on the Policies page, MCP `share_node`) is written the way the importer reads it, so importing the link gives the same node. Whole exports (`linker node export`, the Export button, MCP `export_nodes`) come as Clash YAML, sing-box outbounds (plus `endpoints` for WireGuard) or a base64 list of share links.
 
 - **Secrets** (passwords, UUIDs, private and pre-shared keys) are placeholders such as `YOUR_PASSWORD` unless asked for (`--secrets`; in the app, "Include secrets" and a second confirmation). The result keeps its shape and still imports, ready to fill in. Files written with secrets get mode 0600. QR codes appear only with secrets, since a link with placeholders cannot be used.
 - **Subscription nodes** are marked (a comment in Clash, a note in the app and the CLI): better to give the other person the subscription itself. Subscription URLs are never exported.
-- **What a format cannot hold** is reported: Snell has no share-link format (export it as Clash); Clash has no Trojan without TLS; a WireGuard link holds one peer; AmneziaWG has no share link or sing-box form, and its 3.x settings have no Clash form; custom WebSocket headers, early data, VMess padding options, TUIC heartbeat and AnyTLS idle settings have no link form and are left out with a note.
+- **What a format cannot hold** is reported: Snell has no share-link format (export it as Clash); Clash has no Trojan without TLS; a WireGuard link holds one peer; AmneziaWG has no share link or sing-box form, and its 3.x settings have no Clash form; a line over a DNS tunnel has no export at all; custom WebSocket headers, early data, VMess padding options, TUIC heartbeat and AnyTLS idle settings have no link form and are left out with a note.
 
 ## DNS
 

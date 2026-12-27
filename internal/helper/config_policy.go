@@ -153,6 +153,9 @@ func helperConfigShape() *configShape {
 	outbounds["hysteria2"].fields["obfs"] = configObject("type password", nil)
 	outbounds[core.TypeXHTTP] = outbound("uuid")
 	outbounds[core.TypeXHTTP].fields["transport"] = xhttpTransport
+	// A DNS tunnel dials nothing itself: its queries go to a DNS server of
+	// the same config, named by tag.
+	outbounds[core.TypeDNSTT] = configObject("type tag domain public_key resolver", nil)
 	for _, typ := range strings.Fields("selector urltest linker-fallback linker-load-balance linker-smart") {
 		outbounds[typ] = configObject("type tag outbounds default url interval idle_timeout tolerance timeout strategy interrupt_exist_connections", nil)
 	}

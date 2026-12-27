@@ -7,7 +7,8 @@ TAGS ?= with_gvisor,with_quic,with_utls,with_wireguard,with_clash_api,with_dhcp,
 # The iOS Packet Tunnel: no Clash API (stats are counted in process) and no
 # DHCP DNS (iOS keeps the system resolver), plus sing-box's low-memory
 # buffers for the extension's ~50 MiB limit (docs/ios-plan.md).
-# with_low_memory also caps XHTTP's buffers (core/singbox xhttp_lowmem.go).
+# with_low_memory also caps XHTTP's and DNS tunnels' buffers (core/singbox
+# xhttp_lowmem.go, dnstt_lowmem.go).
 IOS_TAGS ?= with_gvisor,with_quic,with_utls,with_wireguard,with_low_memory,with_xhttp
 # Android's VpnService: the same, without the low-memory buffers (Android
 # sets no 50 MiB limit on it; docs/android-plan.md).
@@ -43,7 +44,7 @@ test:
 	# xray-core's XHTTP code has data races of its own, so its end-to-end
 	# tests skip under -race and run here without it.
 	go test -count=1 -tags "$(TAGS)" -run XHTTP ./internal/core/singbox
-	go test -count=1 -tags "$(TAGS),with_low_memory" -run XHTTP ./internal/core/singbox
+	go test -count=1 -tags "$(TAGS),with_low_memory" -run 'XHTTP|DNSTT' ./internal/core/singbox
 
 check: vet test
 

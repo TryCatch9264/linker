@@ -42,6 +42,26 @@ Linked with them, each under its own licence (in its module directory):
 `github.com/pires/go-proxyproto` (Apache-2.0) and `github.com/juju/ratelimit`
 (LGPL-3.0 with a static-linking exception).
 
+## dnstt (DNS tunnel lines)
+
+Every build links the client side of **dnstt** (`www.bamsoftware.com/git/dnstt.git`,
+v1.20260501.0, by David Fifield) to run lines over a DNS tunnel
+(`internal/dnstt`, `internal/core/singbox/dnstt.go`). Its `dns`, `noise` and
+`turbotunnel` packages are linked as published; `internal/dnstt` adapts its
+client (`dnstt-client/dns.go` and the session setup in `dnstt-client/main.go`),
+and `internal/dnstt/testserver`, which only tests build, is its server. dnstt is
+dedicated to the public domain under **CC0 1.0 Universal**
+(<https://creativecommons.org/publicdomain/zero/1.0/>).
+
+Linked with it, each under its own licence (in its module directory):
+`github.com/xtaci/kcp-go/v5` (MIT, Copyright (c) 2015 Daniel Fu),
+`github.com/xtaci/smux` (MIT, Copyright (c) 2016-2017 Daniel Fu),
+`github.com/flynn/noise` (BSD-3-Clause, Copyright (c) 2015 Prime Directive, Inc.),
+`github.com/klauspost/reedsolomon` (MIT, Copyright (c) 2015 Klaus Post),
+`github.com/templexxx/cpu` (BSD-3-Clause) and `github.com/templexxx/xorsimd`
+(MIT), Copyright (c) 2018-2019 Temple3x, and `github.com/pkg/errors`
+(BSD-2-Clause, Copyright (c) 2015 Dave Cheney).
+
 ## Wintun
 
 Windows enhanced mode creates its virtual network interface with Wintun.

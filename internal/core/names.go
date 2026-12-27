@@ -50,6 +50,10 @@ const (
 	// sing-box lacks: the embedded core runs it through Xray in the same
 	// process (core/singbox xhttp.go), in builds with the with_xhttp tag.
 	TypeXHTTP = "linker-xhttp"
+	// TypeDNSTT is a DNSTT tunnel, carried in DNS queries through one of
+	// the config's DNS servers (core/singbox dnstt.go). Another line dials
+	// through it.
+	TypeDNSTT = "linker-dnstt"
 
 	// Deferred DIRECT resolves only after the route matcher has chosen
 	// DIRECT.
@@ -94,8 +98,11 @@ const FeatureXHTTP = "xhttp"
 // server's certificate.
 const FeatureCertificatePin = "certificate_sha256"
 
+// FeatureDNSTT: the Helper runs TypeDNSTT lines.
+const FeatureDNSTT = "dnstt"
+
 // HelperFeatures are the features of this build's Helper.
-var HelperFeatures = append([]string{FeatureLimits, FeatureDeviceMAC, FeatureUnboundDial, FeatureSystemDNS, FeatureCertificatePin}, xhttpFeature...)
+var HelperFeatures = append([]string{FeatureLimits, FeatureDeviceMAC, FeatureUnboundDial, FeatureSystemDNS, FeatureCertificatePin, FeatureDNSTT}, xhttpFeature...)
 
 // Limit is a listener's speed limit in bytes per second, each direction
 // shared by all its connections (TCP and UDP); 0 is none. Down is toward
