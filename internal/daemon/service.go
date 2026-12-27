@@ -181,6 +181,10 @@ type state struct {
 	// HideMenuBarSpeed: the app's menu-bar icon shows no speed (an app
 	// preference, so not in the profile).
 	HideMenuBarSpeed bool `json:"hide_menu_bar_speed,omitempty"`
+	// MenuBarSpeedOnly: on macOS, the speed without the icon.
+	MenuBarSpeedOnly bool `json:"menu_bar_speed_only,omitempty"`
+	// MenuBarSpeedOneLine: on macOS, that speed on one line, not two.
+	MenuBarSpeedOneLine bool `json:"menu_bar_speed_one_line,omitempty"`
 	// ShowAtLogin: opened at login, the app shows its window (by default
 	// it starts silently in the tray). LightweightWindow: closing the
 	// window frees it. App preferences, so not in the profile.
@@ -1059,6 +1063,9 @@ func (s *Service) applyConfig(p *profile.Profile, dry bool, sm summary, backupRe
 			if safe {
 				return s.stopUnbuilt(ch, err)
 			}
+			if e := tunOtherAccount(err); e != nil {
+				return ch, e
+			}
 			return ch, actFirst(errorf(api.CodeUnavailable, "the profile was saved; run `linker core start` after fixing the cause", "reload: %v", err))
 		}
 		s.reselect()
@@ -1474,6 +1481,9 @@ func (s *Service) startLocked(req api.StartRequest) (api.Change, error) {
 	if err := s.startCore(cfg); err != nil {
 		s.lastErr = err.Error()
 		s.startIssue = nil
+		if e := tunOtherAccount(err); e != nil {
+			return api.Change{}, e
+		}
 		hint := "check that remote rule sets can be downloaded"
 		e := errorf(api.CodeUnavailable, hint, "%v", err)
 		if issue := portIssue(err.Error(), s.prof); issue != nil {

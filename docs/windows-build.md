@@ -183,9 +183,15 @@ are in [design-windows-all-users.md](design-windows-all-users.md).
     when GitHub is not reachable directly. Either way it trusts only
     the computer's root certificates (LocalMachine ROOT and AuthRoot), not
     ones an account added for itself.
-  - It replaces the program while it runs and reports only an exit code
-    (6 checksum mismatch, 7 not newer); the person's Linker then restarts
-    from the new program.
+  - It replaces the program while it runs and reports only an exit code;
+    the person's Linker then restarts from the new program. It checks the
+    versions first, since that needs neither the file nor the network:
+    7 when the update is not newer than the installed program (read from
+    its version resource). Then the file: 6 when it cannot be used (not
+    a regular file on a fixed local drive, such as a network path) or does
+    not match the checksum. 1 for anything else, such as a command line
+    without `--version vX.Y.Z` or an installed version that cannot be
+    read.
   - Other accounts keep running the old copy and see **Restart Linker**
     to use the new version, without downloading it again.
 - **Going back:** the version an update replaced is kept for everyone in
@@ -196,6 +202,35 @@ are in [design-windows-all-users.md](design-windows-all-users.md).
   installed is the one that replaced it and the copy matches
   `previous.json` (8 otherwise), and keeps the version it replaces in turn.
   Each person's profile choice when going back stays their own.
+- **Testing an update from a real release:** the workflow "Windows
+  all-users update from a real release" (run by hand, as it needs the
+  internet) installs a build of this tree for everyone, stamped as an
+  older version, and updates it to a published release with
+  `--apply-update`, checking a changed file and a network path are
+  refused, the installed file matches the release's `SHA256SUMS`, and
+  the replaced version is kept (`scripts/windows-allusers/release-update.ps1`).
+
+### Several people signed in at once
+
+Each person signed in runs their own Linker, with their own profile,
+whether Linker is installed for everyone or per person.
+
+- **Ports:** Linker's control port moves to a free one when it is taken.
+  A profile made on first start takes the first free proxy port from
+  7890 (and browser port from 7900), so a second person's Linker starts
+  without a port clash; an existing profile keeps its ports.
+- **The proxy port is shared:** it listens on `127.0.0.1`, and other
+  accounts on this computer can use it too. Proxy authentication would
+  limit it to one account, but the Windows system proxy cannot send it.
+- **System proxy:** a per-person setting, so each person's points at
+  their own Linker.
+- **Enhanced mode:** the virtual adapter and routes are the computer's,
+  so only one account at a time can use it. While it is on for one
+  account, turning it on in another says "Enhanced mode is on for another
+  account on this computer. Turn it off there first." before anything
+  changes, and that Linker stays in normal mode. The Linker Helper
+  serves the account that installed it, and is not replaced for another
+  account while enhanced mode is on.
 
 ## Taskbar jump list
 

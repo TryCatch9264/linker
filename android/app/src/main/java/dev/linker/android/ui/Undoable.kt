@@ -5,8 +5,8 @@ import dev.linker.android.ApiException
 import dev.linker.android.AppState
 import dev.linker.android.R
 import dev.linker.android.Status
+import dev.linker.android.linkerLang
 import dev.linker.android.placeOf
-import java.util.Locale
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
@@ -48,15 +48,8 @@ private fun spokenName(context: Context, state: AppState, status: Status, member
     if (member == status.autoMember) return context.getString(R.string.home_auto)
     if (member == "DIRECT" || member == "REJECT" || status.groups.any { it.name == member }) return member
     val r = state.regions[member]
-    val p = placeOf(member, lang(), r?.country, r?.city)
+    val p = placeOf(member, linkerLang(), r?.country, r?.city)
     return if (p.code.isEmpty()) status.label(member) else p.place
-}
-
-/** The language of place names: en, zh or zh-TW. */
-private fun lang(): String {
-    val l = Locale.getDefault()
-    if (l.language != "zh") return "en"
-    return if (l.script == "Hant" || l.country in listOf("TW", "HK", "MO")) "zh-TW" else "zh"
 }
 
 /** Removes a subscription (asked first), with Undo from the recovery point Linker saved just before. */
