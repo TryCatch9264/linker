@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"path/filepath"
 	"runtime"
 	"strings"
 	"unsafe"
@@ -255,4 +256,46 @@ func checkDescriptor(sd *windows.SECURITY_DESCRIPTOR, adminOnly, root bool) erro
 func trustedSID(s string) bool {
 	return s == "S-1-5-18" || s == "S-1-5-32-544" ||
 		s == "S-1-5-80-956008885-3418522649-1831038044-1853292631-2271478464"
+}
+
+// secureTree gives the folder path, and the files directly in it, the
+// permissions protectedDir creates: owned by Administrators, with only
+// the listed access. Under SeRestorePrivilege. For a folder made by code
+// that creates it plainly (update.ReplaceExe's kept copy), which leaves
+// the account that ran it as the owner.
+func secureTree(path string, adminOnly bool) error {
+	sddl := sharedSDDL
+	if adminOnly {
+		sddl = adminOnlySDDL
+	}
+	sd, err := windows.SecurityDescriptorFromString(sddl)
+	if err != nil {
+		return err
+	}
+	owner, _, err := sd.Owner()
+	if err != nil {
+		return err
+	}
+	dacl, _, err := sd.DACL()
+	if err != nil {
+		return err
+	}
+	set := func(p string) error {
+		return windows.SetNamedSecurityInfo(p, windows.SE_FILE_OBJECT,
+			windows.OWNER_SECURITY_INFORMATION|windows.DACL_SECURITY_INFORMATION|windows.PROTECTED_DACL_SECURITY_INFORMATION,
+			owner, nil, dacl, nil)
+	}
+	if err := set(path); err != nil {
+		return fmt.Errorf("%s: %w", path, err)
+	}
+	entries, err := os.ReadDir(path)
+	if err != nil {
+		return err
+	}
+	for _, e := range entries {
+		if err := set(filepath.Join(path, e.Name())); err != nil {
+			return fmt.Errorf("%s: %w", e.Name(), err)
+		}
+	}
+	return nil
 }

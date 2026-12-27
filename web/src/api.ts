@@ -974,6 +974,8 @@ export interface UpdateInfo {
   error_kind?: "rate_limited" | "unreachable" | "failed";
   downloaded?: boolean;
   can_install?: boolean;
+  needs_admin?: boolean; // installing asks an administrator (Windows, installed for everyone)
+  installed?: string; // another account already updated the shared program to this version
   // While a download runs: how far (bytes; total 0 when unknown).
   downloading?: boolean;
   progress?: { done: number; total: number };
@@ -991,6 +993,7 @@ export interface UpdatePrevious {
   at: string;
   until: string;
   can_rollback: boolean;
+  needs_admin?: boolean; // going back asks an administrator; kept until the next update
 }
 
 // POST /v1/update/rollback: what going back does (dry run) or did.

@@ -1,6 +1,6 @@
 # Design: a Windows install for all users
 
-Status: agreed (review on #525). Install and uninstall are built; updates and two people at once follow.
+Status: agreed (review on #525). Install, uninstall, updates and going back are built; two people at once follows.
 
 Linker for Windows installs itself for one person: `Linker.exe` copies itself
 to `%LOCALAPPDATA%\Programs\Linker` on first start (`internal/wininstall`),

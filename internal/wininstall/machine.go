@@ -242,6 +242,9 @@ func ExitMessage(code uint32, m MachineLayout) string {
 	case ExitUnsafeFolder:
 		return "A folder Linker needs already exists, and Linker did not create it: " + m.InstallDir() + " or " + m.DataRoot() + ". An administrator can remove it; then try again."
 	}
+	if msg := updateMessage(code); msg != "" {
+		return msg
+	}
 	return "Linker could not finish this for everyone on the computer. Details: " + m.LogFile()
 }
 
