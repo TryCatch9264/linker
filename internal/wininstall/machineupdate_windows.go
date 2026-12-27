@@ -37,10 +37,8 @@ type sumsFetcher func(version, proxy string) ([]byte, error)
 // RunUpdateStep runs an elevated update step (ParseUpdateArgs) for all
 // users. The caller exits with ExitCode of the result.
 func RunUpdateStep(a UpdateArgs) error {
-	if os.Getenv("GODEBUG") != "" {
-		// Settings from the caller's environment that would weaken TLS or
-		// other checks are not taken.
-		return errors.New("the update steps do not run with GODEBUG set")
+	if err := CheckElevatedEnv(os.Getenv); err != nil {
+		return err
 	}
 	l := Layout{Machine: DefaultMachineLayout()}
 	switch a.Step {
