@@ -657,6 +657,26 @@ via:
 
 The value must be a node or group, not `DIRECT` or `REJECT` (remove the entry to connect directly). Loops are refused, including ones through groups: `A` via `G` where `G` contains `A`. Set it on the Policies page (the "Via" menu next to each node, which offers only choices without loops) or with `linker node via --name "US Home" --via "HK 01"` (empty `--via` removes it).
 
+### Chained lines
+
+A chained line is a line made of two: traffic goes to the **entry** first and leaves the internet through the **exit**, so the exit's server sees the entry's address, not yours (a home line reached through a fast relay, say). Unlike `via`, the exit itself is left as it is: the chain is a new line beside it, which groups, rules, Home and selections use like any other line.
+
+```yaml
+chains:
+  - {entry: HK 01, exit: US Home}                 # a line named "HK 01 → US Home"
+  - {name: US via Relay, entry: Relay, exit: US Home}   # entry: a line, a group or another chain
+groups:
+  - {name: Proxy, type: select, proxies: ["HK 01 → US Home", US via Relay, HK 01]}
+```
+
+- `entry` is a line, a group or another chain; `exit` is a line (not a group or a chain), and not the entry. Without `name` the line is named `<entry> → <exit>`, and that name follows the hops when they are renamed.
+- Linker builds it as a copy of the exit that connects through the entry (the exit's own `via`, if any, does not apply to the copy). Loops are refused, also through groups: a chain whose entry is a group that lists the chain.
+- A name already used by a line, group or another chain is refused, and so is an entry or exit that does not exist when you add or change a chain.
+- When a subscription drops a line a chain uses, the profile still loads: the chain is **unavailable** (`linker chain list` and the Policies page say which member is gone), and what names it treats it as a gone line (a group leaves it out; a rule uses the main group meanwhile). It works again once the line is back. A chain that enters through an unavailable chain is unavailable too.
+- Renaming a line or group a chain uses (by hand, or by a subscription's `rename`) moves the chain with it; a line or group a chain uses cannot be removed until the chain is changed. Removing a chain takes it out of the groups that list it; it is refused while rules, listeners, the global policy, `via` or other chains still name it.
+- Groups that gather lines (`include_all`, `country`) leave chains out: a chain is not another server. For the same reason a chain is not shared, exported or counted as a duplicate line.
+- Set them on the Policies page (the **Chained lines** card: New chain, edit, remove) or with `linker chain add --entry HK --exit "US Home" [--name N]`, `linker chain set --name N --entry JP` (`--rename` renames, `-` goes back to `<entry> → <exit>`), `linker chain remove --name N` and `linker chain list`, all with `--dry-run`. Agents use `list_chains`, `set_chain` and `remove_chain`. The phone apps show chains made on a computer as lines, labelled Chain.
+
 `use` pulls in every node of the listed subscriptions; `filter` keeps only names matching a regular expression.
 
 A subscription's `filter` and `exclude` match the provider's names; then `rename` and `flag` give the names Linker uses everywhere (groups, rules, the app). The flag is the country the node was measured to exit in (`linker node locate`), else guessed from its name. `linker sub preview` (or the Subscriptions page) shows the result before you save; `linker sub set` saves it and moves references to renamed nodes (group members, rule policies, chains in `via` on either side, nicknames, network policies, the lines you picked) to the new names. An edit that drops a node a rule still names is refused, with the reason. `linker sub set NAME --new-name NEW` (or the Name field in the edit dialog) renames the subscription itself: the groups that `use` it, the lines setting and overrides scoped to it follow in the same change, and `--dry-run` lists them first.

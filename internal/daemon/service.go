@@ -2186,7 +2186,13 @@ func (s *Service) Nodes(secrets bool) (api.NodeList, error) {
 		}
 		mark := r.NodeMarks[n.Name]
 		d := twin[n.Name]
-		out.Nodes = append(out.Nodes, api.NodeInfo{Node: n, Source: src, Via: r.Chains[n.Name], AddedBy: mark.Added, ChangedBy: mark.Changed, SameAs: d.twin, SameAsSubscription: d.sub})
+		info := api.NodeInfo{Node: n, Source: src, Via: r.Chains[n.Name], AddedBy: mark.Added, ChangedBy: mark.Changed, SameAs: d.twin, SameAsSubscription: d.sub}
+		if src == profile.LinesFromChain {
+			if i := r.ChainIndex(n.Name); i >= 0 {
+				info.Chain = &api.ChainHops{Entry: r.ChainedLines[i].Entry, Exit: r.ChainedLines[i].Exit}
+			}
+		}
+		out.Nodes = append(out.Nodes, info)
 	}
 	return out, nil
 }

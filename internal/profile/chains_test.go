@@ -1,0 +1,163 @@
+package profile
+
+import (
+	"errors"
+	"strings"
+	"testing"
+
+	"github.com/chenhg5/linker/internal/node"
+)
+
+const chainedBase = `
+proxies:
+  - {name: Home, type: socks, server: 10.0.0.1, port: 1080}
+  - {name: Exit US, type: socks, server: 10.0.0.2, port: 1080}
+subscriptions:
+  - {name: air, url: "https://example.com/sub"}
+groups:
+  - {name: Proxy, type: select, proxies: [Home, "Home → Exit US", Relay]}
+  - {name: Auto, type: url-test, include_all: true}
+  - {name: Entries, type: select, proxies: [Home]}
+rules:
+  - DOMAIN-SUFFIX,example.org,Relay
+  - MATCH,Proxy
+`
+
+func airLines(lines ...string) SubscriptionNodes {
+	return func(name string) []node.Node {
+		if name != "air" {
+			return nil
+		}
+		var out []node.Node
+		for i, l := range lines {
+			out = append(out, node.Node{Name: l, Type: node.TypeSOCKS, Server: "10.1.0.1", Port: 2000 + i})
+		}
+		return out
+	}
+}
+
+func TestChainedLines(t *testing.T) {
+	p, err := Parse([]byte(chainedBase + `
+chains:
+  - {entry: Home, exit: Exit US}
+  - {name: Relay, entry: Entries, exit: JP 1}
+  - {name: Deep, entry: Relay, exit: Exit US}
+`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	r, err := p.Resolve(airLines("JP 1", "JP 2"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for line, entry := range map[string]string{"Home → Exit US": "Home", "Relay": "Entries", "Deep": "Relay"} {
+		n, ok := r.Node(line)
+		if !ok {
+			t.Fatalf("no line %q", line)
+		}
+		if r.Chains[line] != entry || r.Sources[line] != LinesFromChain {
+			t.Errorf("%s: via %q, source %q", line, r.Chains[line], r.Sources[line])
+		}
+		exit := map[string]string{"Home → Exit US": "10.0.0.2", "Relay": "10.1.0.1", "Deep": "10.0.0.2"}[line]
+		if n.Server != exit {
+			t.Errorf("%s: server %s, want the exit's %s", line, n.Server, exit)
+		}
+	}
+	// The exit itself is untouched, and gathering groups leave chains out.
+	if r.Chains["Exit US"] != "" {
+		t.Errorf("exit goes via %q", r.Chains["Exit US"])
+	}
+	auto, _ := r.Group("Auto")
+	for _, m := range auto.Members {
+		if r.Sources[m] == LinesFromChain {
+			t.Errorf("include_all group has chain %q", m)
+		}
+	}
+	if len(r.Gone) != 0 {
+		t.Errorf("gone: %+v", r.Gone)
+	}
+}
+
+// A subscription line a chain uses disappears: the profile still loads,
+// the chain (and one that goes through it) is unavailable, and what names
+// it treats it as gone. It is back with the line.
+func TestChainedLineMemberGone(t *testing.T) {
+	p, err := Parse([]byte(chainedBase + `
+chains:
+  - {entry: Home, exit: Exit US}
+  - {name: Relay, entry: Entries, exit: JP 1}
+  - {name: Deep, entry: Relay, exit: Exit US}
+`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	r, err := p.Resolve(airLines("JP 2"))
+	if err != nil {
+		t.Fatalf("a dropped line breaks the profile: %v", err)
+	}
+	for _, line := range []string{"Relay", "Deep"} {
+		if _, ok := r.Node(line); ok {
+			t.Errorf("%s is a line without its member", line)
+		}
+	}
+	want := map[string]string{"Relay": "JP 1", "Deep": "Relay"}
+	for _, c := range r.ChainStates {
+		if c.Missing != want[c.Line] {
+			t.Errorf("%s: missing %q, want %q", c.Line, c.Missing, want[c.Line])
+		}
+	}
+	var where []string
+	for _, g := range r.Gone {
+		where = append(where, g.Where+":"+g.Name+":"+g.Policy)
+	}
+	got := strings.Join(where, " ")
+	for _, w := range []string{"chain:Relay:JP 1", "chain:Deep:Relay", "group:Proxy:Relay", "rules::Relay"} {
+		if !strings.Contains(got, w) {
+			t.Errorf("gone %q lacks %q", got, w)
+		}
+	}
+	if r.Rules[0].Policy == "Relay" || r.Rules[0].Policy == PolicyDirect {
+		t.Errorf("rule falls back to %q", r.Rules[0].Policy)
+	}
+	r, err = p.Resolve(airLines("JP 1", "JP 2"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := r.Node("Deep"); !ok {
+		t.Error("Deep is not back with JP 1")
+	}
+}
+
+func TestChainedLineErrors(t *testing.T) {
+	for _, tc := range []struct{ chains, want string }{
+		{`[{name: A, entry: B, exit: Exit US}, {name: B, entry: A, exit: Home}]`, "cycle"},
+		{`[{name: Loop, entry: Proxy, exit: Exit US}]`, "cycle"}, // Proxy lists Loop
+		{`[{entry: Home, exit: Home}]`, "the entry and the exit are the same line"},
+		{`[{entry: Home, exit: Proxy}]`, "the exit must be a line"},
+		{`[{name: X, entry: Home, exit: Exit US}, {name: Y, entry: Home, exit: X}]`, "the exit must be a line"},
+		{`[{name: Home, entry: Proxy, exit: Exit US}]`, "name already used by proxy"},
+		{`[{name: Proxy, entry: Home, exit: Exit US}]`, "name already used by group"},
+		{`[{name: X, entry: Home, exit: Exit US}, {name: X, entry: Home, exit: Exit US}]`, "name already used by chain 1"},
+		{`[{name: X, entry: Home}]`, "needs an entry and an exit"},
+	} {
+		base := chainedBase
+		if strings.Contains(tc.chains, "Loop") {
+			base = strings.Replace(base, "Relay]", "Relay, Loop]", 1)
+		}
+		p, err := Parse([]byte(base + "chains: " + tc.chains + "\n"))
+		if err == nil {
+			_, err = p.Resolve(airLines("Relay"))
+		}
+		if err == nil || !strings.Contains(err.Error(), tc.want) {
+			t.Errorf("%s: %v, want %q", tc.chains, err, tc.want)
+		}
+		if tc.want == "cycle" && !errors.Is(err, ErrCycle) {
+			t.Errorf("%s: %v is not ErrCycle", tc.chains, err)
+		}
+	}
+	// A via on a chain line is refused: the chain already says its hop.
+	p, _ := Parse([]byte(chainedBase + "chains: [{entry: Home, exit: Exit US}]\nvia: {\"Home → Exit US\": Proxy}\n"))
+	if _, err := p.Resolve(airLines("Relay")); err == nil || !strings.Contains(err.Error(), "a chain goes via its entry") {
+		t.Errorf("via on a chain: %v", err)
+	}
+}

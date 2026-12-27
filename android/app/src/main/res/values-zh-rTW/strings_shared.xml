@@ -144,6 +144,7 @@
     <string name="onb_reopen_hint">重新走一遍匯入線路、選線路和開啟。</string>
     <string name="onb_reopen_button">重新開啟</string>
     <string name="lines_manual">手動新增</string>
+    <string name="pol_src_chain">鏈式線路</string>
     <string name="lines_current">目前</string>
     <string name="lines_auto_using">自動正在使用</string>
     <string name="lines_exit_now">目前出口</string>
@@ -501,6 +502,9 @@
     <string name="chg_node_nickname_clear">%1$s 顯示原名</string>
     <string name="chg_node_via">%1$s 改為經由 %2$s 連線</string>
     <string name="chg_node_via_direct">%1$s 改為直接連線</string>
+    <string name="chg_chain_added">已新增鏈式線路 %1$s：%2$s → %3$s</string>
+    <string name="chg_chain_changed">鏈式線路 %1$s 改為 %2$s → %3$s</string>
+    <string name="chg_chain_removed">已刪除鏈式線路 %1$s</string>
     <string name="chg_profile_replaced">已替換設定檔</string>
     <string name="chg_profile_valid">設定檔有效</string>
     <string name="chg_profile_clash">已用 Clash 設定檔替換</string>
@@ -566,6 +570,7 @@
     <string name="reason_group_not_found">沒有名為 %1$s 的策略群組</string>
     <string name="reason_group_auto_exists">%1$s 已經有自動群組 %2$s</string>
     <string name="reason_node_not_found">沒有名為 %1$s 的節點</string>
+    <string name="reason_node_is_chain">%1$s 是鏈式線路，不是伺服器：請分享它的出口線路</string>
     <string name="reason_node_via_cycle">這些節點和策略群組會互相經由對方連線，形成迴圈</string>
     <string name="reason_node_via_cycle_hint">請選一個不會繞回來的節點或策略群組。</string>
     <string name="reason_rulelist_fetch">無法下載規則列表</string>

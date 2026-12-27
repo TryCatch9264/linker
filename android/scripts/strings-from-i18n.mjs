@@ -160,6 +160,7 @@ const KEYS = {
   "onb.reopenHint": "onb_reopen_hint",
   "onb.reopenButton": "onb_reopen_button",
   "loc.manual": "lines_manual",
+  "pol.src.chain": "pol_src_chain",
   "loc.current": "lines_current",
   "loc.autoUsing": "lines_auto_using",
   "loc.exitNow": "lines_exit_now",

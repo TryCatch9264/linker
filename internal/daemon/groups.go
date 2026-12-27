@@ -430,6 +430,7 @@ func groupRefs(p *profile.Profile, g string) []string {
 			refs = append(refs, fmt.Sprintf("via: %s goes via it", k))
 		}
 	}
+	refs = append(refs, chainRefs(p, g)...)
 	for _, line := range p.Rules {
 		r, err := profile.ParseRule(line)
 		if err == nil && r.Policy == g {

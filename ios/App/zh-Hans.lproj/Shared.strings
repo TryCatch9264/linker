@@ -157,6 +157,9 @@
 "chg.assistant.key_removed" = "API 密钥已删除";
 "chg.assistant.key_set" = "API 密钥已保存";
 "chg.assistant.saved" = "助手设置已保存";
+"chg.chain.added" = "已添加链式线路 {name}：{entry} → {exit}";
+"chg.chain.changed" = "链式线路 {name} 改为 {entry} → {exit}";
+"chg.chain.removed" = "已删除链式线路 {name}";
 "chg.conn.closed" = "已关闭连接";
 "chg.conn.closed_all" = "已关闭全部连接";
 "chg.core.started" = "Linker 已开启，地址 {listen}";
@@ -657,6 +660,7 @@
 "pol.shown" = "显示 {n} / {total} 个";
 "pol.siteMoves" = "最近一小时有 {n} 个网站换到了对它们更快的线路";
 "pol.sort" = "按延迟排序";
+"pol.src.chain" = "链式线路";
 "pol.src.profile" = "手动添加";
 "pol.src.sub" = "订阅 {name}";
 "pol.src.subAny" = "订阅";
@@ -717,6 +721,9 @@
 "reason.backup.passphrase" = "口令不正确";
 "reason.backup.passphrase.hint" = "请使用制作这份备份时设置的口令。";
 "reason.backup.passphrase_short" = "口令至少需要 {min} 个字符";
+"reason.chain.exists" = "已有名为 {name} 的链式线路";
+"reason.chain.in_use" = "链式线路 {name} 仍在使用中（{count} 处）";
+"reason.chain.not_found" = "没有名为 {name} 的链式线路";
 "reason.conn.closed" = "连接被断开";
 "reason.conn.dns" = "域名解析失败";
 "reason.conn.failed" = "连接失败";
@@ -749,6 +756,7 @@
 "reason.module.fetch.hint" = "检查地址（须以 https:// 开头），或稍后再试。";
 "reason.module.invalid" = "这不是 Linker 能用的模块";
 "reason.module.invalid.hint" = "模块是 Surge .sgmodule 或 Linker 的 YAML，最大 1 MB、5000 条规则。";
+"reason.node.is_chain" = "{name} 是链式线路，不是服务器：请分享它的出口线路";
 "reason.node.not_found" = "没有名为 {name} 的节点";
 "reason.node.via_cycle" = "这些节点和策略组会互相经由对方连接，形成循环";
 "reason.node.via_cycle.hint" = "请选一个不会绕回来的节点或策略组。";

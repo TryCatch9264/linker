@@ -85,8 +85,11 @@ data class LineRow(
 private const val MANUAL = MANUAL_SOURCE
 private const val UNKNOWN = UNKNOWN_REGION
 
-/** The main group's lines (not Auto, built-ins or groups), with their place and source. */
-fun lineRows(status: Status, regions: Map<String, Exit>, sources: Map<String, String>, lang: String, manualLabel: String): List<LineRow> {
+/**
+ * The main group's lines (not Auto, built-ins or groups), with their place and source.
+ * A chained line (source "chain", made on a computer) is a source of its own: chainLabel.
+ */
+fun lineRows(status: Status, regions: Map<String, Exit>, sources: Map<String, String>, lang: String, manualLabel: String, chainLabel: String = manualLabel): List<LineRow> {
     val group = status.mainGroup ?: return emptyList()
     val groupNames = status.groups.map { it.name }.toSet()
     return group.members
@@ -104,8 +107,8 @@ fun lineRows(status: Status, regions: Map<String, Exit>, sources: Map<String, St
                 flag = p.flag,
                 region = p.code.ifEmpty { UNKNOWN },
                 regionLabel = if (p.code.isNotEmpty()) countryName(p.code, lang) else p.place,
-                source = if (sub != null) "sub:$sub" else MANUAL,
-                sourceLabel = sub ?: manualLabel,
+                source = if (sub != null) "sub:$sub" else if (src == "chain") "chain" else MANUAL,
+                sourceLabel = sub ?: if (src == "chain") chainLabel else manualLabel,
                 text = "$m ${nick ?: ""} ${p.place} ${p.label}".lowercase(),
             )
         }
@@ -183,7 +186,7 @@ fun LinesScreen(
     var opened by rememberSaveable { mutableStateOf(false) }
 
     val group = status?.mainGroup
-    val all = if (status != null) lineRows(status, regions, sources, lang, manual) else emptyList()
+    val all = if (status != null) lineRows(status, regions, sources, lang, manual, stringResource(R.string.pol_src_chain)) else emptyList()
     val byInfo = all.associateBy { it.name }
     val bySpeed = sort == "speed"
     val sections = arrangeLines(all, { it.info }, query, region, source, LineGrouping.of(grouping), bySpeed, delays)
