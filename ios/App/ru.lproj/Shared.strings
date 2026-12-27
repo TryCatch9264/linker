@@ -572,6 +572,7 @@
 "phone.addCopiedBody" = "Скопированный адрес подписки, ссылки на серверы или конфигурация.";
 "phone.addLinesHint" = "Добавьте серверы на странице «Серверы».";
 "phone.autoAdded" = "Добавлено. Нажмите, чтобы использовать самый быстрый сервер";
+"phone.bySite" = "По сайтам";
 "phone.cameraOff" = "Нет доступа к камере";
 "phone.cameraOffBody" = "Чтобы сканировать QR-коды, разрешите Linker доступ к камере в Настройках.";
 "phone.cancel" = "Отмена";
@@ -583,6 +584,7 @@
 "phone.lineCount" = "Серверы";
 "phone.modNone" = "Модулей нет. Добавьте их в Linker на компьютере.";
 "phone.noCamera" = "Камера недоступна";
+"phone.noName" = "Адреса без имени";
 "phone.ok" = "ОК";
 "phone.openSettings" = "Открыть Настройки";
 "phone.paste" = "Вставить";

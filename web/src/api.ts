@@ -485,6 +485,7 @@ export interface Connection {
 // (active) or a recently closed one.
 export interface Request extends Connection {
   app?: string;
+  site?: string; // registrable domain of host: youtube.com for www.youtube.com
   via?: "direct" | "proxy" | "reject";
   active?: boolean;
   // Where the matched rule comes from: override:<name>, module:<name>
@@ -544,10 +545,11 @@ export interface UsageSeriesItem {
   down: number;
   series: UsagePoint[];
   other?: boolean;
+  lines?: UsageItem[]; // by site (iPhone only): its bytes by line
 }
 
 export interface UsageSeries {
-  by: UsageBy;
+  by: UsageBy | "site";
   range: UsageRange;
   buckets: string[];
   total: UsagePoint[];

@@ -26,17 +26,17 @@ final class Screenshots: XCTestCase {
     }
 
     private enum Fixture {
-        case connected, untested, off, alert, noLines, direct, global, switched, noAuto, longNames, testing
+        case connected, usageByLine, untested, off, alert, noLines, direct, global, switched, noAuto, longNames, testing
     }
 
     private func model(_ f: Fixture, tab: AppTab = .home) -> AppModel {
         let m = AppModel()
         switch f {
-        case .connected:
+        case .connected, .usageByLine:
             m.useFixture(status: Fixtures.status(running: true), traffic: Fixtures.traffic(running: true), delays: Fixtures.delays,
                          regions: Fixtures.regions, nodes: Fixtures.nodes, subscriptions: Fixtures.subscriptions, requests: Fixtures.requests,
                          sites: Fixtures.sites, rules: Fixtures.rules, modules: [], usage: Fixtures.usage,
-                         usageSeries: Fixtures.usageSeries, tab: tab)
+                         usageSeries: f == .usageByLine ? Fixtures.usageSeries : Fixtures.usageSites, tab: tab)
         // A speed test under way: the first lines and the Auto group are
         // being measured (a spinner in place of their old results).
         case .testing:
@@ -157,10 +157,15 @@ final class Screenshots: XCTestCase {
         try await shoot("09-settings", { _ in ContentView() }, model: { self.model(.connected, tab: .settings) })
         try await shoot("10-subscriptions", { _ in NavigationStack { SubscriptionsView() } }, model: { self.model(.connected) })
         try await shoot("11-requests", { _ in NavigationStack { RequestsView() } }, model: { self.model(.connected) })
+        // By site, in place of the desktop's By app.
+        UserDefaults.standard.set("sites", forKey: "linker.req.view")
+        try await shoot("11-requests-by-site", { _ in NavigationStack { RequestsView() } }, model: { self.model(.connected) })
+        UserDefaults.standard.removeObject(forKey: "linker.req.view")
         try await shoot("12-policy-groups", { _ in NavigationStack { PolicyGroupsView() } }, model: { self.model(.connected) })
         try await shoot("13-group", { _ in NavigationStack { GroupView(name: "Auto") } }, model: { self.model(.connected) })
         try await shoot("14-rules", { _ in NavigationStack { RulesView() } }, model: { self.model(.connected) })
         try await shoot("18-data-usage", { _ in NavigationStack { DataUsageView() } }, model: { self.model(.connected) })
+        try await shoot("18-data-usage-by-line", { _ in NavigationStack { DataUsageView(by: "line") } }, model: { self.model(.usageByLine) })
         // Long names that differ only at the end (V2EX #346): whole in the
         // lists; Home's card cuts the middle.
         try await shoot("21-long-names-home", { _ in ContentView() }, model: { self.model(.longNames) })
@@ -196,6 +201,9 @@ final class Screenshots: XCTestCase {
         try await shoot("56-se-data-usage-ru", size: small, { _ in NavigationStack { DataUsageView() } }, model: { self.model(.connected) })
         try await shoot("57-se-home-alert-ru", size: small, { _ in ContentView() }, model: { self.model(.alert) })
         try await shoot("58-se-requests-ru", size: small, { _ in NavigationStack { RequestsView() } }, model: { self.model(.connected) })
+        UserDefaults.standard.set("sites", forKey: "linker.req.view")
+        try await shoot("58-se-requests-by-site-ru", size: small, { _ in NavigationStack { RequestsView() } }, model: { self.model(.connected) })
+        UserDefaults.standard.removeObject(forKey: "linker.req.view")
         try await shoot("59-se-add-subscription-ru", size: small, { _ in AddSubscriptionView() }, model: { self.model(.connected) })
         try await shoot("60-se-assistant-setup-ru", size: small, { _ in NavigationStack { AssistantView(chat: self.chat(ready: false)) } }, model: { self.model(.connected) })
         Words.useLanguage(nil)

@@ -54,6 +54,8 @@ type usageLog struct {
 	// addresses need not be read to tell LAN devices apart. Reading them
 	// takes a netlink socket, which Android refuses apps.
 	noLocals bool
+	// sites: count by site too (iPhone).
+	sites bool
 }
 
 // localAddrs is localAddresses, or none when noLocals.
@@ -69,6 +71,7 @@ type usageDay struct {
 	Apps    map[string]*[2]int64 `json:"apps"` // name -> [up, down]
 	Vias    map[string]*[2]int64 `json:"vias"`
 	Devices map[string]*[2]int64 `json:"devices,omitempty"`
+	Sites   usageSites           `json:"sites,omitempty"`
 }
 
 type usageFile struct {
@@ -114,6 +117,7 @@ func (u *usageLog) save() {
 // pruneLocked drops days older than usageDays and hours older than
 // usageHourDays.
 func (u *usageLog) pruneLocked(now time.Time) {
+	u.pruneSites(now)
 	cut := now.AddDate(0, 0, -usageDays+1).Format(time.DateOnly)
 	for d := range u.days {
 		if d < cut {
@@ -234,6 +238,9 @@ func (s *Service) sampleUsage(now time.Time) {
 			u.deviceIdentity[c.ID] = dev
 		}
 		u.countAt(day, hour, usageApp(c), usageVia(c), c.Upload-prev[0], c.Download-prev[1], dev)
+		if u.sites {
+			u.countSite(day, hour, siteOf(c.Host), usageVia(c), c.Upload-prev[0], c.Download-prev[1])
+		}
 	}
 	open := map[string]bool{}
 	sampled := false
@@ -334,22 +341,24 @@ func merge(dst, src map[string]*[2]int64) {
 	}
 }
 
-func usageEntry(date string, d *usageDay) api.UsageDay {
-	list := func(m map[string]*[2]int64) []api.UsageItem {
-		out := make([]api.UsageItem, 0, len(m))
-		for k, v := range m {
-			out = append(out, api.UsageItem{Name: k, Up: v[0], Down: v[1]})
-		}
-		sort.Slice(out, func(i, j int) bool {
-			a, b := out[i].Up+out[i].Down, out[j].Up+out[j].Down
-			if a != b {
-				return a > b
-			}
-			return out[i].Name < out[j].Name
-		})
-		return out
+// usageItems lists m, the largest first.
+func usageItems(m map[string]*[2]int64) []api.UsageItem {
+	out := make([]api.UsageItem, 0, len(m))
+	for k, v := range m {
+		out = append(out, api.UsageItem{Name: k, Up: v[0], Down: v[1]})
 	}
-	e := api.UsageDay{Date: date, Apps: list(d.Apps), Vias: list(d.Vias), Devices: list(d.Devices)}
+	sort.Slice(out, func(i, j int) bool {
+		a, b := out[i].Up+out[i].Down, out[j].Up+out[j].Down
+		if a != b {
+			return a > b
+		}
+		return out[i].Name < out[j].Name
+	})
+	return out
+}
+
+func usageEntry(date string, d *usageDay) api.UsageDay {
+	e := api.UsageDay{Date: date, Apps: usageItems(d.Apps), Vias: usageItems(d.Vias), Devices: usageItems(d.Devices)}
 	for _, a := range e.Apps {
 		e.Up += a.Up
 		e.Down += a.Down

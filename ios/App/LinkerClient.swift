@@ -261,6 +261,8 @@ struct RequestEntry: Decodable, Identifiable {
     var chain: [String]?
     var upload: Int64
     var download: Int64
+    /// The registrable domain of host; nil for an address.
+    var site: String?
     var via: String?
     var active: Bool?
     var error: String?
@@ -717,4 +719,12 @@ struct UsageSeriesItem: Decodable {
     var down: Int64
     var series: [UsagePoint]
     var other: Bool?
+    /// By site only: the same bytes by line, the most first.
+    var lines: [UsageItem]?
+}
+
+struct UsageItem: Decodable {
+    var name: String
+    var up: Int64
+    var down: Int64
 }

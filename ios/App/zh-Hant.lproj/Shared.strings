@@ -572,6 +572,7 @@
 "phone.addCopiedBody" = "你複製的訂閱位址、分享連結或設定。";
 "phone.addLinesHint" = "請在線路頁新增線路。";
 "phone.autoAdded" = "已新增，點它即可使用最快的線路";
+"phone.bySite" = "按網站";
 "phone.cameraOff" = "相機權限已關閉";
 "phone.cameraOffBody" = "請在「設定」中允許 Linker 使用相機，以掃描 QR Code。";
 "phone.cancel" = "取消";
@@ -583,6 +584,7 @@
 "phone.lineCount" = "線路";
 "phone.modNone" = "還沒有模組。請在電腦上的 Linker 裡新增。";
 "phone.noCamera" = "沒有可用的相機";
+"phone.noName" = "沒有網域的位址";
 "phone.ok" = "好";
 "phone.openSettings" = "開啟設定";
 "phone.paste" = "貼上";

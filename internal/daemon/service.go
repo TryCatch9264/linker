@@ -611,6 +611,7 @@ func New(cfg Config) (*Service, error) {
 	s.netChanged = make(chan struct{}, 1)
 	if s.mobile() {
 		s.usage.noLocals = true
+		s.usage.sites = s.platform == PlatformIOS
 		if s.sys == nil {
 			s.sys = noSystemProxy{}
 		}
