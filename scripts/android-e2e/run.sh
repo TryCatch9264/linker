@@ -53,9 +53,20 @@ SS_BIN="$(mktemp -d)/ssserver"
 (cd "$ROOT" && go build -tags "$TAGS" -o "$SS_BIN" ./scripts/android-e2e/ssserver) || { echo "build ssserver"; exit 2; }
 "$SS_BIN" "$HERE/ss-server.json" > "$T/ss.log" 2>&1 &
 SS_PID=$!
+# A UDP echo on 18053: through the node, 203.0.113.5:18053 answers.
+python3 "$HERE/udpecho.py" 18053 > "$T/udpecho.log" 2>&1 &
+ECHO_PID=$!
+# netprobe, for the emulator's CPU, makes single connections on it.
+case "$(adb shell getprop ro.product.cpu.abi | tr -d '\r')" in
+arm64*) PROBE_ARCH=arm64 ;;
+*) PROBE_ARCH=amd64 ;;
+esac
+PROBE_BIN="$(mktemp -d)/netprobe"
+(cd "$ROOT" && GOOS=linux GOARCH=$PROBE_ARCH CGO_ENABLED=0 go build -o "$PROBE_BIN" ./scripts/android-e2e/netprobe) || { echo "build netprobe"; exit 2; }
+adb push "$PROBE_BIN" /data/local/tmp/netprobe > /dev/null && adb shell chmod 755 /data/local/tmp/netprobe
 # On any exit (a time limit included): stop the servers, keep the logs.
 cleanup() {
-	kill $HTTP_PID $SS_PID $MODEL_PID $TLS_PID 2> /dev/null
+	kill $HTTP_PID $SS_PID $ECHO_PID $MODEL_PID $TLS_PID 2> /dev/null
 	adb logcat -d -v time 2> /dev/null | grep -iE "linker|GoLog|AndroidRuntime|Vpn" > "$T/logcat.txt"
 	adb exec-out screencap -p > "$T/screens/last.png" 2> /dev/null
 }
@@ -99,6 +110,21 @@ fetch() {
 # its own VPN, whatever the per-app list says.
 fetch_app() {
 	adb shell "run-as $PKG sh -c \"(printf 'GET /ok HTTP/1.0\\r\\nHost: 203.0.113.5\\r\\n\\r\\n'; sleep 4) | nc -w 6 203.0.113.5 18080\"" 2> /dev/null | tr -d '\r' | grep -x linker-ok
+}
+
+# probe ARGS / probe_app ARGS: netprobe (scripts/android-e2e/netprobe) as
+# the shell, or as Linker's own app (from its files, where run-as may run
+# it); prints what it printed.
+probe() {
+	adb shell "/data/local/tmp/netprobe $*" 2> /dev/null | tr -d '\r'
+}
+probe_app() {
+	adb shell "run-as $PKG sh -c 'mkdir -p files && cp /data/local/tmp/netprobe files/netprobe && chmod 700 files/netprobe && ./files/netprobe $*'" 2> /dev/null | tr -d '\r'
+}
+
+# tun_name: the VPN's interface (tun0).
+tun_name() {
+	adb shell ip -o link 2> /dev/null | grep -oE ': tun[0-9]+[:@]' | head -n 1 | tr -d ' :@'
 }
 
 # vpn_uids NAME: which apps (uids) the system routes into the VPN, for the log.
@@ -387,6 +413,16 @@ tun_gone && ok "disconnect: the VPN's interface is gone" || bad "disconnect: the
 adb shell ip -o link 2> /dev/null | grep -E ": tun[0-9]+[:@]" > "$T/tun-after-disconnect.txt"
 [ -z "$(fetch)" ] && ok "after disconnect the address is unreachable (direct)" || bad "still proxied after disconnect"
 shot 3-disconnected
+# A speed test needs the VPN: with Linker off it says so. It is not a failed
+# connection, which only a failed Turn on is.
+if python3 "$HERE/ui.py" tap "Test speed" && wait_has "Turn Linker on first." 5; then
+	shot 3-test-while-off
+	python3 "$HERE/ui.py" has "Could not connect: Linker is off" "Could not connect: core is not running" && bad "Home: a speed test while off shows as a failed connection" || ok "Home: a speed test while off says to turn Linker on"
+	sleep 6
+else
+	bad "Home: a speed test while off says nothing"
+	shot 3-test-while-off
+fi
 
 # Settings: add a subscription as a person does (the VPN is off; the
 # emulator reaches this machine's web server as 10.0.2.2).
@@ -401,6 +437,29 @@ if python3 "$HERE/ui.py" tap Settings && sleep 2 && python3 "$HERE/ui.py" tap "A
 	done
 	[ $i -lt 15 ] && ok "Settings: the subscription is added and updated" || bad "Settings: subscription"
 	shot 7-settings
+	# Updating says how it went.
+	python3 "$HERE/ui.py" tap "Update all" && wait_has "Test: 2 lines" 10 &&
+		ok "Settings: updating says how many lines there are" || bad "Settings: updating says nothing, or an error"
+	shot 7-settings-updated
+	# An address that cannot be read: the sheet stays, with the reason and
+	# what was typed. Without a name it is not refused.
+	python3 "$HERE/ui.py" tap "Add a subscription" && sleep 1
+	python3 "$HERE/ui.py" tap URL && adb shell input text "http://10.0.2.2:18080/gone"
+	hide_keyboard
+	python3 "$HERE/ui.py" tap "Add and update" && sleep 4
+	python3 "$HERE/ui.py" has "http://10.0.2.2:18080/gone" && ok "Settings: a subscription that fails keeps the sheet open" || bad "Settings: a failed subscription loses its address"
+	shot 7-sub-failed
+	adb shell input keyevent BACK
+	sleep 1
+	# Removing says so and can be undone.
+	if python3 "$HERE/ui.py" tap Remove && sleep 2 && python3 "$HERE/ui.py" tap Remove && wait_has "Subscriptions removed: Test" 6; then
+		shot 7-sub-removed
+		python3 "$HERE/ui.py" tap Undo && wait_has "Test is back, and its lines download again" 10 &&
+			ok "Settings: removing a subscription can be undone" || bad "Settings: undoing a removed subscription"
+	else
+		bad "Settings: removing a subscription says nothing"
+		shot 7-sub-removed
+	fi
 	# Per-app VPN: "Only these" with nothing chosen opens the picker;
 	# choose Chrome and save. It is under the subscriptions: scroll until
 	# it shows.
@@ -528,7 +587,7 @@ done
 python3 "$HERE/ui.py" has "gone" && ok "Settings: overrides waiting for a subscription that is gone" || bad "Settings: no row for the gone subscription"
 shot 13-overrides-rows
 if python3 "$HERE/ui.py" tap "All subscriptions" && sleep 2; then
-	python3 "$HERE/ui.py" has "Overrides for all subscriptions" && python3 "$HERE/ui.py" has Mine && ok "Settings: overrides for all subscriptions, listed" || bad "Settings: overrides page"
+	python3 "$HERE/ui.py" has "My changes to all subscriptions" && python3 "$HERE/ui.py" has Mine && ok "Settings: overrides for all subscriptions, listed" || bad "Settings: overrides page"
 	python3 "$HERE/ui.py" has "Read only here. Overrides are edited in Linker on a computer." && ok "overrides: read only" || bad "overrides: no read-only note"
 	shot 13-overrides
 	adb shell cmd uimode night yes; sleep 3
@@ -669,12 +728,31 @@ start_with "$T/p3.yaml" && ok "connect (exclude com.android.shell)" || bad "conn
 vpn_uids exclude
 [ -z "$(fetch)" ] && ok "per-app exclude: the shell goes around the VPN" || bad "per-app exclude ignored"
 [ -n "$(fetch_app)" ] && ok "per-app exclude: other apps still go through the VPN" || bad "per-app exclude: other apps lost the VPN"
+# A socket bound to the VPN interface by an app outside the VPN is refused.
+tun=$(tun_name)
+if [ -z "$tun" ]; then
+	bad "per-app exclude: no tun interface to bind to"
+else
+	r=$(adb shell "/data/local/tmp/netprobe tcp -iface $tun 203.0.113.5:18080" 2>&1 | tr -d '\r' | tail -n 1)
+	case "$r" in
+	linker-ok) bad "per-app exclude: a socket bound to $tun by an app outside the VPN went through" ;;
+	"bind-refused: operation not permitted") ok "per-app exclude: the system refused to bind a socket to $tun (nothing for Linker to refuse)" ;;
+	bind-refused*) bad "per-app exclude: binding to $tun failed ($r)" ;;
+	*) ok "per-app exclude: a socket bound to $tun by an app outside the VPN is refused (${r#netprobe: })" ;;
+	esac
+fi
+# Linker's own unconnected UDP (sendto, as DNS and QUIC code does) and DNS
+# still go through: the app check must not refuse them.
+[ "$(probe_app udp 203.0.113.5:18053)" = linker-udp ] && ok "per-app exclude: Linker's unconnected UDP goes through" || bad "per-app exclude: Linker's unconnected UDP was refused"
+[ "$(probe_app dns 192.0.2.53:53)" = dns-ok ] && ok "per-app exclude: Linker's DNS is answered" || bad "per-app exclude: Linker's DNS got no answer"
 
 # 4. Per-app VPN, include: only the shell uses the VPN.
 profile "  - IP-CIDR,203.0.113.0/24,Proxy" "android: {per_app: include, apps: [com.android.shell]}" > "$T/p4.yaml"
 start_with "$T/p4.yaml" && ok "connect (include com.android.shell)" || bad "connect (include)"
 vpn_uids include
 [ -n "$(fetch)" ] && ok "per-app include: the shell goes through the VPN and the node" || bad "per-app include"
+[ "$(probe udp 203.0.113.5:18053)" = linker-udp ] && ok "per-app include: a listed app's unconnected UDP goes through" || bad "per-app include: a listed app's unconnected UDP was refused"
+[ "$(probe dns 192.0.2.53:53)" = dns-ok ] && ok "per-app include: a listed app's DNS is answered" || bad "per-app include: a listed app's DNS got no answer"
 # Linker itself is always in its VPN (its TCP stack answers through it),
 # so the other side is the system's list: the shell and Linker, not all apps.
 uids=$(tail -n 1 "$T/vpn.txt")

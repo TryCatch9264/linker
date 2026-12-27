@@ -2,16 +2,16 @@ package sysproxy
 
 import (
 	"fmt"
-	"strings"
-	"syscall"
 
+	"golang.org/x/sys/windows"
 	"golang.org/x/sys/windows/registry"
 )
 
 const internetSettings = `Software\Microsoft\Windows\CurrentVersion\Internet Settings`
 
 var (
-	wininet               = syscall.NewLazyDLL("wininet.dll")
+	// From system32 only, never the folder Linker runs from.
+	wininet               = windows.NewLazySystemDLL("wininet.dll")
 	procInternetSetOption = wininet.NewProc("InternetSetOptionW")
 )
 
@@ -43,7 +43,7 @@ func enable(host string, port int) error {
 	if err := k.SetStringValue("ProxyServer", fmt.Sprintf("%s:%d", host, port)); err != nil {
 		return err
 	}
-	if err := k.SetStringValue("ProxyOverride", strings.Join(Bypass, ";")); err != nil {
+	if err := k.SetStringValue("ProxyOverride", windowsOverride(Bypass)); err != nil {
 		return err
 	}
 	if err := k.SetDWordValue("ProxyEnable", 1); err != nil {

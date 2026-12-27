@@ -21,6 +21,7 @@ ipv6: false                      # optional: IPv4 only; public IPv6 refused (abs
 tun_stack: gvisor                # optional: enhanced mode's stack: system, gvisor, mixed (absent: mixed)
 tun_mtu: 1500                    # optional: enhanced mode's MTU, 1280-9000 (absent: the core's default)
 tun_strict_route: false          # optional: absent or true keeps strict routing (off only to debug)
+tun_kill_switch: true            # optional: macOS, Linux: nothing leaves outside Linker while enhanced mode is on (absent: off)
 fake_ip_filter: ["+.corp.example", "time.apple.com", "geosite:apple"]  # optional: real answers while Fake IP is on
 test_url: https://www.gstatic.com/generate_204
 
@@ -624,7 +625,7 @@ overrides:
 - In order: the first override in the list applies first. An override for a subscription that does not exist waits until it does. Operations that match nothing are kept (a later update or import may bring what they name) and reported. `linker profile check` lists these warnings, and `linker route explain` reports a rule an override added as layer `override:<name>`.
 - Limits: 50 overrides, 1000 operations in one override, 512 bytes per regular expression.
 
-In the app: **Subscriptions** shows an "Overrides" link on each subscription and an "Overrides for all subscriptions" link above them; once a scope has overrides, the link says how many (and how many are off) and marks warnings. It opens that scope's list: switch each on or off, move it up or down, edit or remove it (removing shows what changes first), or import a Clash Verge Rev file. The editor has Rules (before your rules, after them, rules of yours to remove, with the Rules page's rule input), Nodes (patterns to remove with how many nodes they match now, field changes and chains, share links to add with their own chain), Groups (members, added groups, groups to remove) and Advanced, the whole override as YAML. Save always comes after a preview of the diff, with certificate checks turned off shown as a security change; the toast after saving has an Undo that restores the recovery point the save kept, named by its time.
+In the app: **Subscriptions** shows a **My changes** button on each subscription and **My changes to all subscriptions** above them; once a scope has overrides, the button says how many (and how many are off) and marks warnings. It opens that scope's list: switch each on or off, move it up or down, edit or remove it (removing shows what changes first), or import a Clash Verge Rev file. The editor has Rules (before your rules, after them, rules of yours to remove, with the Rules page's rule input), Nodes (patterns to remove with how many nodes they match now, field changes and chains, share links to add with their own chain), Groups (members, added groups, groups to remove) and Advanced, the whole override as YAML. Save always comes after a preview of the diff, with certificate checks turned off shown as a security change; the toast after saving has an Undo that restores the recovery point the save kept, named by its time.
 
 Overrides also show where their changes land. **Lines** and **Policy groups** tag a node an override added ("Added by override X") or changed ("Changed by override X"; hover for the fields it changed, never their values); the tag opens that override. **Rules** lists the rules overrides add in the place they apply, read only and tagged "From override X", with an Edit link to the override, and shows your rules an override deletes struck through ("Removed by override X"). **Requests** tags a connection whose rule came from an override ("Override X"), as it does for modules and temporary rules; the API gives the same as `added_by` / `changed_by` (`GET /v1/nodes`), `overrides` / `removed_by` (`GET /v1/rules`) and `layer` (`GET /v1/requests`).
 
@@ -768,6 +769,8 @@ A policy sets `mode`, `select` or both. What it sets is applied on top of your o
 
 Linker looks at the network every few seconds, and again right after the computer wakes from sleep; `linker network show` shows what it sees and which policy applies, and the event log (`linker event list`) records each switch.
 
+Open connections end when the computer wakes from sleep, and when it moves to another network (another interface, gateway, router or Wi-Fi network). Their sockets usually belong to the network or the time before, and apps would otherwise wait on them until they time out. The DNS cache is cleared too, and apps reconnect at once. A new local address alone, such as an IPv6 privacy address changing, ends nothing, nor does a router or Wi-Fi name that Linker briefly cannot read (macOS shows Wi-Fi names only with location permission). Connections end at most once every 30 seconds, and not in the first seconds after Linker connects. With enhanced mode on macOS and Linux, the Linker Helper's core closes the connections; its DNS cache keeps its answers until they expire. The event log records each restart.
+
 ## Android: per-app VPN
 
 Linker for Android can limit which apps use the VPN at all. Desktop Linker and the iOS app ignore this section.
@@ -859,6 +862,21 @@ proxies:
   - {name: Tokyo, type: trojan, server: jp.example.com, port: 443, missing_credentials: true, missing_fields: [password]}
 ```
 
+### A profile from a newer Linker
+
+Linker keeps the keys it does not know when it saves the profile, at every
+level: top-level settings, DNS, nodes and their TLS, subscriptions, groups,
+rule sets, listeners, network policies and overrides. So a profile that a newer
+Linker wrote keeps that version's settings when an older one saves it, e.g.
+two computers sharing one profile, a backup restored into an older version,
+or going back a version. The older Linker doesn't use those settings, and
+something you edit there through the app (a node, a group) is saved without
+them. Linker versions before this change kept only unknown top-level keys.
+
+Input that must be exact still refuses a key Linker doesn't know: an override
+(`linker override set --file`, `POST /v1/overrides/set` with `yaml`) and a
+Linker module.
+
 ## Import Surge configurations
 
 `linker profile import-surge --file profile.conf --dry-run` previews a Surge
@@ -939,6 +957,27 @@ policy was a node or group the configuration does not have uses the main rules;
 configuration's listeners (`--override listeners`) leaves out those on this
 computer's own ports. Listen addresses and LAN access are never taken from
 another configuration: its ports are rarely right for this computer.
+
+### Your own rules
+
+The rules you added yourself stay too, above the imported ones, so they still win
+(device rules come first, as always). Linker remembers which rules an import
+brought (`imported-rules.json` in its data folder, hashes only); every other rule
+is yours, marked **Mine** on the Rules page and `own` in `linker rule list`. An
+imported rule you edit becomes yours; one you delete comes back with the next
+import. The preview lists your rules with **Keep my rules**, ticked: untick it, or
+use `--keep-rules no`, to take only the configuration's. The final `MATCH` is
+always the configuration's.
+
+What your rules name comes along when the configuration lacks it: a group of yours
+(with the members that still exist), a rule list, a sub-rule table. A rule to the
+main group follows to the configuration's main group. A rule to a line, group or
+listener that is gone cannot be kept, and the preview says so.
+
+The first import after updating from a version that did not remember this cannot
+tell your rules from an earlier import's: it lists the rules the configuration does
+not have, unticked, for you to choose (`--keep-rules yes`). So does the first
+import after restoring a backup file.
 
 Before this, a Clash import reset mode, enhanced mode, the test URL and other
 settings to defaults, and dropped the configuration's hosts silently; a Surge

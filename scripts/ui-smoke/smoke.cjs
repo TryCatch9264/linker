@@ -297,6 +297,7 @@ rules:
     await ruleSets(browser, base, api, shots);
     await listenersAndSubRules(browser, base, api, shots);
     await desktopGateway(browser, base, api, shots);
+    await killSwitch(browser, base, api, shots);
     await assistantChecks(browser, base, api, shots);
     if (fs.readFileSync(sourceFile, "utf8") !== sourceBody || fs.statSync(sourceFile).mtimeMs !== sourceMTime) bad("migration source stays read-only", "source bytes or modification time changed");
     else ok("migration source stays read-only");
@@ -2077,6 +2078,92 @@ async function interactions(browser, base, api, shots) {
       }
     });
 
+    await step(page, problems, shots, "Requests: with 1000 rows and 30 new ones at every poll only the rows in view are drawn; scrolled down the list stays put; the last row is in reach", async () => {
+      const own = await newPage(browser, base, "light", 1100, () => "requests busy");
+      try {
+        const pg = own.page;
+        let newest = 1000;
+        await pg.route("**/v1/requests?*", (route) => {
+          const rows = Array.from({ length: 1000 }, (_, i) => newest - i).map((n) => ({
+            id: `r${n}`, host: `h${n}.example`, chain: ["Proxy", "jp-1"], rule: "final", via: "proxy", upload: 100, download: 1000,
+            active: false, start: new Date(1.7e12 + n * 50).toISOString(), end: new Date(1.7e12 + n * 50 + 20).toISOString(),
+          }));
+          newest += 30;
+          return route.fulfill({ json: { requests: rows, total: rows.length } });
+        });
+        await pg.goto(`${base}/#requests`);
+        await pg.reload();
+        await pg.locator("main [data-request]").first().waitFor({ timeout: 10000 });
+        const drawn = () => pg.evaluate(() => document.querySelectorAll("main [data-request]").length);
+        const top = () => pg.evaluate(() => {
+          const list = document.querySelector("main [role=list]");
+          const box = list.parentElement.getBoundingClientRect();
+          const r = [...document.querySelectorAll("main [data-request]")].find((x) => x.getBoundingClientRect().bottom > box.top + 1);
+          return r && { id: r.dataset.request, y: Math.round(r.getBoundingClientRect().top - box.top), tall: r.offsetHeight };
+        });
+        // The rows a poll puts into the page (all of them move down).
+        const made = await pg.evaluate(async () => {
+          let n = 0;
+          const o = new MutationObserver((ms) => ms.forEach((m) => m.addedNodes.forEach((x) => (n += x.dataset?.request ? 1 : 0))));
+          o.observe(document.querySelector("main [role=list]"), { childList: true, subtree: true });
+          await new Promise((r) => setTimeout(r, 6200));
+          o.disconnect();
+          return n;
+        });
+        console.log(`   rows drawn: ${await drawn()}, made in about 4 polls: ${made}`);
+        if ((await drawn()) > 80 || made > 4 * 45) throw new Error(`${await drawn()} rows drawn, ${made} made in 6 s`);
+        await pg.evaluate(() => (document.querySelector("main [role=list]").parentElement.scrollTop = 15010));
+        await sleep(200);
+        const before = await top();
+        const polled = newest;
+        await until(async () => newest >= polled + 60, "two more polls");
+        await sleep(300);
+        const after = await top();
+        if (JSON.stringify(before) !== JSON.stringify(after)) throw new Error(`the list moved: ${JSON.stringify(before)} to ${JSON.stringify(after)}`);
+        await pg.locator("main [data-testid=req-pause]").click();
+        await pg.evaluate(() => (document.querySelector("main [role=list]").parentElement.scrollTop = 1e9));
+        const oldest = `r${newest - 30 - 999}`;
+        await until(async () => pg.evaluate((id) => {
+          const r = document.querySelector(`main [data-request=${id}]`), box = document.querySelector("main [role=list]").parentElement.getBoundingClientRect();
+          return !!r && r.getBoundingClientRect().bottom <= box.bottom + 1 && r.getBoundingClientRect().top >= box.top;
+        }, oldest), `the last row ${oldest} in view`);
+        await pg.evaluate(() => (document.querySelector("main [role=list]").parentElement.scrollTop = 0));
+        await until(async () => (await top())?.y >= 0, "back at the top");
+        await pg.screenshot({ path: path.join(shots, "requests-busy.png") });
+        // The keyboard: Tab goes on past the rows first drawn, and a focused
+        // row stays put and focused while new requests come in.
+        await pg.locator("main [data-request] button").first().focus();
+        // Each key waits for the page to draw: keys a millisecond apart, which
+        // nobody types, run ahead of the rows and out of the list.
+        for (let i = 0; i < 120; i++) {
+          await pg.keyboard.press("Tab");
+          const inside = await pg.evaluate(() => new Promise((done) => requestAnimationFrame(() => setTimeout(() => done(!!document.activeElement?.closest("[data-request]"))))));
+          if (!inside) throw new Error(`Tab ${i + 1} left the list`);
+        }
+        const focused = () => pg.evaluate(() => {
+          const r = document.activeElement?.closest("[data-request]");
+          if (!r) return undefined;
+          const box = document.querySelector("main [role=list]").parentElement.getBoundingClientRect(), at = r.getBoundingClientRect();
+          return { id: r.dataset.request, y: Math.round(at.top - box.top), seen: at.top >= box.top - 1 && at.bottom <= box.bottom + 1 };
+        });
+        const deep = await focused();
+        if (!deep?.seen || Number(deep.id.slice(1)) > newest - 30 - 50) throw new Error(`after 120 Tabs: ${JSON.stringify(deep)}`);
+        await pg.evaluate(() => (document.querySelector("main [role=list]").parentElement.scrollTop = 0));
+        await sleep(200);
+        await pg.locator("main [data-testid=req-pause]").focus();
+        await pg.locator("main [data-request] button").nth(2).focus();
+        await pg.keyboard.press("Tab");
+        const held = await focused();
+        await pg.evaluate(() => document.querySelector("main [data-testid=req-pause]").click()); // resume
+        const from = newest;
+        await until(async () => newest >= from + 90, "three more polls");
+        await sleep(300);
+        if (!held || JSON.stringify(held) !== JSON.stringify(await focused())) throw new Error(`the focused row moved: ${JSON.stringify(held)} to ${JSON.stringify(await focused())}`);
+      } finally {
+        await own.ctx.close();
+      }
+    });
+
     await step(page, problems, shots, "Backups: scheduled backups switch, interval, keep, back up now; listed as Scheduled", async () => {
       await go("backups");
       const card = page.locator("main [data-autobackup]");
@@ -2883,7 +2970,7 @@ async function interactions(browser, base, api, shots) {
       }
     });
 
-    await step(page, problems, shots, "Subscriptions: overrides stay a quiet link; create one with a rule (preview first), list it, switch it off; Clash Verge Rev import dry run", async () => {
+    await step(page, problems, shots, "Subscriptions: overrides are behind My changes; create one with a rule (preview first), list it, switch it off; Clash Verge Rev import dry run", async () => {
       const body = lines(["Ovr HK 1", "Ovr JP 1"], 25000);
       const srv = http.createServer((_, res) => res.end(body));
       await new Promise((r) => srv.listen(0, "127.0.0.1", r));
@@ -2892,11 +2979,11 @@ async function interactions(browser, base, api, shots) {
         await api("POST", "/v1/subscriptions/add", { name: "Smoke Ovr", url: `http://127.0.0.1:${srv.address().port}/sub`, group: "Proxy", update: true });
         if ((await names()).length) throw new Error(`overrides before the test: ${await names()}`);
         await go("subscriptions");
-        // No overrides: quiet links only, no card and no count.
+        // No overrides: the buttons only, no card and no count.
         const card = page.locator("main .card", { hasText: "Smoke Ovr" });
         const link = card.locator("[data-overrides-link]");
         await link.waitFor();
-        if ((await link.innerText()).trim() !== "Overrides") throw new Error(`card link: ${await link.innerText()}`);
+        if ((await link.innerText()).trim() !== "My changes") throw new Error(`card link: ${await link.innerText()}`);
         // Copy link: the real address goes to the clipboard (fetched on click,
         // never shown); the toast warns it holds the access token.
         const subURL = `http://127.0.0.1:${srv.address().port}/sub`;
@@ -2962,7 +3049,7 @@ async function interactions(browser, base, api, shots) {
         await page.getByRole("dialog").getByRole("button", { name: "Close", exact: true }).click();
         await qrd.waitFor({ state: "detached" });
         const all = page.locator(`main [data-overrides-scope="all"]`);
-        if ((await all.innerText()).trim() !== "Overrides for all subscriptions" || (await all.evaluate((e) => e.classList.contains("card")))) throw new Error("the all-subscriptions row is not a quiet link");
+        if ((await all.innerText()).trim() !== "My changes to all subscriptions" || (await all.evaluate((e) => e.classList.contains("card")))) throw new Error("the all-subscriptions row is not a button outside a card");
         // Create one with a rule through the editor.
         await link.click();
         const dialog = page.getByRole("dialog");
@@ -2986,7 +3073,7 @@ async function interactions(browser, base, api, shots) {
         await until(async () => (await names()).includes("Smoke override"), "the override saved");
         await page.getByRole("button", { name: "Undo" }).waitFor();
         await dialog.locator('[data-override="Smoke override"]').waitFor();
-        await until(async () => (await link.innerText()).trim() === "1 override", "the card counts it");
+        await until(async () => (await link.innerText()).trim() === "My changes · 1 override", "the card counts it");
         // Switch it off.
         await dialog.getByRole("switch", { name: "Override Smoke override on or off" }).click();
         await until(async () => (await api("GET", "/v1/overrides")).overrides.find((o) => o.name === "Smoke override")?.enabled === false, "switched off");
@@ -3445,6 +3532,20 @@ async function interactions(browser, base, api, shots) {
         if ((await api("GET", "/v1/overrides")).overrides.some((o) => o.name === longOvr)) await api("POST", "/v1/overrides/remove", { name: longOvr });
         if ((await api("GET", "/v1/subscriptions")).some((x) => x.name === longSub)) await api("POST", "/v1/subscriptions/remove", { names: [longSub] });
         srv.close();
+      }
+    });
+
+    await step(page, problems, shots, "Home, connected: the dot pulses a few times, then nothing on the page keeps moving", async () => {
+      const own = await newPage(browser, base, "light", 1100, () => "home at rest");
+      try {
+        const moving = () => own.page.evaluate(() => document.getAnimations().map((a) => a.animationName || "transition"));
+        await own.page.locator(".on-ring").waitFor({ state: "attached", timeout: 10000 });
+        if (!(await moving()).includes("on-ring")) throw new Error("the dot does not pulse when Home opens");
+        await sleep(4000);
+        const left = await moving();
+        if (left.length) throw new Error(`still moving: ${left.join(", ")}`);
+      } finally {
+        await own.ctx.close();
       }
     });
 
@@ -3941,6 +4042,174 @@ async function interactions(browser, base, api, shots) {
       } finally {
         await page.unroute("**/v1/update**", upd);
         await page.setViewportSize({ width: 1100, height: 800 });
+      }
+    });
+
+    await step(page, problems, shots, "Settings › Previous version: go back (asking about a changed profile) and remove", async () => {
+      // The update API is answered here: nothing is installed or removed.
+      const at = new Date(Date.now() - 86400000).toISOString();
+      const keptUntil = new Date(Date.now() + 29 * 86400000).toISOString();
+      const prev = { version: "v0.3.7", at, until: keptUntil, can_rollback: true };
+      let cur = { current: "v0.3.8", latest: "v0.3.8", newer: false };
+      let changed = false;
+      const bodies = [];
+      const upd = (r) => {
+        const what = new URL(r.request().url()).pathname;
+        if (what.endsWith("/rollback")) {
+          const body = JSON.parse(r.request().postData() || "{}");
+          bodies.push(body);
+          const res = { version: "v0.3.7", from: "v0.3.8", profile_changed: changed, dry_run: !!body.dry_run, forgotten: !!body.forget };
+          if (changed) res.changes = [{ kind: "mode", text: "mode" }];
+          res.profile = changed ? body.profile : "unchanged";
+          return r.fulfill({ json: res });
+        }
+        return r.fulfill({ json: cur });
+      };
+      await page.route("**/v1/update**", upd);
+      const row = page.locator("main [data-previous-version]");
+      const dlg = page.locator("[role=dialog][aria-modal=true]");
+      const open = async () => {
+        await page.goto(`${base}/#settings`);
+        await page.reload();
+        await page.locator("main [data-update]").waitFor();
+      };
+      try {
+        // None kept: no row.
+        await open();
+        await sleep(300);
+        if (await row.count()) throw new Error("a Previous version row with nothing kept");
+
+        // Kept, profile unchanged: one click after the dry run.
+        cur = { ...cur, previous: prev };
+        await open();
+        await row.waitFor();
+        if (!(await row.innerText()).includes("v0.3.7")) throw new Error(`row: ${await row.innerText()}`);
+        await row.getByRole("button", { name: "Go back to v0.3.7" }).click();
+        await dlg.getByText("Your profile hasn't changed since the update.").waitFor();
+        if (!bodies.at(-1)?.dry_run) throw new Error(`the dialog did not ask first: ${JSON.stringify(bodies)}`);
+        await row.locator("..").screenshot({ path: path.join(shots, "previous-version.png") }).catch(() => {});
+        await dlg.locator("[data-go-back-confirm]").click();
+        await until(async () => bodies.some((b) => !b.dry_run && !b.forget), "the rollback request");
+        const sent = bodies.find((b) => !b.dry_run && !b.forget);
+        if (sent.profile) throw new Error(`profile choice sent for an unchanged profile: ${JSON.stringify(sent)}`);
+        await until(async () => (await page.locator("main [data-update]").innerText()).includes("Reopening"), "Reopening after going back");
+        if (await row.count()) throw new Error("the Previous version row stays while Linker reopens");
+
+        // Kept, profile changed: Go back waits for a choice, then sends it.
+        changed = true;
+        bodies.length = 0;
+        await open();
+        await row.getByRole("button", { name: "Go back to v0.3.7" }).click();
+        await dlg.getByText("Your profile changed since the update. Which one should v0.3.7 use?").waitFor();
+        const confirm = dlg.locator("[data-go-back-confirm]");
+        if (await confirm.isEnabled()) throw new Error("Go back is enabled before a profile choice");
+        await dlg.locator("[data-profile-choice=restore]").check();
+        await confirm.click();
+        await until(async () => bodies.some((b) => !b.dry_run), "the rollback request");
+        if (bodies.find((b) => !b.dry_run).profile !== "restore") throw new Error(`sent ${JSON.stringify(bodies)}`);
+
+        // Remove asks first, then forgets the copy.
+        bodies.length = 0;
+        await open();
+        await row.getByRole("button", { name: "Remove" }).click();
+        await dlg.getByText("Remove the previous version?").waitFor();
+        cur = { ...cur, previous: undefined };
+        await dlg.getByRole("button", { name: "Remove" }).click();
+        await until(async () => bodies.some((b) => b.forget && !b.dry_run), "the forget request");
+        await row.waitFor({ state: "detached" });
+        cur = { ...cur, previous: prev };
+        await open();
+        for (const width of [860, 1100]) {
+          await page.setViewportSize({ width, height: 800 });
+          await sleep(150);
+          const found = await overflow(page);
+          if (found.length) throw new Error(`${width}px: ${found.join("; ")}`);
+        }
+      } finally {
+        await page.unroute("**/v1/update**", upd);
+        await page.setViewportSize({ width: 1100, height: 800 });
+      }
+    });
+
+    await step(page, problems, shots, "Settings › Update, installed for everyone: the shield, and a restart when another account updated", async () => {
+      // The update API is answered here: nothing is installed.
+      let cur;
+      const upd = (r) => r.fulfill({ json: cur });
+      await page.route("**/v1/update**", upd);
+      const open = async () => {
+        await page.goto(`${base}/#settings`);
+        await page.reload();
+        await page.locator("main [data-update]").waitFor();
+      };
+      try {
+        // Downloaded: installing shows the shield.
+        cur = { current: "v0.3.8", latest: "v0.3.9", newer: true, downloaded: true, can_install: true, needs_admin: true, asset: "Linker_v0.3.9_windows_amd64.exe", reminders: true };
+        await open();
+        await page.locator("main [data-update=downloaded] [data-needs-admin]").waitFor();
+
+        // Another account updated it: restart, not the update again.
+        cur = { current: "v0.3.8", latest: "v0.3.9", newer: false, installed: "v0.3.9", can_install: true, needs_admin: true, reminders: true };
+        await open();
+        await page.locator("main [data-update=installed] [data-restart-to-use]").waitFor();
+        await page.getByText("v0.3.9 is installed for everyone; restart Linker to use it").waitFor();
+
+        // The kept version: going back asks an administrator; no end date.
+        cur = { current: "v0.3.9", latest: "v0.3.9", newer: false, reminders: true, previous: { version: "v0.3.8", at: new Date().toISOString(), until: "0001-01-01T00:00:00Z", can_rollback: true, needs_admin: true } };
+        await open();
+        const row = page.locator("main [data-previous-version]");
+        await row.waitFor();
+        if ((await row.innerText()).includes("kept until")) throw new Error(`row: ${await row.innerText()}`);
+        if (!(await row.locator("[data-go-back] svg").count())) throw new Error("no shield on Go back");
+      } finally {
+        await page.unroute("**/v1/update**", upd);
+      }
+    });
+
+    await step(page, problems, shots, "Settings › Install for everyone (Windows): asks first, sends the request, and says so when installed", async () => {
+      // The app's answers are given here: nothing is installed.
+      let scope = "user";
+      let posted = 0;
+      const app = (r) => {
+        const what = new URL(r.request().url()).pathname;
+        if (what === "/v1/app/install-all-users") {
+          posted++;
+          return r.fulfill({ json: { restarting: true } });
+        }
+        // Only the install field: with app false the page asks for no other
+        // app-only things, which this daemon does not serve.
+        if (what === "/v1/app") return r.fulfill({ json: { app: false, restart: false, install: scope } });
+        return r.fallback();
+      };
+      await page.route("**/v1/app**", app);
+      const open = async () => {
+        await page.goto(`${base}/#settings`);
+        await page.reload();
+        await page.locator("main [data-update]").waitFor();
+      };
+      const dlg = page.locator("[role=dialog][aria-modal=true]");
+      try {
+        await open();
+        const btn = page.locator("main [data-install-all-users]");
+        await btn.waitFor();
+        await btn.click();
+        await dlg.getByText("Install Linker for everyone?").waitFor();
+        if (posted) throw new Error("installed before the person confirmed");
+        await dlg.locator("[data-install-all-users-confirm]").click();
+        await until(async () => posted === 1, "the install request");
+        await page.getByText("Installed for everyone. Restarting Linker…").waitFor();
+
+        scope = "all-users";
+        await open();
+        await page.getByText("Installed for everyone on this computer").waitFor();
+        if (await btn.count()) throw new Error("the install button shows on an all-users install");
+
+        // Not an installed Windows app (the web UI, macOS, Linux): no row.
+        scope = "";
+        await open();
+        await sleep(300);
+        if ((await btn.count()) || (await page.getByText("Installed for everyone on this computer").count())) throw new Error("an install row outside Windows");
+      } finally {
+        await page.unroute("**/v1/app**", app);
       }
     });
 
@@ -4902,6 +5171,90 @@ async function interactions(browser, base, api, shots) {
       await row.waitFor({ state: "detached" });
     });
 
+    await step(page, problems, shots, "Requests: why this line, then a rule for the site, tested again", async () => {
+      const host = "www.why-smoke.example";
+      const line = "DOMAIN-SUFFIX,why-smoke.example,DIRECT";
+      const start = new Date(Date.now() - 60000).toISOString();
+      const row = { id: "why1", host, dest_ip: "192.0.2.80", dest_port: "443", network: "tcp", app: "curl", process: "/usr/bin/curl", chain: ["Main", "Tokyo 01"], rule: "final", via: "proxy", upload: 1, download: 2, active: false, start, end: start };
+      const fixture = (route) => route.fulfill({ json: { requests: [row], total: 1 } });
+      let asked;
+      const watch = (req) => { if (req.url().endsWith("/v1/route/explain")) asked = req.postDataJSON(); };
+      await page.route(/\/v1\/requests(\?|$)/, fixture);
+      page.on("request", watch);
+      try {
+        await go("requests");
+        await page.locator("main [data-request=why1]").locator("button").first().click();
+        await page.locator("[data-why]").click();
+        // The Rules page has the request filled in and tested.
+        const add = page.locator("[data-test-add]");
+        await add.waitFor();
+        if ((await page.getByLabel("Website or IP to test", { exact: true }).inputValue()) !== host) throw new Error("the request's site is not filled in");
+        if (asked?.host !== host || asked.process !== "curl" || asked.port !== 443 || asked.ips?.[0] !== "192.0.2.80") throw new Error(`asked ${JSON.stringify(asked)}`);
+        if (!(await add.innerText()).includes("why-smoke.example")) throw new Error("no rule offered for the site");
+        await page.screenshot({ path: path.join(shots, "why-this-line.png") });
+        await add.click();
+        const dlg = page.locator("[role=dialog]");
+        await until(async () => (await dlg.locator("input[aria-label=Value]").first().inputValue()) === "why-smoke.example", "the site in the new rule");
+        await dlg.locator("select[aria-label=Policy]").selectOption("DIRECT");
+        await dlg.locator("text=Valid rule").waitFor();
+        await dlg.locator("button", { hasText: "Add rule" }).click();
+        await dlg.waitFor({ state: "detached" });
+        // Tested again by itself: the new rule wins now.
+        await page.locator("main .card", { has: add }).getByText(line, { exact: true }).waitFor();
+        await page.locator("[data-test-edit]").click();
+        await until(async () => (await dlg.locator("input[aria-label=Value]").first().inputValue()) === "why-smoke.example", "the rule that matched in the editor");
+        await page.keyboard.press("Escape");
+        await dlg.waitFor({ state: "detached" });
+        // Opened later, the page starts empty.
+        await go("rules");
+        if (await add.count()) throw new Error("the request is still tested");
+      } finally {
+        await page.unroute(/\/v1\/requests(\?|$)/, fixture);
+        page.off("request", watch);
+        if ((await api("GET", "/v1/rules")).rules.some((r) => r.line === line)) await api("POST", "/v1/rules/remove", { rule: line });
+      }
+    });
+
+    await step(page, problems, shots, "importing a configuration keeps the person's own rules", async () => {
+      const mine = "DOMAIN-SUFFIX,own-smoke.example,DIRECT";
+      await api("POST", "/v1/rules/add", { rule: mine });
+      let sent;
+      let known = false; // this daemon's profile was written by hand: it cannot tell
+      const fixture = async (route) => {
+        const req = route.request().postDataJSON();
+        if (!req.dry_run) sent = req;
+        // Nothing is imported for real: later steps use this profile.
+        const real = await (await route.fetch({ postData: JSON.stringify({ ...req, dry_run: true }) })).json();
+        await route.fulfill({ json: known ? { ...real, own_rules_known: true, own_rules_kept: true, own_rules: [{ rule: mine }, { rule: "DOMAIN-SUFFIX,gone.example,Old line", problem: "x", missing: "Old line" }] } : real });
+      };
+      await page.route("**/v1/profile/import-clash", fixture);
+      try {
+        for (known of [false, true]) {
+          await go("locations");
+          await page.getByRole("button", { name: "Add", exact: true }).click();
+          const dlg = page.getByRole("dialog");
+          await dlg.locator("textarea").fill("proxies:\n  - {name: New, type: http, server: 127.0.0.1, port: 9}\nproxy-groups:\n  - {name: Main, type: select, proxies: [New]}\nrules:\n  - MATCH,Main\n");
+          await dlg.getByRole("button", { name: "Preview", exact: true }).click();
+          const own = dlg.locator("[data-own-rules]");
+          await own.waitFor();
+          const text = await own.textContent();
+          if (!text.includes(mine)) throw new Error(`own rules: ${text}`);
+          if (known && (!text.includes("Keep my rule") || !text.includes("Not kept: Old line is no longer there"))) throw new Error(`own rules: ${text}`);
+          const box = own.getByRole("checkbox");
+          if ((await box.isChecked()) !== known) throw new Error(`keep my rules ticked: ${!known}, Linker knows: ${known}`);
+          await own.scrollIntoViewIfNeeded();
+          await page.screenshot({ path: path.join(shots, `import-own-rules-${known ? "known" : "old"}.png`) });
+          await box.click();
+          await dlg.getByRole("button", { name: "Import", exact: true }).click();
+          await dlg.waitFor({ state: "detached" });
+          if (sent?.keep_rules !== !known) throw new Error(`sent keep_rules ${sent?.keep_rules}`);
+        }
+      } finally {
+        await page.unroute("**/v1/profile/import-clash", fixture);
+        await api("POST", "/v1/rules/remove", { rule: mine });
+      }
+    });
+
     await step(page, problems, shots, "share a node and export nodes on the Policies page", async () => {
       await go("policies");
       const row = page.locator("tbody tr").filter({ has: page.locator("td:first-child", { hasText: /^Tokyo 01$/ }) });
@@ -5500,6 +5853,101 @@ async function desktopGateway(browser, base, api, shots) {
       await c.getByText("could not start on port 53").waitFor({ timeout: 3000 });
       await c.scrollIntoViewIfNeeded();
       await c.screenshot({ path: path.join(shots, `devices-gateway-${theme}-${width}.png`) });
+    });
+    await ctx.close();
+  }
+}
+
+// killSwitch: Settings › Advanced › Enhanced mode has the kill switch on
+// macOS and Linux (not Windows, where GET /v1/settings leaves it out). Off
+// by default, its switch saves it; while it blocks (stand-in status) the
+// row says so and how to get out.
+async function killSwitch(browser, base, api, shots) {
+  const before = await api("GET", "/v1/settings");
+  if (before.tun_kill_switch === undefined) return;
+  const open = async (page) => {
+    await page.evaluate(() => (location.hash = "settings"));
+    await page.reload();
+    await page.waitForSelector("main details");
+    await page.evaluate(() => document.querySelectorAll("main details").forEach((d) => (d.open = true)));
+    const row = page.locator('main [data-anchor="kill-switch"]');
+    await row.waitFor({ timeout: 8000 });
+    await row.scrollIntoViewIfNeeded();
+    return row;
+  };
+  {
+    const { ctx, page, problems } = await newPage(browser, base, "light", 1100, () => "kill-switch");
+    try {
+      await step(page, problems, shots, "kill switch: off by default; its switch turns it on and off", async () => {
+        if (before.tun_kill_switch !== false) throw new Error(`default ${before.tun_kill_switch}`);
+        const row = await open(page);
+        const sw = row.getByRole("switch", { name: "Kill switch" });
+        await row.getByText("A Wi-Fi sign-in page").waitFor({ timeout: 3000 });
+        await sw.click();
+        await until(async () => (await api("GET", "/v1/settings")).tun_kill_switch === true, "saved on");
+        // Enhanced mode is off here: on, but it must say it protects nothing.
+        await row.getByText("Not active, nothing is blocked: enhanced mode is off").waitFor({ timeout: 8000 });
+        if ((await api("GET", "/v1/settings")).kill_switch?.inactive !== "enhanced_mode_off") throw new Error("inactive reason");
+        await sw.click();
+        await until(async () => (await api("GET", "/v1/settings")).tun_kill_switch === false, "saved off");
+      });
+    } finally {
+      await ctx.close();
+      await api("PATCH", "/v1/settings", { tun_kill_switch: false }).catch(() => {});
+    }
+  }
+  for (const theme of THEMES) for (const width of WIDTHS) {
+    const { ctx, page, problems } = await newPage(browser, base, theme, width, () => "kill-switch-shot");
+    await page.route("**/v1/settings", async (route) => {
+      if (route.request().method() !== "GET") return route.continue();
+      const res = await route.fetch();
+      route.fulfill({ response: res, json: { ...(await res.json()), tun_kill_switch: true, kill_switch: { armed: true, blocking: true } } });
+    });
+    await step(page, problems, shots, `kill switch: blocking, says how to get out (${theme} ${width})`, async () => {
+      const row = await open(page);
+      await row.getByText("Blocking now").waitFor({ timeout: 8000 });
+      await sleep(300);
+      await page.screenshot({ path: path.join(shots, `settings-kill-switch-blocking-${theme}-${width}.png`) });
+    });
+    await ctx.close();
+  }
+  for (const theme of THEMES) {
+    const { ctx, page, problems } = await newPage(browser, base, theme, 1100, () => "kill-switch-shot");
+    await page.route("**/v1/settings", async (route) => {
+      if (route.request().method() !== "GET") return route.continue();
+      const res = await route.fetch();
+      route.fulfill({ response: res, json: { ...(await res.json()), tun_kill_switch: true, kill_switch: { armed: false, inactive: "helper_outdated", error: "this Linker Helper is older than Linker and has no kill switch" } } });
+    });
+    // As on a Mac, where Linker installs the Helper itself.
+    await page.route("**/v1/status", async (route) => {
+      const res = await route.fetch();
+      const json = await res.json();
+      delete json.helper_setup;
+      route.fulfill({ response: res, json });
+    });
+    let installs = 0;
+    await page.route("**/v1/helper/install", (route) => {
+      installs++;
+      route.fulfill({ status: 200, json: {} });
+    });
+    await step(page, problems, shots, `kill switch: on but not active says so, and offers the Helper update (${theme})`, async () => {
+      const row = await open(page);
+      await row.getByText("Not active, nothing is blocked: this Linker Helper is older").waitFor({ timeout: 8000 });
+      const update = row.getByTestId("helper-update");
+      await update.waitFor({ timeout: 8000 });
+      await sleep(300);
+      await page.screenshot({ path: path.join(shots, `settings-kill-switch-inactive-${theme}-1100.png`) });
+      await update.click();
+      await until(async () => installs === 1, "the update asked for");
+    });
+    await ctx.close();
+  }
+  for (const theme of THEMES) {
+    const { ctx, page, problems } = await newPage(browser, base, theme, 1100, () => "kill-switch-shot");
+    await step(page, problems, shots, `kill switch: off, what it does (${theme})`, async () => {
+      await open(page);
+      await sleep(300);
+      await page.screenshot({ path: path.join(shots, `settings-kill-switch-${theme}-1100.png`) });
     });
     await ctx.close();
   }

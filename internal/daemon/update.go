@@ -54,7 +54,7 @@ func (s *Service) updatesDir() string { return filepath.Join(s.home, "updates") 
 // first when force is set or the last check is older than UpdateEvery.
 // With update reminders off (settings update_reminders) only force checks.
 func (s *Service) UpdateInfo(ctx context.Context, force bool) api.UpdateInfo {
-	info := api.UpdateInfo{Current: version.Version}
+	info := api.UpdateInfo{Current: version.Version, Previous: s.previousView()}
 	reminders, dismissed := s.updateReminders()
 	info.Reminders, info.Dismissed = reminders, dismissed
 	if s.noUpdates != "" {
@@ -84,6 +84,18 @@ func (s *Service) UpdateInfo(ctx context.Context, force bool) api.UpdateInfo {
 		}
 	}
 	info.CanInstall = s.installUpdate != nil && info.Asset != ""
+	if s.shared != nil {
+		// Installed for everyone: installing asks an administrator, and
+		// another account may have updated the program already, which
+		// this Linker then only needs to restart to use.
+		info.NeedsAdmin = info.CanInstall
+		if inst := s.shared.Installed(); inst != "" && update.Newer(version.Version, inst) {
+			info.Installed = inst
+			if info.Latest == "" || !update.Newer(inst, info.Latest) {
+				info.Newer = false
+			}
+		}
+	}
 	if u.downloading {
 		info.Downloading = true
 		info.Progress = &api.UpdateProgress{Done: u.done, Total: u.total}
@@ -533,14 +545,16 @@ func (s *Service) InstallUpdate(ctx context.Context) (api.UpdateInfo, error) {
 	s.update.mu.Lock()
 	path := s.update.downloaded
 	s.update.mu.Unlock()
+	s.beforeUpdate(info.Latest)
 	s.handOffToHelper()
 	s.event("update", "installing %s; Linker restarts", info.Latest)
 	if err := s.installUpdate(path); err != nil {
+		os.Remove(s.pendingPath()) // nothing was replaced, so nothing kept
 		s.mu.Lock()
 		s.st.HelperCore = false // still here: nothing to take over
 		s.saveState()
 		s.mu.Unlock()
-		return info, errorf(api.CodeInternal, "download it from "+info.URL, "install: %v", err)
+		return info, adminError(err, "download it from "+info.URL, "install: %v", err)
 	}
 	return info, nil
 }

@@ -117,6 +117,9 @@ type Config struct {
 	// InstallUpdate installs a downloaded, verified release file and
 	// restarts the app (the app sets it).
 	InstallUpdate func(path string) error
+	// Shared: the app is installed for every account of the computer;
+	// updates and going back ask for administrator rights (the app sets it).
+	Shared SharedInstall
 	// NoUpdates, when set, says why this build does not look for updates
 	// (a preview build).
 	NoUpdates string
@@ -304,6 +307,9 @@ type Service struct {
 	dockHook      func(hide bool)
 	helperSetup   api.HelperSetup
 	installUpdate func(path string) error
+	shared        SharedInstall
+	// rollingBack: one POST /v1/update/rollback at a time.
+	rollingBack sync.Mutex
 	// gatewayOn mirrors prof.GatewayOn() for readers that do not hold mu
 	// (usage sampling): LAN devices then arrive through the TUN inbound.
 	gatewayOn atomic.Bool
@@ -364,6 +370,11 @@ type Service struct {
 	netRead  func(context.Context) (netinfo.Snapshot, error)
 	// netChanged carries NetworkChanged to WatchNetwork on phones.
 	netChanged chan struct{}
+	// resetMu guards coreUpAt (when the core last started) and lastReset
+	// (when resetCoreNetwork last ended open connections).
+	resetMu   sync.Mutex
+	coreUpAt  time.Time
+	lastReset time.Time
 	// platform is Config.Platform.
 	platform string
 	netOv    netOverlay
@@ -372,6 +383,7 @@ type Service struct {
 	lanGW lanGatewayRun
 	// App block (appblock.go): the firewall, and test seams.
 	abFW          appblock.Firewall
+	ks            killSwitch // the kill switch as last set (killswitch.go)
 	abSilent      func() bool
 	abScan        func(folder string) ([]string, error)
 	abExists      func(path string) bool
@@ -482,7 +494,9 @@ type Service struct {
 	bg background
 
 	restorePreviews map[string]restorePreview
-	restoring       bool // guarded by mu; selections are supplied by a confirmed restore
+	imported        *importedRules // which rules imports brought (ownrules.go); nil: cannot tell; guarded by mu
+	importOwn       *ownRules      // guarded by mu; the change being applied is an import (applyConfig takes it)
+	restoring       bool           // guarded by mu; selections are supplied by a confirmed restore
 	mu              sync.Mutex
 	prof            *profile.Profile
 	rev             string
@@ -577,7 +591,7 @@ func New(cfg Config) (*Service, error) {
 	if cfg.Core == nil {
 		return nil, errors.New("daemon: no core")
 	}
-	s := &Service{collectNetwork: cfg.NetworkAudit, home: cfg.Home, appExe: cfg.AppExe, installHelper: cfg.InstallHelper, helperReg: cfg.HelperRegistration, helperApprove: cfg.OpenHelperApproval, helperSetup: cfg.HelperSetup, installUpdate: cfg.InstallUpdate,
+	s := &Service{collectNetwork: cfg.NetworkAudit, home: cfg.Home, appExe: cfg.AppExe, installHelper: cfg.InstallHelper, helperReg: cfg.HelperRegistration, helperApprove: cfg.OpenHelperApproval, helperSetup: cfg.HelperSetup, installUpdate: cfg.InstallUpdate, shared: cfg.Shared,
 		noUpdates: cfg.NoUpdates, server: cfg.Server, updateAPI: cfg.UpdateAPI, core: cfg.Core, sys: cfg.SystemProxy, http: cfg.HTTPClient, subs: map[string]*subCache{}, logs: newLogRing(),
 		secrets: cfg.Secrets}
 	if cfg.ClaudeCode != "" {
@@ -677,8 +691,11 @@ func New(cfg Config) (*Service, error) {
 		if err := p.Save(s.profilePath()); err != nil {
 			return nil, err
 		}
+		s.setImportedRules(&importedRules{Rules: map[string]int{}}) // nothing imported yet
 	case err != nil:
 		return nil, err
+	default:
+		s.loadImportedRules()
 	}
 	if migrateAutoGroups(p) {
 		// Linker's own automatic groups now choose per destination.
@@ -716,6 +733,7 @@ func New(cfg Config) (*Service, error) {
 	if s.abFW == nil && !s.mobile() && !s.server && appblock.Supported() {
 		s.abFW = appblock.System(appblock.FlavorOfficial)
 	}
+	s.settlePrevious()
 	return s, nil
 }
 
@@ -849,7 +867,7 @@ func (s *Service) build(p *profile.Profile) (*profile.Resolved, *compile.Result,
 	s.lanGW.plan = s.lanGatewayPlanFor(p)
 	s.lanBound = s.lanAuthAddrs(p)
 	s.lanSources = s.lanSourcePrefixes(p)
-	res, err := compile.SingBox(r, compile.Options{Platform: platform, LANAddrs: s.lanBound, LANSources: s.lanSources, LANGateway: lanGatewayOptions(s.lanGW.plan), TUNName: s.appBlockTUNName(p), Network: s.buildNetwork(), Selected: sel, CacheFile: s.cachePath(), Controller: ctrl, Secret: s.secret, RuleSetFiles: files, TUNIPv4Only: !s.mobile() && (!systemHasIPv6() || s.tunNoIPv6), TUNDNS: tunDNSListen,
+	res, err := compile.SingBox(r, compile.Options{Platform: platform, SelfUID: s.selfUID(), LANAddrs: s.lanBound, LANSources: s.lanSources, LANGateway: lanGatewayOptions(s.lanGW.plan), TUNName: s.appBlockTUNName(p), Network: s.buildNetwork(), Selected: sel, CacheFile: s.cachePath(), Controller: ctrl, Secret: s.secret, RuleSetFiles: files, TUNIPv4Only: !s.mobile() && (!systemHasIPv6() || s.tunNoIPv6), TUNDNS: tunDNSListen,
 		// LINKER_CORE_LOG (e.g. debug) raises the core's log level for
 		// troubleshooting; in enhanced mode the log is the helper's.
 		LogLevel: os.Getenv("LINKER_CORE_LOG"), DeviceMACFallback: deviceFallback,
@@ -952,6 +970,11 @@ func (s *Service) apply(p *profile.Profile, dry bool, sm summary) (api.Change, e
 }
 
 func (s *Service) applyConfig(p *profile.Profile, dry bool, sm summary, backupReason string) (api.Change, error) {
+	own := s.importOwn
+	s.importOwn = nil
+	if !dry {
+		defer s.syncKillSwitchLocked() // enhanced mode or the kill switch may have changed
+	}
 	clearRestoredMarks(p)
 	// The new profile may bring other network policies: build with the
 	// overlay it gives, and keep that only if the change is applied.
@@ -1000,6 +1023,12 @@ func (s *Service) applyConfig(p *profile.Profile, dry bool, sm summary, backupRe
 	if err := p.Save(s.profilePath()); err != nil {
 		s.netOv = prevOv
 		return api.Change{}, errorf(api.CodeInternal, "", "save profile: %v", err)
+	}
+	switch {
+	case own != nil:
+		s.recordImport(p, *own)
+	case !s.restoring:
+		s.rulesChanged(p)
 	}
 	s.prof, s.rev, s.warnings = p, ch.Revision, res.Warnings
 	s.updateLogSecrets()
@@ -1412,7 +1441,11 @@ func (s *Service) Status() api.Status {
 func (s *Service) Start(req api.StartRequest) (api.Change, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return s.startLocked(req)
+	ch, err := s.startLocked(req)
+	if !req.DryRun {
+		s.syncKillSwitchLocked()
+	}
+	return ch, err
 }
 
 // startLocked is Start. Callers hold s.mu.
@@ -1572,6 +1605,7 @@ func (s *Service) stopCoreLocked() (proxyOff bool, perr, err error) {
 	s.st.Running = false
 	s.hrec = helperRecovery{} // stopped on purpose: nothing to reconnect
 	s.saveState()
+	s.syncKillSwitchLocked() // stopped on purpose: lifted
 	return proxyOff, perr, err
 }
 
@@ -1631,6 +1665,7 @@ func (s *Service) Resume() error {
 		s.saveState()
 	}
 	s.repairDeadProxyLocked()
+	s.syncKillSwitchLocked() // holds while the core could not start; lifts one nobody wants
 	s.mu.Unlock()
 	return err
 }
@@ -1875,9 +1910,13 @@ func (s *Service) ImportClash(req api.ClashImport) (api.ClashImportResult, error
 	}
 	// Lines a subscription serves are not copied: a provider's config
 	// carries them inline, and the copy would be listed twice.
-	folded, _, _ := s.foldDuplicates(p, nil)
+	brings := len(p.Rules)
+	own := s.keepOwnRules(s.prof, p, req.KeepRules)
+	folded, renamed, _ := s.foldDuplicates(p, nil)
+	own.follow(renamed)
 	off := s.fitOverrides(p)
 	before := s.prof
+	s.importOwn = &own
 	ch, err := s.applyConfig(p, req.DryRun, sum(api.SumProfileClash, "profile replaced from Clash config"), "before Clash import")
 	if err != nil {
 		return api.ClashImportResult{}, err
@@ -1891,7 +1930,7 @@ func (s *Service) ImportClash(req api.ClashImport) (api.ClashImportResult, error
 	if ch.Applied && len(added) > 0 {
 		s.kickUpdates() // fetch the new subscriptions now, not at the next tick
 	}
-	res := api.ClashImportResult{Change: ch, Proxies: len(p.Proxies), Groups: len(p.Groups), Rules: len(p.Rules), Dropped: warns, SubscriptionsJoin: joined, SubscriptionsAdded: added, InSubscription: folded, MainGroup: mainGroupOf(p), Settings: settings,
+	res := api.ClashImportResult{Change: ch, Proxies: len(p.Proxies), Groups: len(p.Groups), Rules: brings, Dropped: warns, SubscriptionsJoin: joined, SubscriptionsAdded: added, InSubscription: folded, MainGroup: mainGroupOf(p), Settings: settings,
 		Replaces: api.ClashReplaced{Proxies: len(before.Proxies), Groups: len(before.Groups), Rules: len(before.Rules)}}
 	for _, e := range p.Proxies {
 		if n, err := e.Resolve(); err == nil {
@@ -1901,6 +1940,7 @@ func (s *Service) ImportClash(req api.ClashImport) (api.ClashImportResult, error
 	for _, g := range p.Groups {
 		res.GroupNames = append(res.GroupNames, g.Name)
 	}
+	own.report(&res)
 	res.Overrides = s.keptOverrides(p, off)
 	return res, nil
 }
@@ -2389,7 +2429,7 @@ func (s *Service) Test(ctx context.Context, req api.TestRequest) (api.TestResult
 		return api.TestResult{}, errorf(api.CodeInvalid, "", "%v", err)
 	}
 	if !s.core.Running() {
-		return api.TestResult{}, actFirst(errorf(api.CodeUnavailable, "run `linker core start` first", "core is not running"))
+		return api.TestResult{}, reason(actFirst(errorf(api.CodeUnavailable, "run `linker core start` first", "core is not running")), api.ReasonCoreNotRunning)
 	}
 	names := req.Names
 	if req.Group != "" {
@@ -2460,7 +2500,7 @@ func (s *Service) ProbeGroup(ctx context.Context, req api.GroupProbeRequest) (ap
 		return api.GroupProbe{}, errorf(api.CodeBadRequest, "e.g. --dest example.com:443", "dest %q: want host:port", req.Dest)
 	}
 	if !s.core.Running() {
-		return api.GroupProbe{}, actFirst(errorf(api.CodeUnavailable, "run `linker core start` first", "core is not running"))
+		return api.GroupProbe{}, reason(actFirst(errorf(api.CodeUnavailable, "run `linker core start` first", "core is not running")), api.ReasonCoreNotRunning)
 	}
 	p, ok := s.core.(core.GroupProber)
 	if !ok {

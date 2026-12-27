@@ -2,16 +2,17 @@ import { useEffect, useRef, useState } from "react";
 import { Listeners } from "../components/Listeners";
 import { hotkeyActions, HotkeySettings } from "../components/HotkeySettings";
 import { NetworkPolicies } from "../components/NetworkPolicies";
-import { api, proxyFailure, signedOut, type Settings as S } from "../api";
+import { api, LinkerError, proxyFailure, signedOut, type Settings as S } from "../api";
 import { goTo, useApp } from "../state";
 import { words } from "../settingsFind";
 import { FindProvider, Findable, FindSection, useFound } from "../components/SettingsFind";
 import { SearchToggle } from "../components/filters";
 import { setGuideState } from "../onboarding";
 import { useT, type LangPref } from "../i18n";
-import { PageHeader, PageLoad, Segmented, Switch, useKept, useToast } from "../components/ui";
-import { EnhancedState, EnhancedSwitch } from "../components/Enhanced";
-import { reloadUpdate, UpdateRow } from "../components/Update";
+import { Modal, PageHeader, PageLoad, Segmented, Switch, useKept, useToast } from "../components/ui";
+import { Shield } from "lucide-react";
+import { EnhancedState, EnhancedSwitch, HelperUpdateButton } from "../components/Enhanced";
+import { PreviousRow, reloadUpdate, UpdateRow } from "../components/Update";
 import { DnsHosts, DnsLookup, DnsPolicyList } from "../components/DnsSettings";
 import { accents, chooseAccent, getAccent, getTheme, isAccent, setTheme, type Accent, type Theme } from "../theme";
 
@@ -181,6 +182,65 @@ function Row({ title, hint, children, anchor, find }: { title: string; hint: Rea
       </div>
       <div className="shrink-0">{children}</div>
     </div>
+  );
+}
+
+// AllUsersRow (Windows): install Linker for everyone on the computer, or
+// say that it is. Shown only where GET /v1/app reports an install.
+function AllUsersRow() {
+  const { t } = useT();
+  const toast = useToast();
+  const [scope, setScope] = useState<string>();
+  const [asking, setAsking] = useState(false);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    api.appInfo().then((v) => setScope(v?.install || ""));
+  }, []);
+  if (scope === "all-users") {
+    return (
+      <Row find={words.install} title={t("allu.installed")} hint={t("allu.installedHint")}>
+        <span />
+      </Row>
+    );
+  }
+  if (scope !== "user") return null;
+  const install = async () => {
+    setBusy(true);
+    try {
+      await api.installAllUsers();
+      toast.ok(t("allu.restarting"));
+    } catch (e) {
+      if (e instanceof LinkerError && e.body.reason_code === "admin.cancelled") toast.ok(t("allu.cancelled"));
+      else toast.fail(e);
+    } finally {
+      setBusy(false);
+      setAsking(false);
+    }
+  };
+  return (
+    <Row find={words.install} title={t("allu.title")} hint={t("allu.hint")}>
+      <button className="btn-ghost" onClick={() => setAsking(true)} data-install-all-users>
+        <Shield size={14} /> {t("allu.install")}
+      </button>
+      {asking && (
+        <Modal
+          title={t("allu.confirmTitle")}
+          onClose={() => !busy && setAsking(false)}
+          footer={
+            <>
+              <button className="btn-ghost" disabled={busy} onClick={() => setAsking(false)}>
+                {t("upd.cancel")}
+              </button>
+              <button className="btn-primary" disabled={busy} onClick={install} data-install-all-users-confirm>
+                <Shield size={14} /> {t("allu.install")}
+              </button>
+            </>
+          }
+        >
+          <p className="text-[13px]">{t("allu.confirmBody")}</p>
+        </Modal>
+      )}
+    </Row>
   );
 }
 
@@ -409,6 +469,8 @@ export default function Settings() {
           <Findable line text={[t("set.updateReminders"), words.update]}>
             <UpdateRow />
           </Findable>
+          <PreviousRow />
+          <AllUsersRow />
           {s.update_reminders !== undefined && (
             <Row find={words.update} title={t("set.updateReminders")} hint={t("set.updateReminders.hint")}>
               <Switch
@@ -682,6 +744,38 @@ export default function Settings() {
             <Row find={words.strict} title={t("set.tunStrict")} hint={s.tun_strict_route === false ? <span className="text-warn">{t("set.tunStrict.off")}</span> : t("set.tunStrict.hint")}>
               <Switch label={t("set.tunStrict")} on={s.tun_strict_route !== false} disabled={busy} onChange={(v) => save({ tun_strict_route: v })} />
             </Row>
+            {s.tun_kill_switch !== undefined && (
+              <Row
+                anchor="kill-switch"
+                find={words.kill}
+                title={t("set.tunKill")}
+                hint={
+                  s.kill_switch?.blocking ? (
+                    <span className="text-warn">{t("set.tunKill.blocking")}</span>
+                  ) : s.tun_kill_switch && s.kill_switch?.inactive ? (
+                    <span className="text-warn" data-kill-switch-inactive>
+                      {t("set.tunKill.inactive", {
+                        why:
+                          s.kill_switch.inactive === "enhanced_mode_off"
+                            ? t("set.tunKill.why.tun")
+                            : s.kill_switch.inactive === "linker_off"
+                              ? t("set.tunKill.why.off")
+                              : s.kill_switch.error || s.kill_switch.inactive,
+                      })}
+                    </span>
+                  ) : (
+                    t("set.tunKill.hint")
+                  )
+                }
+              >
+                <div className="flex items-center gap-3">
+                  {s.tun_kill_switch && s.kill_switch?.inactive === "helper_outdated" && (
+                    <HelperUpdateButton done={() => api.settings().then(setS, () => {})} />
+                  )}
+                  <Switch label={t("set.tunKill")} on={s.tun_kill_switch} disabled={busy} onChange={(v) => save({ tun_kill_switch: v })} />
+                </div>
+              </Row>
+            )}
             </>
           )}
           </FindSection>
