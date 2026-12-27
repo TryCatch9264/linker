@@ -59,7 +59,9 @@ func TestInstallAndUninstallAllUsers(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(m.InstallDir(), "cli")); !os.IsNotExist(err) {
 		t.Errorf("a CLI was installed for everyone: %v", err)
 	}
-	if sc, err := readShortcut(m.StartMenuShortcut()); err != nil || !SamePath(sc.Target, m.InstallExe()) {
+	// The shortcut holds the long path; the temporary folder may be named
+	// by its short (8.3) one, so compare the files.
+	if sc, err := readShortcut(m.StartMenuShortcut()); err != nil || !sameFile(t, sc.Target, m.InstallExe()) {
 		t.Errorf("shortcut: %+v, %v", sc, err)
 	}
 	k, err := registry.OpenKey(registry.LOCAL_MACHINE, m.UninstallKey(), registry.QUERY_VALUE)
@@ -208,7 +210,7 @@ func TestDownloadMovesToAllUsers(t *testing.T) {
 
 // TestAllUsersProgramStaysPut: the all-users program never copies itself
 // into the person's folder. It removes a per-user install left from
-// before and copies the CLI to the person's shim.
+// before, and writes no CLI shim: the CLI stays the person's own.
 func TestAllUsersProgramStaysPut(t *testing.T) {
 	l := perUserWithMachine(t)
 	writePerUserInstall(t, l, "0.7.0")
@@ -220,9 +222,25 @@ func TestAllUsersProgramStaysPut(t *testing.T) {
 	if _, err := os.Stat(l.InstallDir()); !os.IsNotExist(err) {
 		t.Error("the per-user install is still there")
 	}
-	if got := readFile(t, l.CLIShim()); got != "linker-cli" {
-		t.Errorf("CLI shim holds %q", got)
+	if _, err := os.Stat(l.CLIShim()); !os.IsNotExist(err) {
+		t.Errorf("a CLI shim was written: %v", err)
 	}
+}
+
+// sameFile reports whether a and b name the same existing file.
+func sameFile(t *testing.T, a, b string) bool {
+	t.Helper()
+	fa, err := os.Stat(a)
+	if err != nil {
+		t.Log(err)
+		return false
+	}
+	fb, err := os.Stat(b)
+	if err != nil {
+		t.Log(err)
+		return false
+	}
+	return os.SameFile(fa, fb)
 }
 
 // TestUninstallAllUsersChecksFolders: the uninstall removes nothing in a
