@@ -29,7 +29,6 @@ import (
 
 	"github.com/chenhg5/linker/internal/core"
 	"github.com/chenhg5/linker/internal/neighbor"
-	"github.com/chenhg5/linker/internal/tunmark"
 )
 
 // Core runs sing-box in-process.
@@ -609,11 +608,8 @@ func (c *Core) ResetNetwork() error {
 	return nil
 }
 
-// tunHold is tunmark.Hold; tests replace it.
-var tunHold = tunmark.Hold
-
 // holdTUN takes the computer-wide enhanced mode mark when opts has a TUN
-// inbound (tunmark; Windows only): refused with core.ErrTUNOtherAccount
+// inbound (tunHold: tunmark on Windows, nothing elsewhere): refused with core.ErrTUNOtherAccount
 // while another process, another account's Linker or Helper, runs
 // enhanced mode.
 func holdTUN(opts option.Options) (func(), error) {
