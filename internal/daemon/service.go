@@ -2397,7 +2397,7 @@ func (s *Service) Test(ctx context.Context, req api.TestRequest) (api.TestResult
 		return api.TestResult{}, errorf(api.CodeInvalid, "", "%v", err)
 	}
 	if !s.core.Running() {
-		return api.TestResult{}, actFirst(errorf(api.CodeUnavailable, "run `linker core start` first", "core is not running"))
+		return api.TestResult{}, reason(actFirst(errorf(api.CodeUnavailable, "run `linker core start` first", "core is not running")), api.ReasonCoreNotRunning)
 	}
 	names := req.Names
 	if req.Group != "" {
@@ -2468,7 +2468,7 @@ func (s *Service) ProbeGroup(ctx context.Context, req api.GroupProbeRequest) (ap
 		return api.GroupProbe{}, errorf(api.CodeBadRequest, "e.g. --dest example.com:443", "dest %q: want host:port", req.Dest)
 	}
 	if !s.core.Running() {
-		return api.GroupProbe{}, actFirst(errorf(api.CodeUnavailable, "run `linker core start` first", "core is not running"))
+		return api.GroupProbe{}, reason(actFirst(errorf(api.CodeUnavailable, "run `linker core start` first", "core is not running")), api.ReasonCoreNotRunning)
 	}
 	p, ok := s.core.(core.GroupProber)
 	if !ok {

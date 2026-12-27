@@ -448,6 +448,12 @@ for (const k of Object.keys(enWords)) {
     KEYS[k] = resName(k);
     continue;
   }
+  // Known problems (Problem.kt), named by code: reason.core.not_running is
+  // reason_core_not_running. Those with a plural part stay Linker's words.
+  if (/^reason\.(sub|core|group|node|rulelist|profile)\./.test(k) && !/, plural/.test(enWords[k])) {
+    KEYS[k] = resName(k);
+    continue;
+  }
   if (!(k.startsWith("asst.") || k.startsWith("reason.assistant.") || k.startsWith("chg.assistant."))) continue;
   if (/\{n, plural/.test(enWords[k])) PLURALS[k] = [resName(k), "n"];
   else KEYS[k] = resName(k);
@@ -473,10 +479,11 @@ for (const d of DICTS) {
     xml += `    <string name="${res}" formatted="false">${escape(words[key])}</string>\n`;
   }
   // A proposal card's title (asst.will.*, chg.*) is filled from the
-  // proposal's named arguments: the names, in %1$s, %2$s order, go with it.
+  // proposal's named arguments, a reason (reason.*) from the problem's: the
+  // names, in %1$s, %2$s order, go with it.
   if (d === DICTS[0]) {
     for (const [key, res] of Object.entries(KEYS)) {
-      if ((key.startsWith("asst.will.") || key.startsWith("chg.")) && names(enWords[key]).length) {
+      if ((key.startsWith("asst.will.") || key.startsWith("chg.") || key.startsWith("reason.")) && names(enWords[key]).length) {
         xml += `    <string name="${res}__args" translatable="false">${names(enWords[key]).join(",")}</string>\n`;
       }
     }

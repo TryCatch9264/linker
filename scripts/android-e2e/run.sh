@@ -413,6 +413,16 @@ tun_gone && ok "disconnect: the VPN's interface is gone" || bad "disconnect: the
 adb shell ip -o link 2> /dev/null | grep -E ": tun[0-9]+[:@]" > "$T/tun-after-disconnect.txt"
 [ -z "$(fetch)" ] && ok "after disconnect the address is unreachable (direct)" || bad "still proxied after disconnect"
 shot 3-disconnected
+# A speed test needs the VPN: with Linker off it says so. It is not a failed
+# connection, which only a failed Turn on is.
+if python3 "$HERE/ui.py" tap "Test speed" && wait_has "Turn Linker on first." 5; then
+	shot 3-test-while-off
+	python3 "$HERE/ui.py" has "Could not connect: Linker is off" "Could not connect: core is not running" && bad "Home: a speed test while off shows as a failed connection" || ok "Home: a speed test while off says to turn Linker on"
+	sleep 6
+else
+	bad "Home: a speed test while off says nothing"
+	shot 3-test-while-off
+fi
 
 # Settings: add a subscription as a person does (the VPN is off; the
 # emulator reaches this machine's web server as 10.0.2.2).
