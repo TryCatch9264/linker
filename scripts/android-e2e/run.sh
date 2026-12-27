@@ -452,7 +452,7 @@ if python3 "$HERE/ui.py" tap Settings && sleep 2 && python3 "$HERE/ui.py" tap "A
 	adb shell input keyevent BACK
 	sleep 1
 	# Removing says so and can be undone.
-	if python3 "$HERE/ui.py" hold Test && sleep 2 && python3 "$HERE/ui.py" tap Remove && wait_has "Subscriptions removed: Test" 6; then
+	if python3 "$HERE/ui.py" tap Remove && sleep 2 && python3 "$HERE/ui.py" tap Remove && wait_has "Subscriptions removed: Test" 6; then
 		shot 7-sub-removed
 		python3 "$HERE/ui.py" tap Undo && wait_has "Test is back, and its lines download again" 10 &&
 			ok "Settings: removing a subscription can be undone" || bad "Settings: undoing a removed subscription"
