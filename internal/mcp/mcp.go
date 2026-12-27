@@ -259,7 +259,7 @@ var tools = []tool{
 			"via": str("direct, proxy or reject"), "state": str("active, closed or failed"),
 			"q":        str("search host, address, app, rule and route: every word must match, -word excludes (e.g. \"github -chrome\"), \"a phrase\" is one word"),
 			"collapse": boolean("fold repeats next to each other (same target, app, line and outcome) into one row; count says how many"),
-			"limit":    map[string]any{"type": "integer", "description": "at most this many (default 200, up to 1000)"},
+			"limit":    map[string]any{"type": "integer", "description": "at most this many (default 200, 1000: all that are kept)"},
 		}), Annotations: readOnly, call: query("/v1/requests")},
 	{Name: "list_request_apps", Description: "Requests summed by app: open connections, live upload/download speed (bytes/s, smoothed over a few seconds) and the bytes of the kept history. Fastest first, or sort total. Use to see which app is using the bandwidth right now; then list_requests with app= for its connections.",
 		InputSchema: schema(map[string]any{
@@ -418,6 +418,7 @@ var tools = []tool{
 			"tun_mtu":             map[string]any{"type": "integer", "description": "enhanced mode's interface MTU, 1280 to 9000; 0: the core's default"},
 			"fake_ip_filter":      strs("names that keep their real answer while Fake IP is on: example.com, +.example.com (with subdomains), .example.com (subdomains only), *.example.com, geosite:<category>, rule-set:<name> (at most 500; replaces the list; [] clears it)"),
 			"tun_strict_route":    boolean("enhanced mode keeps traffic from going around the interface; false only to debug (DNS may leak)"),
+			"tun_kill_switch":     boolean("desktop: while enhanced mode is on, nothing leaves outside Linker, even when its core is not running (the local network stays reachable); turning enhanced mode off or stopping Linker lifts it. Only when the user asks"),
 			"quick_links_trusted": map[string]any{"type": "array", "items": map[string]any{"type": "string", "enum": []string{"mode", "select", "route"}}, "description": "app only: the kinds of linker:// link that keep running without asking; only a subset of those trusted now (taking trust back), never more"},
 			"accent":              map[string]any{"type": "string", "enum": api.Accents, "description": "accent colour of the app and the LAN web UI on this computer (default mist)"},
 			"dry_run":             boolean("validate only"),

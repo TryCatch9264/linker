@@ -847,6 +847,7 @@ func init() {
 				{Name: "tun-mtu", Kind: KindInt, Usage: "enhanced mode's interface MTU, 1280 to 9000 (0: the core's default)"},
 				{Name: "fake-ip-filter", Kind: KindStrings, Usage: "a name that keeps its real answer while Fake IP is on: example.com, +.example.com (with subdomains), .example.com (subdomains only), *.example.com, geosite:<category>, rule-set:<name> (repeatable; replaces the list; '' clears it)"},
 				{Name: "tun-strict-route", Kind: KindOnOff, Usage: "enhanced mode keeps traffic from going around the interface (off only to debug: DNS may leak)"},
+				{Name: "tun-kill-switch", Kind: KindOnOff, Usage: "macOS, Linux: while enhanced mode is on, nothing leaves outside Linker, even when its core is not running (the local network stays reachable); turning enhanced mode off or stopping Linker lifts it"},
 				{Name: "quick-links-trusted", Kind: KindStrings, Usage: "the kinds of linker:// link that still run without asking: a subset of the trusted ones, or none (trust itself is given in the app, when a link asks)", Enum: []string{"mode", "select", "route", "none"}},
 				{Name: "allow-lan", Kind: KindOnOff, Usage: "let other devices use the proxy"},
 				{Name: "lan-user", Kind: KindString, Usage: "the username other devices give on the proxy ports (with --lan-password; this computer gives none)"},
@@ -981,7 +982,7 @@ func init() {
 					}
 					req.Android = &a
 				}
-				for flag, dst := range map[string]**bool{"launch-at-login": &req.LaunchAtLogin, "tailscale-bypass": &req.TUNPreserveTailscale, "allow-lan": &req.AllowLAN, "ipv6": &req.IPv6, "tun-strict-route": &req.TUNStrictRoute, "menu-bar-speed": &req.MenuBarSpeed, "launch-silently": &req.LaunchSilently, "lightweight-window": &req.LightweightWindow, "hide-dock-icon": &req.HideDockIcon, "update-reminders": &req.UpdateReminders} {
+				for flag, dst := range map[string]**bool{"launch-at-login": &req.LaunchAtLogin, "tailscale-bypass": &req.TUNPreserveTailscale, "allow-lan": &req.AllowLAN, "ipv6": &req.IPv6, "tun-strict-route": &req.TUNStrictRoute, "tun-kill-switch": &req.TUNKillSwitch, "menu-bar-speed": &req.MenuBarSpeed, "launch-silently": &req.LaunchSilently, "lightweight-window": &req.LightweightWindow, "hide-dock-icon": &req.HideDockIcon, "update-reminders": &req.UpdateReminders} {
 					if v := e.Str(flag); v != "" {
 						b := v == "true"
 						if !b && v != "false" {
@@ -1589,7 +1590,7 @@ func init() {
 				{Name: "state", Kind: KindString, Usage: "active, closed or failed", Enum: []string{"active", "closed", "failed"}},
 				{Name: "q", Kind: KindString, Usage: "search host, address, app, rule and route: every word must match, -word must not, \"a phrase\" is one word"},
 				{Name: "collapse", Kind: KindBool, Usage: "fold repeats next to each other (same target, app, line and outcome) into one row with a count"},
-				{Name: "limit", Kind: KindInt, Default: "50", Usage: "at most this many (up to 1000)"},
+				{Name: "limit", Kind: KindInt, Default: "50", Usage: "at most this many (1000: all that are kept)"},
 			},
 			Example: "linker request list --q 'github -chrome' --collapse",
 			Run: func(ctx context.Context, e *Env) (any, error) {
@@ -2542,6 +2543,54 @@ func init() {
 			Summary: "download the latest release, verify it, and let the app install it and restart (desktop app only)",
 			Run: func(ctx context.Context, e *Env) (any, error) {
 				return do[api.UpdateInfo](ctx, e, http.MethodPost, "/v1/update/install", struct{}{})
+			},
+		},
+		{
+			Noun: "update", Verb: "rollback", DryRun: true,
+			Summary: "go back to the version the last update replaced, kept on disk for 30 days (desktop app only; it quits and opens the older version)",
+			Flags: []FlagSpec{
+				{Name: "keep-profile", Kind: KindBool, Usage: "the profile changed since the update: keep it (the older version may drop settings it does not know)"},
+				{Name: "restore-profile", Kind: KindBool, Usage: "the profile changed since the update: restore the backup saved just before it"},
+				{Name: "forget", Kind: KindBool, Usage: "remove the kept copy instead of going back"},
+			},
+			Example: "linker update rollback --dry-run",
+			Run: func(ctx context.Context, e *Env) (any, error) {
+				req := api.UpdateRollback{Forget: e.Bool("forget"), DryRun: dry(e)}
+				switch {
+				case e.Bool("keep-profile") && e.Bool("restore-profile"):
+					return nil, &api.Error{Code: api.CodeBadRequest, Message: "both --keep-profile and --restore-profile given", Suggestion: "pass one of them"}
+				case e.Bool("keep-profile"):
+					req.Profile = api.RollbackProfileKeep
+				case e.Bool("restore-profile"):
+					req.Profile = api.RollbackProfileRestore
+				}
+				return do[api.UpdateRollbackResult](ctx, e, http.MethodPost, "/v1/update/rollback", req)
+			},
+			Human: func(w io.Writer, v any) {
+				r := v.(api.UpdateRollbackResult)
+				switch {
+				case r.Forgotten && r.DryRun:
+					fmt.Fprintf(w, "would remove the kept copy of Linker %s\n", r.Version)
+				case r.Forgotten:
+					fmt.Fprintf(w, "removed the kept copy of Linker %s\n", r.Version)
+				case r.DryRun:
+					fmt.Fprintf(w, "would go back from Linker %s to %s\n", r.From, r.Version)
+				default:
+					fmt.Fprintf(w, "going back from Linker %s to %s; Linker restarts\n", r.From, r.Version)
+				}
+				if r.Forgotten {
+					return
+				}
+				switch r.Profile {
+				case api.RollbackProfileUnchanged:
+					fmt.Fprintln(w, "the profile is unchanged since the update")
+				case api.RollbackProfileKeep:
+					fmt.Fprintf(w, "the profile is kept with its %d change(s) since the update\n", len(r.Changes))
+				case api.RollbackProfileRestore:
+					fmt.Fprintf(w, "the profile is restored from before the update (%d change(s) undone)\n", len(r.Changes))
+				default:
+					fmt.Fprintf(w, "the profile changed since the update (%d change(s)): pass --keep-profile or --restore-profile\n", len(r.Changes))
+				}
 			},
 		},
 		{
