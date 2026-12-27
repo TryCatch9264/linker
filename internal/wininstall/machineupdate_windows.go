@@ -9,11 +9,13 @@ import (
 	"crypto/x509"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"net/url"
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"time"
 	"unsafe"
 
@@ -35,6 +37,11 @@ type sumsFetcher func(version, proxy string) ([]byte, error)
 // RunUpdateStep runs an elevated update step (ParseUpdateArgs) for all
 // users. The caller exits with ExitCode of the result.
 func RunUpdateStep(a UpdateArgs) error {
+	if os.Getenv("GODEBUG") != "" {
+		// Settings from the caller's environment that would weaken TLS or
+		// other checks are not taken.
+		return errors.New("the update steps do not run with GODEBUG set")
+	}
 	l := Layout{Machine: DefaultMachineLayout()}
 	switch a.Step {
 	case StepApply:
@@ -107,20 +114,22 @@ func applyUpdate(l Layout, a UpdateArgs, sums sumsFetcher) error {
 		if !update.Newer(have, a.Version) {
 			return fmt.Errorf("%w (%s is installed)", errNotNewer, have)
 		}
-		fi, err := os.Stat(a.File)
+		in, err := openUpdateFile(a.File)
 		if err != nil {
-			return fmt.Errorf("the update: %w", err)
+			// One answer for every file that cannot be used, whatever the
+			// reason.
+			machineLog(m, "the update file: %v", err)
+			return fmt.Errorf("the update file cannot be used: %w", update.ErrChecksum)
 		}
-		if !fi.Mode().IsRegular() || fi.Size() > maxUpdateSize {
-			return fmt.Errorf("the update is not a file Linker installs: %w", update.ErrChecksum)
-		}
+		defer in.Close()
 		staged, err := newStaging(m)
 		if err != nil {
 			return err
 		}
 		defer os.RemoveAll(m.StagingDir())
-		if err := copyFile(a.File, staged); err != nil {
-			return fmt.Errorf("copy the update: %w", err)
+		if err := copyLimited(in, staged, maxUpdateSize); err != nil {
+			machineLog(m, "copy the update: %v", err)
+			return fmt.Errorf("the update file cannot be used: %w", update.ErrChecksum)
 		}
 		body, err := sums(a.Version, a.Proxy)
 		if err != nil {
@@ -148,12 +157,16 @@ func rollbackMachine(l Layout) error {
 		if err != nil {
 			return fmt.Errorf("%w: %v", errNoPrevious, err)
 		}
+		_, have := l.versions(m.InstallExe())
+		if have == "" || !sameVersion(p.To, have) {
+			// Kept by an update to another version than the one installed.
+			return fmt.Errorf("%w: nothing is kept for %s", errNoPrevious, have)
+		}
 		kept := filepath.Join(m.PreviousDir(), ExeName)
 		if sum, err := update.FileSum(kept); err != nil || sum != p.SHA256 {
 			_ = m.forgetPrevious()
 			return fmt.Errorf("%w: the kept copy of %s does not match its checksum", errNoPrevious, p.Version)
 		}
-		_, have := l.versions(m.InstallExe())
 		staged, err := newStaging(m)
 		if err != nil {
 			return err
@@ -310,4 +323,85 @@ func machineRoots() (*x509.CertPool, error) {
 		return nil, errors.New("no root certificates in the computer's stores")
 	}
 	return pool, nil
+}
+
+// sameVersion compares versions written with or without the leading v.
+func sameVersion(a, b string) bool {
+	return strings.TrimPrefix(a, "v") == strings.TrimPrefix(b, "v")
+}
+
+// openUpdateFile opens the update the caller names, once, and checks the
+// open file: a regular file of at most maxUpdateSize on a fixed local
+// drive, reached through no link. Only local files are accepted, so the
+// elevated step never connects anywhere to read it.
+func openUpdateFile(path string) (*os.File, error) {
+	if !localDrivePath(path) {
+		return nil, errors.New("not a full path on a local drive")
+	}
+	root, err := windows.UTF16PtrFromString(path[:3])
+	if err != nil {
+		return nil, err
+	}
+	if windows.GetDriveType(root) != windows.DRIVE_FIXED {
+		return nil, errors.New("not on a fixed local drive")
+	}
+	// No folder on the way may be a link, which could lead elsewhere.
+	for dir := filepath.Dir(path); len(dir) > 3; dir = filepath.Dir(dir) {
+		fi, err := os.Lstat(dir)
+		if err != nil {
+			return nil, err
+		}
+		if fi.Mode()&os.ModeSymlink != 0 || fi.Mode()&os.ModeIrregular != 0 || !fi.IsDir() {
+			return nil, fmt.Errorf("%s is not a plain folder", dir)
+		}
+	}
+	p, err := windows.UTF16PtrFromString(path)
+	if err != nil {
+		return nil, err
+	}
+	h, err := windows.CreateFile(p, windows.GENERIC_READ, windows.FILE_SHARE_READ, nil, windows.OPEN_EXISTING,
+		windows.FILE_ATTRIBUTE_NORMAL|windows.FILE_FLAG_OPEN_REPARSE_POINT, 0)
+	if err != nil {
+		return nil, err
+	}
+	f := os.NewFile(uintptr(h), path)
+	var info windows.ByHandleFileInformation
+	if err := windows.GetFileInformationByHandle(h, &info); err != nil {
+		f.Close()
+		return nil, err
+	}
+	size := int64(info.FileSizeHigh)<<32 | int64(info.FileSizeLow)
+	if info.FileAttributes&(windows.FILE_ATTRIBUTE_DIRECTORY|windows.FILE_ATTRIBUTE_REPARSE_POINT|windows.FILE_ATTRIBUTE_DEVICE) != 0 || size > maxUpdateSize {
+		f.Close()
+		return nil, errors.New("not a file Linker installs")
+	}
+	if t, err := windows.GetFileType(h); err != nil || t != windows.FILE_TYPE_DISK {
+		f.Close()
+		return nil, errors.New("not a file on disk")
+	}
+	return f, nil
+}
+
+// copyLimited copies at most max bytes from in to dst (through dst.tmp);
+// more is an error.
+func copyLimited(in io.Reader, dst string, max int64) error {
+	tmp := dst + ".tmp"
+	out, err := os.OpenFile(tmp, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o755)
+	if err != nil {
+		return err
+	}
+	n, err := io.Copy(out, io.LimitReader(in, max+1))
+	if cerr := out.Close(); err == nil {
+		err = cerr
+	}
+	if err == nil && n > max {
+		err = errors.New("the file is too large")
+	}
+	if err == nil {
+		err = os.Rename(tmp, dst)
+	}
+	if err != nil {
+		os.Remove(tmp)
+	}
+	return err
 }

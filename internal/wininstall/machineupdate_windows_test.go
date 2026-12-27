@@ -185,3 +185,50 @@ func TestSumsClientTrustsMachineRootsOnly(t *testing.T) {
 		t.Fatalf("a server no machine root signed: %v", err)
 	}
 }
+
+// TestApplyUpdateTakesLocalFilesOnly: only a regular file on a fixed
+// local drive is read; every other path gets the same answer, before
+// anything is opened.
+func TestApplyUpdateTakesLocalFilesOnly(t *testing.T) {
+	l := installedForAllUsers(t)
+	good := download(t, "v0.9.0", "Linker 0.9.0")
+	dir := t.TempDir()
+	for _, file := range []string{
+		`\\127.0.0.1\c$\Linker_v0.9.0_windows_amd64.exe`,
+		`\\?\` + good,
+		`\\.\` + good,
+		`//127.0.0.1/c$/Linker_v0.9.0_windows_amd64.exe`,
+		filepath.Join(dir, "missing.exe"),
+		dir,
+	} {
+		err := asInstaller(t, func() error {
+			return applyUpdate(l, UpdateArgs{Step: StepApply, File: file, Version: "v0.9.0"}, releaseSums(t, "v0.9.0", "Linker 0.9.0"))
+		})
+		if ExitCode(err) != ExitChecksum {
+			t.Errorf("%s: %v", file, err)
+		}
+	}
+	if got := readFile(t, l.Machine.InstallExe()); got != "Linker 0.8.0" {
+		t.Errorf("program holds %q", got)
+	}
+}
+
+// TestRollbackOnlyFromTheVersionItReplaced: the kept copy is put back only
+// while the program installed is the one that replaced it.
+func TestRollbackOnlyFromTheVersionItReplaced(t *testing.T) {
+	l := installedForAllUsers(t)
+	m := l.Machine
+	good := download(t, "v0.9.0", "Linker 0.9.0")
+	if err := asInstaller(t, func() error {
+		return applyUpdate(l, UpdateArgs{Step: StepApply, File: good, Version: "v0.9.0"}, releaseSums(t, "v0.9.0", "Linker 0.9.0"))
+	}); err != nil {
+		t.Fatalf("applyUpdate: %v", err)
+	}
+	writeFile(t, m.InstallExe(), "Linker 0.9.5") // installed some other way
+	if err := asInstaller(t, func() error { return rollbackMachine(l) }); ExitCode(err) != ExitNoPrevious {
+		t.Fatalf("going back from another version: %v", err)
+	}
+	if got := readFile(t, m.InstallExe()); got != "Linker 0.9.5" {
+		t.Errorf("program holds %q", got)
+	}
+}

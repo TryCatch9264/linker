@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"strconv"
+	"strings"
 	"time"
 )
 
@@ -80,8 +81,8 @@ func ParseUpdateArgs(args []string) (UpdateArgs, error) {
 	case containsArg(args, applyUpdateArg):
 		a.Step = StepApply
 		a.File, a.Version = argValue(args, applyUpdateArg), argValue(args, versionArg)
-		if !filepath.IsAbs(a.File) || !releaseTag.MatchString(a.Version) {
-			return a, errors.New("--apply-update needs the update's full path and --version vX.Y.Z")
+		if !localDrivePath(a.File) || !releaseTag.MatchString(a.Version) {
+			return a, errors.New("--apply-update needs the update's full path on a local drive and --version vX.Y.Z")
 		}
 		if p := argValue(args, proxyArg); p != "" {
 			if !loopbackAddr(p) {
@@ -97,8 +98,46 @@ func ParseUpdateArgs(args []string) (UpdateArgs, error) {
 	return a, nil
 }
 
+// localDrivePath reports whether p is a full path that starts with a
+// drive letter (C:\...). Paths that start with \\ (network shares, device
+// and \\?\ paths) are refused: only local files are accepted, and the
+// Windows step also checks that the drive is a fixed one.
+func localDrivePath(p string) bool {
+	if len(p) < 4 || p[1] != ':' || (p[2] != '\\' && p[2] != '/') {
+		return false
+	}
+	c := p[0] | 0x20
+	if c < 'a' || c > 'z' {
+		return false
+	}
+	for _, part := range strings.FieldsFunc(p[3:], func(r rune) bool { return r == '\\' || r == '/' }) {
+		if part == ".." || strings.ContainsAny(part, ":*?\"<>|") {
+			return false
+		}
+	}
+	return true
+}
+
+// LoopbackProxy is the address the elevated step dials to reach a Linker
+// listening on listen: its port on 127.0.0.1 when it listens on every
+// address (0.0.0.0, ::), which cannot be dialled on Windows; "" when
+// listen is not on this computer.
+func LoopbackProxy(listen string) string {
+	host, port, err := net.SplitHostPort(listen)
+	if err != nil {
+		return ""
+	}
+	if ip := net.ParseIP(host); host == "" || (ip != nil && ip.IsUnspecified()) {
+		listen = net.JoinHostPort("127.0.0.1", port)
+	}
+	if !loopbackAddr(listen) {
+		return ""
+	}
+	return listen
+}
+
 // loopbackAddr reports whether addr is host:port on this computer's
-// loopback (an unspecified host, as a listen address may be, counts).
+// loopback.
 func loopbackAddr(addr string) bool {
 	host, port, err := net.SplitHostPort(addr)
 	if err != nil || port == "" {
@@ -111,7 +150,7 @@ func loopbackAddr(addr string) bool {
 		return true
 	}
 	ip := net.ParseIP(host)
-	return ip != nil && (ip.IsLoopback() || ip.IsUnspecified())
+	return ip != nil && ip.IsLoopback()
 }
 
 func argValue(args []string, name string) string {
@@ -210,11 +249,11 @@ func (m MachineLayout) forgetPrevious() error {
 func updateMessage(code uint32) string {
 	switch code {
 	case ExitChecksum:
-		return "The update does not match the checksum published with its release, so it was not installed. Download it again."
+		return "The downloaded update could not be used or does not match the checksum published with its release, so it was not installed. Download it again."
 	case ExitNotNewer:
 		return "This update is not newer than the Linker installed for everyone on this computer."
 	case ExitNoPrevious:
-		return "No previous version of Linker is kept on this computer, or the kept copy is damaged."
+		return "No previous version of Linker is kept for the version installed on this computer, or the kept copy is damaged."
 	}
 	return ""
 }

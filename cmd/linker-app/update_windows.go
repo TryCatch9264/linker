@@ -42,7 +42,7 @@ func installAllUsersUpdate(exe, newExe string) error {
 	}
 	proxy := ""
 	if home, err := appHome(); err == nil {
-		proxy = savedListen(home)
+		proxy = wininstall.LoopbackProxy(savedListen(home))
 	}
 	if err := runUpdateStep(wininstall.ApplyUpdateArgs(newExe, ver, proxy)); err != nil {
 		return err

@@ -8,7 +8,7 @@ import (
 )
 
 func TestParseUpdateArgs(t *testing.T) {
-	file := filepath.Join(t.TempDir(), "Linker_v0.9.0_windows_amd64.exe")
+	file := `C:\Users\a\AppData\Local\linker\updates\Linker_v0.9.0_windows_amd64.exe`
 	a, err := ParseUpdateArgs(ApplyUpdateArgs(file, "v0.9.0", "127.0.0.1:7890"))
 	if err != nil || a.Step != StepApply || a.File != file || a.Version != "v0.9.0" || a.Proxy != "127.0.0.1:7890" {
 		t.Fatalf("apply: %+v, %v", a, err)
@@ -18,6 +18,10 @@ func TestParseUpdateArgs(t *testing.T) {
 	}
 	for _, bad := range [][]string{
 		ApplyUpdateArgs("relative.exe", "v0.9.0", ""),
+		ApplyUpdateArgs(`\\server\share\Linker_v0.9.0_windows_amd64.exe`, "v0.9.0", ""),
+		ApplyUpdateArgs(`\\?\C:\Linker_v0.9.0_windows_amd64.exe`, "v0.9.0", ""),
+		ApplyUpdateArgs("/tmp/Linker_v0.9.0_windows_amd64.exe", "v0.9.0", ""),
+		ApplyUpdateArgs(file, "v0.9.0", "0.0.0.0:7890"),
 		ApplyUpdateArgs(file, "0.9", ""),
 		ApplyUpdateArgs(file, "v0.9.0", "example.com:80"),
 		ApplyUpdateArgs(file, "v0.9.0", "127.0.0.1"),
@@ -40,11 +44,34 @@ func TestParseUpdateArgs(t *testing.T) {
 
 func TestLoopbackAddr(t *testing.T) {
 	for addr, want := range map[string]bool{
-		"127.0.0.1:7890": true, "[::1]:7890": true, "localhost:1": true, "0.0.0.0:7890": true,
+		"127.0.0.1:7890": true, "[::1]:7890": true, "localhost:1": true, "0.0.0.0:7890": false,
 		"192.168.1.2:7890": false, "example.com:7890": false, "127.0.0.1:0": false, "127.0.0.1:x": false, "127.0.0.1": false,
 	} {
 		if got := loopbackAddr(addr); got != want {
 			t.Errorf("loopbackAddr(%q) = %v", addr, got)
+		}
+	}
+}
+
+func TestLocalDrivePath(t *testing.T) {
+	for p, want := range map[string]bool{
+		`C:\Users\a\x.exe`: true, `d:/x/y.exe`: true,
+		`\\server\share\x.exe`: false, `\\?\C:\x.exe`: false, `\\.\C:\x.exe`: false, `//server/share/x.exe`: false,
+		`C:x.exe`: false, `x.exe`: false, `/tmp/x.exe`: false, `C:\a\..\x.exe`: false, `C:\a\x.exe:stream`: false, `1:\x.exe`: false,
+	} {
+		if got := localDrivePath(p); got != want {
+			t.Errorf("localDrivePath(%q) = %v", p, got)
+		}
+	}
+}
+
+func TestLoopbackProxy(t *testing.T) {
+	for listen, want := range map[string]string{
+		"127.0.0.1:7890": "127.0.0.1:7890", "0.0.0.0:7890": "127.0.0.1:7890", "[::]:7890": "127.0.0.1:7890", ":7890": "127.0.0.1:7890",
+		"192.168.1.2:7890": "", "": "",
+	} {
+		if got := LoopbackProxy(listen); got != want {
+			t.Errorf("LoopbackProxy(%q) = %q, want %q", listen, got, want)
 		}
 	}
 }
