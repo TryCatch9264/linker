@@ -728,6 +728,10 @@
 "reason.core.not_running.hint" = "Сначала включите Linker.";
 "reason.core.port_busy" = "Адрес {addr} уже занят другой программой";
 "reason.core.port_busy.hint" = "Закройте другую программу (часто это другой прокси-клиент) или укажите свободный порт в listen на странице «Профиль».";
+"reason.core.vpn_denied" = "Linker не разрешили настроить VPN";
+"reason.core.vpn_denied.hint" = "Включите Linker снова и разрешите VPN, когда телефон спросит.";
+"reason.core.vpn_timeout" = "VPN не запустился";
+"reason.core.vpn_timeout.hint" = "Отключите другие VPN-приложения и включите Linker снова.";
 "reason.delay.closed" = "Сервер закрыл соединение";
 "reason.delay.dns" = "Не удалось найти сервер (DNS)";
 "reason.delay.failed" = "Проверка не удалась";
