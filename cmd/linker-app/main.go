@@ -342,7 +342,7 @@ func run() error {
 		return fmt.Errorf("daemon: %w", err)
 	}
 	// From here, a Linker that dies without quitting is started again.
-	armGuard()
+	armGuard(app.Quit)
 	if elevatedTUN && elevation.IsElevated() {
 		// The person asked for enhanced mode before the UAC restart; turn it
 		// on now that the core can create the interface. A failure is shown
