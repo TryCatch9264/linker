@@ -1063,6 +1063,9 @@ func (s *Service) applyConfig(p *profile.Profile, dry bool, sm summary, backupRe
 			if safe {
 				return s.stopUnbuilt(ch, err)
 			}
+			if e := tunOtherAccount(err); e != nil {
+				return ch, e
+			}
 			return ch, actFirst(errorf(api.CodeUnavailable, "the profile was saved; run `linker core start` after fixing the cause", "reload: %v", err))
 		}
 		s.reselect()
@@ -1478,6 +1481,9 @@ func (s *Service) startLocked(req api.StartRequest) (api.Change, error) {
 	if err := s.startCore(cfg); err != nil {
 		s.lastErr = err.Error()
 		s.startIssue = nil
+		if e := tunOtherAccount(err); e != nil {
+			return api.Change{}, e
+		}
 		hint := "check that remote rule sets can be downloaded"
 		e := errorf(api.CodeUnavailable, hint, "%v", err)
 		if issue := portIssue(err.Error(), s.prof); issue != nil {
