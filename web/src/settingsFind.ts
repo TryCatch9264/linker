@@ -38,7 +38,7 @@ export const words = {
   listeners: "listener inbound port users extra 入站 端口 連接埠 входящий порт порты пользователи شنونده پورت ورودی کاربر",
 };
 
-const low = (s: string) => s.toLowerCase().normalize("NFKC").replace(/ё/g, "е").replace(/ي/g, "ی").replace(/ك/g, "ک").replace(/\u200c/g, " ");
+export const fold = (s: string) => s.toLowerCase().normalize("NFKC").replace(/ё/g, "е").replace(/ي/g, "ی").replace(/ك/g, "ک").replace(/\u200c/g, " ");
 
 // Latin, Cyrillic and Arabic-script words match from their start ("tun", not
 // "opportunity"); Chinese anywhere.
@@ -49,8 +49,8 @@ function has(text: string, word: string): boolean {
 }
 
 export function finds(query: string, ...texts: (string | undefined)[]): boolean {
-  const text = low(texts.filter(Boolean).join(" \n "));
-  return low(query)
+  const text = fold(texts.filter(Boolean).join(" \n "));
+  return fold(query)
     .split(/\s+/)
     .filter(Boolean)
     .every((w) => has(text, w));
