@@ -197,7 +197,7 @@ func (s *Service) ClearSites(req api.ClearSites) (api.Change, error) {
 
 // usageFolder is where the iPhone app keeps stats.json: a folder of its
 // own under the home directory, which the app leaves out of the phone's
-// backups (LinkerClient.usageFolder), since the file holds sites. The mark
+// backups (keepOutOfBackups in ios/Shared), since the file holds sites. The mark
 // is on the folder because each save replaces the file.
 const usageFolder = "usage"
 

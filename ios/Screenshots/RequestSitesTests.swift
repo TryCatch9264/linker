@@ -27,7 +27,7 @@ final class RequestSitesTests: XCTestCase {
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: dir) }
         for _ in 0 ..< 2 { // each start does it again
-            try LinkerClient.keepOutOfBackups(usageFolder: dir)
+            try Shared.keepOutOfBackups(usageFolder: dir)
             let folder = dir.appendingPathComponent("usage", isDirectory: true)
             try Data("{}".utf8).write(to: folder.appendingPathComponent("stats.json"), options: .atomic)
             XCTAssertEqual(try URL(fileURLWithPath: folder.path).resourceValues(forKeys: [.isExcludedFromBackupKey]).isExcludedFromBackup, true)
