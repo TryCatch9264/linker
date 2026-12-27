@@ -163,6 +163,16 @@ func TestCompare(t *testing.T) {
 			t.Errorf("rounds %v: %v", cpu, err)
 		}
 	}
+	// So are the baseline's own rounds: worse means worse than all of them.
+	noisy := &baselineFile{Machines: map[string]*results{}}
+	r := run("darwin/amd64", "A", map[string][]float64{"home_cpu_pct": {24, 10, 11}})
+	noisy.Machines[kind(r.Meta)] = r
+	for bad, cpu := range map[string][]float64{"": {27, 24, 14}, "home_cpu_pct": {31, 30, 40}} {
+		_, err := compare(noisy, run("darwin/amd64", "A", map[string][]float64{"home_cpu_pct": cpu}), 0.2)
+		if (err != nil) != (bad != "") {
+			t.Errorf("noisy baseline, rounds %v: %v", cpu, err)
+		}
+	}
 	if _, err := compare(bf, run("linux/amd64", "A", map[string][]float64{}), 0.2); err == nil {
 		t.Error("nothing measured passed")
 	}
