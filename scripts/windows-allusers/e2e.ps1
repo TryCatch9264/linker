@@ -14,8 +14,17 @@ param(
 $ErrorActionPreference = 'Stop'
 
 function Fail($msg) { Write-Error "FAIL: $msg"; exit 1 }
+# Run starts Linker and waits; what it printed (a Go panic included,
+# which has no window to show it in) is shown when it fails.
 function Run($path, [string[]]$argv) {
-    $p = Start-Process -FilePath $path -ArgumentList $argv -Wait -PassThru
+    $out = [IO.Path]::GetTempFileName()
+    $err = [IO.Path]::GetTempFileName()
+    $p = Start-Process -FilePath $path -ArgumentList $argv -Wait -PassThru -RedirectStandardOutput $out -RedirectStandardError $err
+    if ($p.ExitCode -ne 0) {
+        Write-Host "-- $path $($argv -join ' '): exit $($p.ExitCode)"
+        Get-Content $out, $err -ErrorAction SilentlyContinue | Select-Object -Last 60 | Write-Host
+    }
+    Remove-Item $out, $err -ErrorAction SilentlyContinue
     return $p.ExitCode
 }
 
