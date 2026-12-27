@@ -7,6 +7,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/chenhg5/linker/internal/core"
+	"github.com/chenhg5/linker/internal/tunmark"
 	"io"
 	"log"
 	"os"
@@ -126,6 +128,9 @@ func InstallWindows(label, expectedSID string) error {
 		}
 		defer os.Remove(lock.Name())
 		defer lock.Close()
+		if err := otherAccountsTUN(dir, owner.SID); err != nil {
+			return err
+		}
 		return installWindowsLocked(name, binary, dir, src, owner)
 	})
 }
@@ -534,5 +539,24 @@ func validateAppImage(path string) error {
 		return errors.New("Windows helper payload version differs from this App")
 	}
 	runtime.KeepAlive(buf)
+	return nil
+}
+
+// otherAccountsTUN refuses to replace the Helper of another account
+// (owner.json in dir) while enhanced mode runs: replacing it would stop
+// that account's connection. The Helper serves one account, the one that
+// installed it.
+func otherAccountsTUN(dir, sid string) error {
+	b, err := os.ReadFile(filepath.Join(dir, "owner.json"))
+	if err != nil {
+		return nil
+	}
+	var prev windowsOwner
+	if json.Unmarshal(b, &prev) != nil || prev.SID == "" || strings.EqualFold(prev.SID, sid) {
+		return nil
+	}
+	if tunmark.InUse() {
+		return fmt.Errorf("the Linker Helper serves another account: %w", core.ErrTUNOtherAccount)
+	}
 	return nil
 }

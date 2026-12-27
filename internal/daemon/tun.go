@@ -3,6 +3,7 @@ package daemon
 import (
 	"errors"
 	"fmt"
+	"github.com/chenhg5/linker/internal/core"
 	"strings"
 	"time"
 
@@ -54,6 +55,9 @@ func (s *Service) SetTUN(req api.TUNRequest) (api.Change, error) {
 			}
 		}
 		s.eventCode("start", sum(api.EvTUNFailed, "enhanced mode could not start (%v); back to normal mode", "error", err))
+		if e := tunOtherAccount(err); e != nil {
+			return api.Change{}, e
+		}
 		hint := "Linker went back to normal mode; `linker event list` and the helper log say more"
 		if dnsPortBusy(err) {
 			hint = "another program answers DNS on this computer's port 53 (another Linker in enhanced mode, or a VPN or DNS tool): turn its enhanced/TUN mode or DNS server off and try again"
@@ -158,4 +162,19 @@ func (s *Service) OpenHelperApproval() error {
 func dnsPortBusy(err error) bool {
 	m := err.Error()
 	return strings.Contains(m, ":53: bind") && strings.Contains(m, "address already in use")
+}
+
+// tunOtherAccount is the error for a start refused because enhanced mode
+// runs for another account on this computer (Windows: core.ErrTUNOtherAccount,
+// from this Linker's core or the Linker Helper's), or nil.
+func tunOtherAccount(err error) *api.Error {
+	var ae *api.Error
+	if errors.As(err, &ae) && ae.ReasonCode == api.ReasonTUNOtherAccount {
+		return ae // said already, by the reload that was refused
+	}
+	if !errors.Is(err, core.ErrTUNOtherAccount) {
+		return nil
+	}
+	e := errorf(api.CodeUnavailable, "turn enhanced mode off in the other account first; Linker uses normal mode until then", "enhanced mode is on for another account on this computer")
+	return reason(actFirst(e), api.ReasonTUNOtherAccount)
 }
