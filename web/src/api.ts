@@ -280,6 +280,7 @@ export interface Rule {
   sub?: string; // SUB-RULE: the sub-rule table it enters (policy is empty)
   source?: RuleSource; // which page wrote it
   error?: string; // set when Linker cannot read the line
+  own?: boolean; // the person added it: no imported configuration brought it
   removed_by?: string; // an override deletes it from the rules in force
   gone?: GoneLine; // its policy is a line that is gone now
 }
@@ -674,6 +675,11 @@ export interface Settings {
   tun_stack?: "system" | "gvisor" | "mixed" | string; // enhanced mode's stack
   tun_mtu?: number; // enhanced mode's MTU, 1280-9000; 0 = the core's default
   tun_strict_route?: boolean; // enhanced mode keeps traffic from going around it
+  tun_kill_switch?: boolean; // macOS, Linux: nothing leaves outside Linker while enhanced mode is on; absent where not offered
+  // Where the kill switch stands (read only). inactive: on but protecting
+  // nothing: "enhanced_mode_off", "linker_off", "helper_outdated" (the
+  // Linker Helper predates it; installHelper updates it) or "failed".
+  kill_switch?: { armed: boolean; blocking?: boolean; error?: string; inactive?: "enhanced_mode_off" | "linker_off" | "helper_outdated" | "failed" | string };
   fake_ip_filter?: string[]; // names that keep real answers while Fake IP is on (Clash syntax)
   test_url: string;
   dns_remote: string[];
@@ -974,6 +980,27 @@ export interface UpdateInfo {
   download_error_code?: string;
   reminders?: boolean; // update_reminders: off, the new-version card stays away (older daemons: absent, on)
   dismissed?: string; // the release not to remind of (POST /v1/update/dismiss)
+  // The version the last update replaced, kept for going back (older daemons: absent).
+  previous?: UpdatePrevious;
+}
+
+export interface UpdatePrevious {
+  version: string;
+  at: string;
+  until: string;
+  can_rollback: boolean;
+}
+
+// POST /v1/update/rollback: what going back does (dry run) or did.
+export interface UpdateRollbackResult {
+  dry_run?: boolean;
+  version: string;
+  from: string;
+  backup?: string;
+  profile_changed: boolean;
+  changes?: BackupDifference[];
+  profile?: "unchanged" | "keep" | "restore";
+  forgotten?: boolean;
 }
 
 export interface AppInfo {
@@ -1429,6 +1456,8 @@ export const api = {
   downloadUpdate: () => call<UpdateInfo>("POST", "/v1/update/download", {}),
   cancelUpdate: () => call<UpdateInfo>("POST", "/v1/update/cancel", {}),
   dismissUpdate: (version: string) => call<UpdateInfo>("POST", "/v1/update/dismiss", { version }),
+  // Go back to the version the last update replaced (profile: keep or restore, when it changed since); forget removes the kept copy.
+  rollbackUpdate: (req: { profile?: "keep" | "restore"; forget?: boolean; dry_run?: boolean }) => call<UpdateRollbackResult>("POST", "/v1/update/rollback", req),
   systemProxy: (enabled: boolean) => call<Change>("POST", "/v1/system-proxy", { enabled }),
   groups: () => call<GroupState[]>("GET", "/v1/groups"),
   select: (group: string, member: string) => call<Change>("POST", "/v1/groups/select", { group, member }),
@@ -1451,10 +1480,10 @@ export const api = {
   unlock: () => call<UnlockState>("GET", "/v1/unlock", undefined, 10000),
   checkUnlock: (req: UnlockCheckRequest) => call<UnlockCheck>("POST", "/v1/unlock/check", req),
   cancelUnlock: () => call<{ canceled: boolean }>("POST", "/v1/unlock/cancel", {}),
-  importSurge: (conf: string, dry_run = false, override?: string[]) => call<ProfileImportResult>("POST", "/v1/profile/import-surge", {conf, dry_run, override}),
+  importSurge: (conf: string, dry_run = false, override?: string[], keep_rules?: boolean) => call<ProfileImportResult>("POST", "/v1/profile/import-surge", {conf, dry_run, override, keep_rules}),
 	 detectProfiles: () => call<{profiles:MigrationCandidate[]}>("GET", "/v1/profile/detect"),
-	 migrateProfile: (id:string,dry_run:boolean,preview_id?:string,override?:string[]) => call<ProfileMigrationResult>("POST","/v1/profile/migrate",{id,dry_run,preview_id,override}),
-  importClash: (yaml: string, dry_run = false, override?: string[]) => call<ProfileImportResult>("POST", "/v1/profile/import-clash", {yaml, dry_run, override}),
+	 migrateProfile: (id:string,dry_run:boolean,preview_id?:string,override?:string[],keep_rules?:boolean) => call<ProfileMigrationResult>("POST","/v1/profile/migrate",{id,dry_run,preview_id,override,keep_rules}),
+  importClash: (yaml: string, dry_run = false, override?: string[], keep_rules?: boolean) => call<ProfileImportResult>("POST", "/v1/profile/import-clash", {yaml, dry_run, override, keep_rules}),
   importNodes: (text: string, dryRun = false) => call<ImportResult>("POST", "/v1/nodes/import", { text, dry_run: dryRun }),
   removeNodes: (names: string[]) => call<Change>("POST", "/v1/nodes/remove", { names }),
   removeDuplicateLines: (names?: string[], dry_run = false) => call<Change & { lines: DuplicateLine[] }>("POST", "/v1/nodes/duplicates/remove", { names, dry_run }),
@@ -1721,6 +1750,19 @@ export interface ProfileImportResult extends Change {
   // named in the request's override. dns.hosts and dns.policy are counts.
   settings?: ImportSetting[];
   overrides?: KeptOverride[]; // the profile's overrides, kept and applied to the imported routing
+  // The rules the person added, kept above the imported ones or not. When
+  // Linker cannot tell which are theirs (own_rules_known false): the rules
+  // the config does not have, to choose.
+  own_rules?: OwnRule[];
+  own_rules_known?: boolean;
+  own_rules_kept?: boolean;
+}
+
+export interface OwnRule {
+  rule: string;
+  becomes?: string; // the rule as kept, when its group has another name in the config
+  problem?: string; // why it cannot be kept
+  missing?: string; // what it names that is not there any more
 }
 
 export interface ImportSetting {

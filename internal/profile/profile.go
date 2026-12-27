@@ -14,6 +14,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/chenhg5/linker/internal/node"
@@ -100,6 +101,12 @@ type Profile struct {
 	TUNStack       string `yaml:"tun_stack,omitempty" json:"tun_stack,omitempty"`
 	TUNMTU         int    `yaml:"tun_mtu,omitempty" json:"tun_mtu,omitempty"`
 	TUNStrictRoute *bool  `yaml:"tun_strict_route,omitempty" json:"tun_strict_route,omitempty"`
+	// TUNKillSwitch (desktop, enhanced mode): while enhanced mode is wanted,
+	// the Helper's firewall lets nothing leave outside Linker, even when the
+	// core is not running (a crash, or the computer starting before Linker).
+	// The local network, DHCP and DNS to the gateway stay allowed. Turning
+	// enhanced mode off, stopping or quitting Linker lifts it. Off by default.
+	TUNKillSwitch bool `yaml:"tun_kill_switch,omitempty" json:"tun_kill_switch,omitempty"`
 	// IPv6 false turns IPv6 off: names resolve to IPv4 only and IPv6
 	// connections are refused (in enhanced mode too: they never go around
 	// the proxy). Absent or true: as before.
@@ -190,12 +197,19 @@ type DNS struct {
 	Hosts map[string]HostValue `yaml:"hosts,omitempty" json:"hosts,omitempty"`
 	// Policy sends some names to their own DNS server, in order.
 	Policy []DNSPolicy `yaml:"policy,omitempty" json:"policy,omitempty"`
+	// Unknown keeps keys this version does not know, so saving a profile
+	// written by a newer Linker does not drop them.
+	Unknown map[string]any `yaml:",inline" json:"-"`
 }
 
 // ProxyEntry is either a share link (uri) or explicit node fields.
 type ProxyEntry struct {
 	URI       string `yaml:"uri,omitempty" json:"uri,omitempty"`
 	node.Node `yaml:",inline"`
+	// Unknown keeps keys this version does not know, so saving a profile
+	// written by a newer Linker does not drop them. (It is here, not in
+	// node.Node: YAML ignores an inline map in an inlined struct.)
+	Unknown map[string]any `yaml:",inline" json:"-"`
 }
 
 // uriEntry is how a share-link entry is written: the link, and the name
@@ -204,16 +218,20 @@ type ProxyEntry struct {
 type uriEntry struct {
 	URI  string `yaml:"uri" json:"uri"`
 	Name string `yaml:"name,omitempty" json:"name,omitempty"`
+	// Unknown: keys a newer Linker wrote beside the link.
+	Unknown map[string]any `yaml:",inline" json:"-"`
 }
 
-// MarshalYAML writes a share-link entry as its link (and name) only.
+// MarshalYAML writes a share-link entry as its link (and name) only, and
+// the keys this version does not know.
 func (e ProxyEntry) MarshalYAML() (any, error) {
 	if e.URI != "" {
-		return uriEntry{URI: e.URI, Name: e.Name}, nil
+		return uriEntry{URI: e.URI, Name: e.Name, Unknown: e.Unknown}, nil
 	}
 	return struct {
 		node.Node `yaml:",inline"`
-	}{e.Node}, nil
+		Unknown   map[string]any `yaml:",inline"`
+	}{e.Node, e.Unknown}, nil
 }
 
 // MarshalJSON likewise.
@@ -264,6 +282,9 @@ type Subscription struct {
 	// UpdateViaSystemProxy (through the operating system's proxy setting
 	// when it is not Linker itself; otherwise as UpdateViaAuto).
 	UpdateVia string `yaml:"update_via,omitempty" json:"update_via,omitempty"`
+	// Unknown keeps keys this version does not know, so saving a profile
+	// written by a newer Linker does not drop them.
+	Unknown map[string]any `yaml:",inline" json:"-"`
 }
 
 // A subscription's UpdateVia.
@@ -313,6 +334,9 @@ type RuleSet struct {
 	Format string `yaml:"format,omitempty" json:"format,omitempty"`
 	// Interval between updates, e.g. 24h (the default).
 	Interval string `yaml:"interval,omitempty" json:"interval,omitempty"`
+	// Unknown keeps keys this version does not know, so saving a profile
+	// written by a newer Linker does not drop them.
+	Unknown map[string]any `yaml:",inline" json:"-"`
 }
 
 // RuleSetList is the RuleSet format Linker downloads and converts.
@@ -351,6 +375,9 @@ type Group struct {
 	// Timeout (ms) bounds one health check of a fallback or smart group
 	// (default 5000).
 	Timeout int `yaml:"timeout,omitempty" json:"timeout,omitempty"`
+	// Unknown keeps keys this version does not know, so saving a profile
+	// written by a newer Linker does not drop them.
+	Unknown map[string]any `yaml:",inline" json:"-"`
 }
 
 // UsesFakeIP reports whether enhanced mode answers DNS with fake IPs.
@@ -387,6 +414,19 @@ func DefaultFor(id string) *Profile {
 	p.Rules = append(p.Rules, "MATCH,Proxy")
 	return p
 }
+
+// StarterRules are the rules a new profile has in any region.
+var StarterRules = sync.OnceValue(func() []string {
+	var out []string
+	for _, r := range region.All {
+		for _, line := range DefaultFor(r.ID).Rules {
+			if !slices.Contains(out, line) {
+				out = append(out, line)
+			}
+		}
+	}
+	return out
+})
 
 // Load reads a profile from path.
 func Load(path string) (*Profile, error) {

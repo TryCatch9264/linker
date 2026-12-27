@@ -16,8 +16,15 @@ class LinkerApi(private val manager: Manager) {
             val r = manager.call(method, path, body?.toString()?.toByteArray())
             val json = if (r.body.isEmpty()) JSONObject() else JSONObject(String(r.body))
             if (r.status !in 200..299) {
-                // Errors are {"code", "message", "suggestion", "retryable"}.
-                throw ApiException(json.optString("message", "HTTP ${r.status}"), json.optString("code"), json.optString("reason_code"))
+                // Errors are {"code", "message", "suggestion", "retryable"} and,
+                // for a known problem, "reason_code" and "reason_args".
+                throw ApiException(
+                    json.optString("message", "HTTP ${r.status}"),
+                    json.optString("code"),
+                    json.optString("reason_code"),
+                    parseArgs(json.optJSONObject("reason_args")),
+                    json.optString("suggestion").ifEmpty { null },
+                )
             }
             json
         }
@@ -138,4 +145,11 @@ class LinkerApi(private val manager: Manager) {
         call("POST", "/v1/test", JSONObject().put("group", group))
 }
 
-class ApiException(message: String, val code: String, val reasonCode: String = "") : Exception(message)
+class ApiException(
+    message: String,
+    val code: String,
+    val reasonCode: String = "",
+    val reasonArgs: Map<String, String> = emptyMap(),
+    /** What to do, in Linker's (English) words. */
+    val suggestion: String? = null,
+) : Exception(message)

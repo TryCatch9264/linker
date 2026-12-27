@@ -87,6 +87,9 @@ data class Status(
     val lastError: String?,
     /** The UI's accent colour Linker keeps (mist, sage, mint, clay, mono); null from an older Linker. */
     val accent: String? = null,
+    /** Which known problem lastError is, for the person's language ([problemOf]). */
+    val lastErrorCode: String = "",
+    val lastErrorArgs: Map<String, String> = emptyMap(),
 ) {
     /**
      * The group a beginner's "line" choice controls: the first select group
@@ -146,9 +149,15 @@ data class Status(
             nicknames = o.optJSONObject("nicknames")?.let { n -> n.keys().asSequence().associateWith { n.optString(it) } } ?: emptyMap(),
             lastError = o.optString("last_error").ifEmpty { null },
             accent = o.optString("accent").ifEmpty { null },
+            lastErrorCode = o.optString("last_error_code"),
+            lastErrorArgs = parseArgs(o.optJSONObject("last_error_args")),
         )
     }
 }
+
+/** The named values of a reason or summary code. */
+internal fun parseArgs(o: JSONObject?): Map<String, String> =
+    o?.let { a -> a.keys().asSequence().associateWith { a.optString(it) } } ?: emptyMap()
 
 data class Traffic(
     val upBps: Long,
@@ -301,6 +310,9 @@ data class Subscription(
     val updatedAt: String?,
     val lastError: String?,
     val failures: Int,
+    /** Which known problem lastError is, for the person's language ([problemOf]). */
+    val lastErrorCode: String = "",
+    val lastErrorArgs: Map<String, String> = emptyMap(),
 )
 
 fun parseSubscriptions(a: JSONArray): List<Subscription> = a.objects().map {
@@ -309,6 +321,8 @@ fun parseSubscriptions(a: JSONArray): List<Subscription> = a.objects().map {
         nodes = it.optInt("nodes"),
         updatedAt = it.optString("updated_at").ifEmpty { null },
         lastError = it.optString("last_error").ifEmpty { null },
+        lastErrorCode = it.optString("last_error_code"),
+        lastErrorArgs = parseArgs(it.optJSONObject("last_error_args")),
         failures = it.optInt("failures"),
     )
 }
