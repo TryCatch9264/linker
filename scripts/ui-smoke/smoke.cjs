@@ -297,6 +297,7 @@ rules:
     await ruleSets(browser, base, api, shots);
     await listenersAndSubRules(browser, base, api, shots);
     await desktopGateway(browser, base, api, shots);
+    await killSwitch(browser, base, api, shots);
     await assistantChecks(browser, base, api, shots);
     if (fs.readFileSync(sourceFile, "utf8") !== sourceBody || fs.statSync(sourceFile).mtimeMs !== sourceMTime) bad("migration source stays read-only", "source bytes or modification time changed");
     else ok("migration source stays read-only");
@@ -2969,7 +2970,7 @@ async function interactions(browser, base, api, shots) {
       }
     });
 
-    await step(page, problems, shots, "Subscriptions: overrides stay a quiet link; create one with a rule (preview first), list it, switch it off; Clash Verge Rev import dry run", async () => {
+    await step(page, problems, shots, "Subscriptions: overrides are behind My changes; create one with a rule (preview first), list it, switch it off; Clash Verge Rev import dry run", async () => {
       const body = lines(["Ovr HK 1", "Ovr JP 1"], 25000);
       const srv = http.createServer((_, res) => res.end(body));
       await new Promise((r) => srv.listen(0, "127.0.0.1", r));
@@ -2978,11 +2979,11 @@ async function interactions(browser, base, api, shots) {
         await api("POST", "/v1/subscriptions/add", { name: "Smoke Ovr", url: `http://127.0.0.1:${srv.address().port}/sub`, group: "Proxy", update: true });
         if ((await names()).length) throw new Error(`overrides before the test: ${await names()}`);
         await go("subscriptions");
-        // No overrides: quiet links only, no card and no count.
+        // No overrides: the buttons only, no card and no count.
         const card = page.locator("main .card", { hasText: "Smoke Ovr" });
         const link = card.locator("[data-overrides-link]");
         await link.waitFor();
-        if ((await link.innerText()).trim() !== "Overrides") throw new Error(`card link: ${await link.innerText()}`);
+        if ((await link.innerText()).trim() !== "My changes") throw new Error(`card link: ${await link.innerText()}`);
         // Copy link: the real address goes to the clipboard (fetched on click,
         // never shown); the toast warns it holds the access token.
         const subURL = `http://127.0.0.1:${srv.address().port}/sub`;
@@ -3048,7 +3049,7 @@ async function interactions(browser, base, api, shots) {
         await page.getByRole("dialog").getByRole("button", { name: "Close", exact: true }).click();
         await qrd.waitFor({ state: "detached" });
         const all = page.locator(`main [data-overrides-scope="all"]`);
-        if ((await all.innerText()).trim() !== "Overrides for all subscriptions" || (await all.evaluate((e) => e.classList.contains("card")))) throw new Error("the all-subscriptions row is not a quiet link");
+        if ((await all.innerText()).trim() !== "My changes to all subscriptions" || (await all.evaluate((e) => e.classList.contains("card")))) throw new Error("the all-subscriptions row is not a button outside a card");
         // Create one with a rule through the editor.
         await link.click();
         const dialog = page.getByRole("dialog");
@@ -3072,7 +3073,7 @@ async function interactions(browser, base, api, shots) {
         await until(async () => (await names()).includes("Smoke override"), "the override saved");
         await page.getByRole("button", { name: "Undo" }).waitFor();
         await dialog.locator('[data-override="Smoke override"]').waitFor();
-        await until(async () => (await link.innerText()).trim() === "1 override", "the card counts it");
+        await until(async () => (await link.innerText()).trim() === "My changes · 1 override", "the card counts it");
         // Switch it off.
         await dialog.getByRole("switch", { name: "Override Smoke override on or off" }).click();
         await until(async () => (await api("GET", "/v1/overrides")).overrides.find((o) => o.name === "Smoke override")?.enabled === false, "switched off");
@@ -5686,6 +5687,101 @@ async function desktopGateway(browser, base, api, shots) {
       await c.getByText("could not start on port 53").waitFor({ timeout: 3000 });
       await c.scrollIntoViewIfNeeded();
       await c.screenshot({ path: path.join(shots, `devices-gateway-${theme}-${width}.png`) });
+    });
+    await ctx.close();
+  }
+}
+
+// killSwitch: Settings › Advanced › Enhanced mode has the kill switch on
+// macOS and Linux (not Windows, where GET /v1/settings leaves it out). Off
+// by default, its switch saves it; while it blocks (stand-in status) the
+// row says so and how to get out.
+async function killSwitch(browser, base, api, shots) {
+  const before = await api("GET", "/v1/settings");
+  if (before.tun_kill_switch === undefined) return;
+  const open = async (page) => {
+    await page.evaluate(() => (location.hash = "settings"));
+    await page.reload();
+    await page.waitForSelector("main details");
+    await page.evaluate(() => document.querySelectorAll("main details").forEach((d) => (d.open = true)));
+    const row = page.locator('main [data-anchor="kill-switch"]');
+    await row.waitFor({ timeout: 8000 });
+    await row.scrollIntoViewIfNeeded();
+    return row;
+  };
+  {
+    const { ctx, page, problems } = await newPage(browser, base, "light", 1100, () => "kill-switch");
+    try {
+      await step(page, problems, shots, "kill switch: off by default; its switch turns it on and off", async () => {
+        if (before.tun_kill_switch !== false) throw new Error(`default ${before.tun_kill_switch}`);
+        const row = await open(page);
+        const sw = row.getByRole("switch", { name: "Kill switch" });
+        await row.getByText("A Wi-Fi sign-in page").waitFor({ timeout: 3000 });
+        await sw.click();
+        await until(async () => (await api("GET", "/v1/settings")).tun_kill_switch === true, "saved on");
+        // Enhanced mode is off here: on, but it must say it protects nothing.
+        await row.getByText("Not active, nothing is blocked: enhanced mode is off").waitFor({ timeout: 8000 });
+        if ((await api("GET", "/v1/settings")).kill_switch?.inactive !== "enhanced_mode_off") throw new Error("inactive reason");
+        await sw.click();
+        await until(async () => (await api("GET", "/v1/settings")).tun_kill_switch === false, "saved off");
+      });
+    } finally {
+      await ctx.close();
+      await api("PATCH", "/v1/settings", { tun_kill_switch: false }).catch(() => {});
+    }
+  }
+  for (const theme of THEMES) for (const width of WIDTHS) {
+    const { ctx, page, problems } = await newPage(browser, base, theme, width, () => "kill-switch-shot");
+    await page.route("**/v1/settings", async (route) => {
+      if (route.request().method() !== "GET") return route.continue();
+      const res = await route.fetch();
+      route.fulfill({ response: res, json: { ...(await res.json()), tun_kill_switch: true, kill_switch: { armed: true, blocking: true } } });
+    });
+    await step(page, problems, shots, `kill switch: blocking, says how to get out (${theme} ${width})`, async () => {
+      const row = await open(page);
+      await row.getByText("Blocking now").waitFor({ timeout: 8000 });
+      await sleep(300);
+      await page.screenshot({ path: path.join(shots, `settings-kill-switch-blocking-${theme}-${width}.png`) });
+    });
+    await ctx.close();
+  }
+  for (const theme of THEMES) {
+    const { ctx, page, problems } = await newPage(browser, base, theme, 1100, () => "kill-switch-shot");
+    await page.route("**/v1/settings", async (route) => {
+      if (route.request().method() !== "GET") return route.continue();
+      const res = await route.fetch();
+      route.fulfill({ response: res, json: { ...(await res.json()), tun_kill_switch: true, kill_switch: { armed: false, inactive: "helper_outdated", error: "this Linker Helper is older than Linker and has no kill switch" } } });
+    });
+    // As on a Mac, where Linker installs the Helper itself.
+    await page.route("**/v1/status", async (route) => {
+      const res = await route.fetch();
+      const json = await res.json();
+      delete json.helper_setup;
+      route.fulfill({ response: res, json });
+    });
+    let installs = 0;
+    await page.route("**/v1/helper/install", (route) => {
+      installs++;
+      route.fulfill({ status: 200, json: {} });
+    });
+    await step(page, problems, shots, `kill switch: on but not active says so, and offers the Helper update (${theme})`, async () => {
+      const row = await open(page);
+      await row.getByText("Not active, nothing is blocked: this Linker Helper is older").waitFor({ timeout: 8000 });
+      const update = row.getByTestId("helper-update");
+      await update.waitFor({ timeout: 8000 });
+      await sleep(300);
+      await page.screenshot({ path: path.join(shots, `settings-kill-switch-inactive-${theme}-1100.png`) });
+      await update.click();
+      await until(async () => installs === 1, "the update asked for");
+    });
+    await ctx.close();
+  }
+  for (const theme of THEMES) {
+    const { ctx, page, problems } = await newPage(browser, base, theme, 1100, () => "kill-switch-shot");
+    await step(page, problems, shots, `kill switch: off, what it does (${theme})`, async () => {
+      await open(page);
+      await sleep(300);
+      await page.screenshot({ path: path.join(shots, `settings-kill-switch-${theme}-1100.png`) });
     });
     await ctx.close();
   }
