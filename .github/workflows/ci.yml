@@ -81,6 +81,16 @@ jobs:
           if ($sources.Count -ne 1) { throw 'Expected one P/Invoke declaration block' }
           Add-Type -TypeDefinition $sources[0].Value
           Write-Output 'Probe syntax and declarations passed; no service/process probe was executed.'
+      - name: Parse the all-users scripts (nothing is run)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          foreach ($f in Get-ChildItem scripts/windows-allusers/*.ps1) {
+            $tokens = $null
+            $parseErrors = $null
+            [Management.Automation.Language.Parser]::ParseFile($f.FullName, [ref]$tokens, [ref]$parseErrors) | Out-Null
+            if ($parseErrors.Count -gt 0) { throw "$($f.Name): $($parseErrors | Out-String)" }
+          }
       - name: codesign retry wrapper (scripts/codesign.sh, with a fake codesign)
         if: runner.os != 'Windows'
         run: sh scripts/codesign-test.sh
