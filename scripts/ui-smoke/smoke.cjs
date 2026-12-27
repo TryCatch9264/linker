@@ -1999,10 +1999,27 @@ async function interactions(browser, base, api, shots) {
         const sp = (await speedEl.textContent()) || "";
         if (!sp.includes("↓2.3 MB/s")) throw new Error(`connection speed: ${sp}`);
         if (await page.locator("main [data-request=u1] [data-testid=req-speed]").count()) throw new Error("a closed connection shows a speed");
+        // Without the app filter again the page is back at By app (#551):
+        // by the filter's tag, also after a reload, and by Clear.
+        const isView = (name) => page.locator("main").getByRole("button", { name, exact: true }).and(page.locator("[aria-pressed=true]")).count();
+        const tag = page.locator("main button[aria-label='Remove filter Google Chrome']");
+        await go("requests");
+        await tag.click();
+        await until(async () => (await chrome.count()) > 0 && (await isView("By app")) > 0, "back at By app after removing the filter");
+        await chrome.click();
+        await page.locator("main [data-shown] button").click();
+        await until(async () => (await chrome.count()) > 0 && (await isView("By app")) > 0, "back at By app after Clear");
+        // Connections chosen by hand stays when the filter goes.
+        await chrome.click();
+        await page.getByRole("button", { name: "By app", exact: true }).click();
+        await page.getByRole("button", { name: "Connections", exact: true }).click();
+        await tag.click();
+        await page.locator("main [data-request=t1]").waitFor({ timeout: 8000 });
+        if (!(await isView("Connections"))) throw new Error("left Connections, chosen by hand, when the filter was removed");
       } finally {
         await page.unroute("**/v1/requests?*", stub);
         await page.evaluate(() => {
-          for (const k of ["linker.req.app", "linker.req.view", "linker.req.appSort"]) localStorage.removeItem(k);
+          for (const k of ["linker.req.app", "linker.req.view", "linker.req.fromApps", "linker.req.appSort"]) localStorage.removeItem(k);
         });
       }
     });

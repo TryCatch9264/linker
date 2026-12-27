@@ -94,9 +94,18 @@ export default function Requests() {
   const [q, setQ] = useStored("linker.req.q", "");
   const qd = useDebounced(q);
   const [state, setState] = useStored("linker.req.state", "all", (v) => STATES.includes(v));
-  const [app, setApp] = useStored("linker.req.app", "all");
+  const [app, storeApp] = useStored("linker.req.app", "all");
   const [line, setLine] = useStored("linker.req.line", "all");
   const [rule, setRule] = useStored("linker.req.rule", "all");
+  // An app opened from By app shows its connections; without the app filter
+  // again, however it was cleared, the page goes back to By app.
+  const [fromApps, setFromApps] = useStored("linker.req.fromApps", "off", (v) => v === "on" || v === "off");
+  const chooseView = (v: string) => (setFromApps("off"), setView(v));
+  const openApp = (a: string) => (storeApp(a), setView("list"), setFromApps("on"));
+  const setApp = (a: string) => {
+    storeApp(a);
+    if (a === "all" && fromApps === "on") chooseView("apps");
+  };
   const [sel, setSel] = useState<string>();
   const [routeFirst, setRouteFirst] = useState(false);
   const [routing, setRouting] = useState<Request>();
@@ -165,7 +174,7 @@ export default function Requests() {
         <Segmented
           compact
           value={view as "list" | "apps"}
-          onChange={setView}
+          onChange={chooseView}
           options={[
             { value: "list", label: t("req.viewList") },
             { value: "apps", label: t("req.viewApps") },
@@ -230,7 +239,7 @@ export default function Requests() {
           {!data ? (
             <PageLoad error={error} onRetry={reload} />
           ) : view === "apps" && matched.length > 0 ? (
-            <AppList rows={matched} sort={appSort as "speed" | "total"} onSort={setAppSort} onPick={(a) => (setApp(a), setView("list"))} />
+            <AppList rows={matched} sort={appSort as "speed" | "total"} onSort={setAppSort} onPick={openApp} />
           ) : rows.length === 0 ? (
             <Empty icon={<Radio size={28} />} title={all.length ? t("req.noMatch") : t("req.empty")}>
               {all.length ? t("req.noMatchHint") : running ? t("req.emptyOn") : t("req.emptyOff")}
