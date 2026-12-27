@@ -697,6 +697,53 @@ async function sweep(browser, base, theme, width, shots) {
       await page.getByRole("switch").first().waitFor();
       if (await page.getByRole("switch", { name: "Hide the Dock icon when the window is closed", exact: true }).count()) throw new Error("shown off macOS");
     });
+    current = "Menu bar style (macOS app fixture)";
+    await step(page, problems, shots, `Settings › Menu bar (${theme}, ${width})`, async () => {
+      // Like the Dock icon: the macOS app's answer on top of the real one.
+      let app = { menu_bar_speed: true, menu_bar_style: "icon-speed", menu_bar_speed_lines: 2 };
+      let sent;
+      const fixture = async (route) => {
+        if (route.request().method() === "PATCH") {
+          sent = route.request().postDataJSON();
+          app = { ...app, ...sent };
+          await route.fulfill({ json: { changed: true, summary: "settings changed", summary_code: "settings.changed" } });
+          return;
+        }
+        const real = await (await route.fetch()).json();
+        await route.fulfill({ json: { ...real, ...app } });
+      };
+      const only = async (want) => {
+        await until(async () => sent && JSON.stringify(sent) === JSON.stringify(want), `sent ${JSON.stringify(want)} and nothing else`);
+      };
+      await page.route("**/v1/settings", fixture);
+      try {
+        await page.goto(`${base}/#settings`);
+        await page.reload();
+        const one = page.getByRole("button", { name: "One line", exact: true });
+        await one.waitFor();
+        await one.scrollIntoViewIfNeeded();
+        const sideways = await overflow(page);
+        if (sideways.length) throw new Error(sideways.join("; "));
+        await page.screenshot({ path: path.join(shots, `settings-menubar-${theme}-${width}.png`) });
+        // One choice of what is shown: no separate speed switch.
+        if (await page.getByRole("switch", { name: "Speed in the menu bar", exact: true }).count()) throw new Error("the speed switch as well as the style");
+        await one.click();
+        await only({ menu_bar_speed_lines: 1 });
+        await page.getByRole("button", { name: "Speed only", exact: true }).click();
+        await only({ menu_bar_style: "speed" });
+        // Without a speed there is nothing to lay out.
+        await page.getByRole("button", { name: "Icon", exact: true }).click();
+        await only({ menu_bar_style: "icon" });
+        await one.waitFor({ state: "detached" });
+        // Elsewhere (Windows): the switch, no styles.
+        app = { menu_bar_speed: true };
+        await page.reload();
+        await page.getByRole("switch", { name: "Speed in the menu bar", exact: true }).waitFor();
+        if (await page.getByRole("button", { name: "Speed only", exact: true }).count()) throw new Error("styles shown off macOS");
+      } finally {
+        await page.unroute("**/v1/settings", fixture);
+      }
+    });
     current = "Lines: add an automatic group";
     await step(page, problems, shots, `Lines › Automatic (fastest) › Add, for a main group without one (${theme}, ${width})`, async () => {
       // The fixture's Proxy has two lines and no automatic member, as an

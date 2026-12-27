@@ -560,10 +560,42 @@ export default function Settings() {
               <Switch label={t("set.dock")} on={s.hide_dock_icon} disabled={busy} onChange={(v) => save({ hide_dock_icon: v })} />
             </Row>
           )}
-          {s.menu_bar_speed !== undefined && !server && (
-            <Row find={words.menuSpeed} title={t("set.menuSpeed")} hint={t("set.menuSpeed.hint")}>
-              <Switch label={t("set.menuSpeed")} on={s.menu_bar_speed} disabled={busy} onChange={(v) => save({ menu_bar_speed: v })} />
-            </Row>
+          {s.menu_bar_style !== undefined && !server ? (
+            <>
+              <Row find={words.menuSpeed} title={t("set.menuBar")} hint={t("set.menuBar.hint")}>
+                <Segmented
+                  value={s.menu_bar_style}
+                  disabled={busy}
+                  options={[
+                    { value: "icon", label: t("set.menuBar.icon") },
+                    { value: "icon-speed", label: t("set.menuBar.both") },
+                    { value: "speed", label: t("set.menuBar.speed") },
+                  ]}
+                  onChange={(v) => void save({ menu_bar_style: v })}
+                />
+              </Row>
+              {s.menu_bar_style !== "icon" && (
+                <Row find={words.menuSpeedLines} title={t("set.menuLines")} hint={t("set.menuLines.hint")}>
+                  <Segmented
+                    value={s.menu_bar_speed_lines === 1 ? "1" : "2"}
+                    disabled={busy}
+                    options={[
+                      { value: "2", label: t("set.menuLines.two") },
+                      { value: "1", label: t("set.menuLines.one") },
+                    ]}
+                    onChange={(v) => void save({ menu_bar_speed_lines: v === "1" ? 1 : 2 })}
+                  />
+                </Row>
+              )}
+            </>
+          ) : (
+            // Not macOS: only whether the tray icon goes with a speed.
+            s.menu_bar_speed !== undefined &&
+            !server && (
+              <Row find={words.menuSpeed} title={t("set.menuSpeed")} hint={t("set.menuSpeed.hint")}>
+                <Switch label={t("set.menuSpeed")} on={s.menu_bar_speed} disabled={busy} onChange={(v) => save({ menu_bar_speed: v })} />
+              </Row>
+            )
           )}
           {clash?.supported && (
             <Row find={words.links} title={t("link.clash")} hint={t("link.clashHint")}>

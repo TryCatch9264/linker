@@ -1185,6 +1185,15 @@ type Settings struct {
 	// Windows it is in the tray icon's tooltip either way). Like
 	// LaunchAtLogin: nil when unchanged (PUT) or outside the app (GET).
 	MenuBarSpeed *bool `json:"menu_bar_speed,omitempty"`
+	// MenuBarStyle is what the macOS menu bar shows (MenuBarStyles), and
+	// MenuBarSpeedLines whether its speed is on two lines (upload above
+	// download, about half as wide) or one. MenuBarSpeed is the same choice
+	// for clients that know only a switch: false is MenuBarIcon. When both
+	// are sent, a style other than the current one counts, else the switch.
+	// App on macOS only: nil elsewhere (GET), and
+	// a PUT with them is refused.
+	MenuBarStyle      *string `json:"menu_bar_style,omitempty"`
+	MenuBarSpeedLines *int    `json:"menu_bar_speed_lines,omitempty"`
 	// QuickLinksTrusted are the kinds of linker:// link (mode, select) that
 	// run without asking. App only, like MenuBarSpeed: nil when unchanged
 	// (PUT) or outside the app (GET).
@@ -1224,6 +1233,17 @@ type Settings struct {
 	DryRun       bool   `json:"dry_run,omitempty"`
 }
 
+// What the macOS menu bar shows (Settings.MenuBarStyle). While nothing goes
+// through Linker it is the dimmed icon, whatever the style.
+const (
+	MenuBarIcon      = "icon"
+	MenuBarIconSpeed = "icon-speed"
+	MenuBarSpeedOnly = "speed"
+)
+
+// MenuBarStyles lists them.
+var MenuBarStyles = []string{MenuBarIcon, MenuBarIconSpeed, MenuBarSpeedOnly}
+
 // SettingsPatch is PATCH /v1/settings: only the fields given change, so
 // two clients changing different settings do not undo each other (PUT
 // /v1/settings replaces them all and stays for older clients). DNSHosts
@@ -1251,6 +1271,8 @@ type SettingsPatch struct {
 	DNSPolicy            *[]profile.DNSPolicy          `json:"dns_policy,omitempty"`
 	LaunchAtLogin        *bool                         `json:"launch_at_login,omitempty"`
 	MenuBarSpeed         *bool                         `json:"menu_bar_speed,omitempty"`
+	MenuBarStyle         *string                       `json:"menu_bar_style,omitempty"`
+	MenuBarSpeedLines    *int                          `json:"menu_bar_speed_lines,omitempty"`
 	QuickLinksTrusted    *[]string                     `json:"quick_links_trusted,omitempty"`
 	LaunchSilently       *bool                         `json:"launch_silently,omitempty"`
 	LightweightWindow    *bool                         `json:"lightweight_window,omitempty"`
