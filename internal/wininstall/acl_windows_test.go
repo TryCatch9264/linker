@@ -154,3 +154,15 @@ func TestMachineFoldersRefuseOthers(t *testing.T) {
 		})
 	}
 }
+
+// TestElevatedOnCI: CI's Windows runner runs as administrator, which the
+// all-users tests need (asInstaller skips them otherwise). There, a run
+// that is not elevated fails instead of skipping them unnoticed.
+func TestElevatedOnCI(t *testing.T) {
+	if os.Getenv("CI") != "true" {
+		t.Skip("not on CI")
+	}
+	if !windows.GetCurrentProcessToken().IsElevated() {
+		t.Fatal("CI runs the Windows tests without administrator rights: the all-users tests would be skipped")
+	}
+}
