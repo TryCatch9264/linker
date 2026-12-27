@@ -16,11 +16,20 @@ func TestParseUpdateArgs(t *testing.T) {
 	if a, err := ParseUpdateArgs(ApplyUpdateArgs(file, "v0.9.0", "")); err != nil || a.Proxy != "" {
 		t.Errorf("without a proxy: %+v, %v", a, err)
 	}
+	// A path that is not a local file is the step's to refuse, with
+	// ExitChecksum (TestApplyUpdateTakesLocalFilesOnly), not a usage error.
+	for _, path := range []string{
+		"relative.exe",
+		`\\server\share\Linker_v0.9.0_windows_amd64.exe`,
+		`\\?\C:\Linker_v0.9.0_windows_amd64.exe`,
+		"/tmp/Linker_v0.9.0_windows_amd64.exe",
+	} {
+		if a, err := ParseUpdateArgs(ApplyUpdateArgs(path, "v0.9.0", "")); err != nil || a.File != path {
+			t.Errorf("%s: %+v, %v", path, a, err)
+		}
+	}
 	for _, bad := range [][]string{
-		ApplyUpdateArgs("relative.exe", "v0.9.0", ""),
-		ApplyUpdateArgs(`\\server\share\Linker_v0.9.0_windows_amd64.exe`, "v0.9.0", ""),
-		ApplyUpdateArgs(`\\?\C:\Linker_v0.9.0_windows_amd64.exe`, "v0.9.0", ""),
-		ApplyUpdateArgs("/tmp/Linker_v0.9.0_windows_amd64.exe", "v0.9.0", ""),
+		ApplyUpdateArgs("", "v0.9.0", ""),
 		ApplyUpdateArgs(file, "v0.9.0", "0.0.0.0:7890"),
 		ApplyUpdateArgs(file, "0.9", ""),
 		ApplyUpdateArgs(file, "v0.9.0", "example.com:80"),
