@@ -206,6 +206,8 @@ const KEYS = {
   "sub.addTitle": "sub_add_title",
   "sub.name": "sub_name",
   "sub.namePlaceholder": "sub_name_placeholder",
+  "sub.nameOptional": "sub_name_optional",
+  "sub.defaultName": "sub_default_name",
   "sub.url": "sub_url",
   "sub.addUpdate": "sub_add_update",
   "sub.never": "sub_never",

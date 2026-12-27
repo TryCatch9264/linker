@@ -191,6 +191,8 @@
     <string name="sub_add_title">新增訂閱</string>
     <string name="sub_name">名稱</string>
     <string name="sub_name_placeholder">比如：我的機場</string>
+    <string name="sub_name_optional">可不填：不填就用網址裡的網域命名。</string>
+    <string name="sub_default_name">訂閱</string>
     <string name="sub_url">訂閱連結</string>
     <string name="sub_add_update">新增並更新</string>
     <string name="sub_never">從未</string>

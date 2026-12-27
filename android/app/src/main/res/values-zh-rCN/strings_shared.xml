@@ -191,6 +191,8 @@
     <string name="sub_add_title">添加订阅</string>
     <string name="sub_name">名称</string>
     <string name="sub_name_placeholder">比如：我的机场</string>
+    <string name="sub_name_optional">可不填：不填就用地址里的域名命名。</string>
+    <string name="sub_default_name">订阅</string>
     <string name="sub_url">订阅链接</string>
     <string name="sub_add_update">添加并更新</string>
     <string name="sub_never">从未</string>

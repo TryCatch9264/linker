@@ -134,7 +134,7 @@ fun SettingsScreen(
                 }
             } else {
                 subs.forEach { s ->
-                    val update = { scope.launch { state.run { updateSubscriptions(listOf(s.name)) } }; Unit }
+                    val update = { updateSubscriptions(context, scope, state, listOf(s.name)) }
                     val remove = { dialog = Dialog.Remove(s.name) }
                     // Swipe right to update, left to remove (it asks first), as
                     // the phone spec has it; the row's own button stays.
@@ -150,7 +150,7 @@ fun SettingsScreen(
                     RowDivider()
                 }
                 Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp)) {
-                    LinkButton(stringResource(R.string.sub_update_all), { scope.launch { state.run { updateSubscriptions() } } }, enabled = !state.busy)
+                    LinkButton(stringResource(R.string.sub_update_all), { updateSubscriptions(context, scope, state) }, enabled = !state.busy)
                 }
                 RowDivider(0.dp)
             }

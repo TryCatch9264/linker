@@ -191,6 +191,8 @@
     <string name="sub_add_title">Add subscription</string>
     <string name="sub_name">Name</string>
     <string name="sub_name_placeholder">e.g. My provider</string>
+    <string name="sub_name_optional">Optional: named after the address if left empty.</string>
+    <string name="sub_default_name">Subscription</string>
     <string name="sub_url">URL</string>
     <string name="sub_add_update">Add and update</string>
     <string name="sub_never">never</string>
