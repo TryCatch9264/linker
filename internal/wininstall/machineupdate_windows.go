@@ -199,6 +199,13 @@ func replaceKeeping(l Layout, staged, have, to string) error {
 	if err := update.ReplaceExe(staged, m.InstallExe(), m.PreviousDir()); err != nil {
 		return err
 	}
+	if _, err := os.Lstat(m.PreviousDir()); err == nil {
+		if err := secureTree(m.PreviousDir(), false); err != nil {
+			machineLog(m, "the replaced %s was not kept: %v", have, err)
+			_ = m.forgetPrevious()
+			return nil
+		}
+	}
 	kept := filepath.Join(m.PreviousDir(), ExeName)
 	sum, err := update.FileSum(kept)
 	if err != nil || have == "" {
