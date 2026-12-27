@@ -14,10 +14,10 @@
     <string name="mode_rule">Правила</string>
     <string name="mode_global">Глобально</string>
     <string name="mode_direct">Напрямую</string>
-    <string name="mode_rule_body">Следует правилам: местные сайты открываются напрямую, зарубежные — через ваш сервер; действует и выбор для отдельных приложений.</string>
-    <string name="mode_global_body">Все сайты идут через сервер, выбранный на главной; правила и выбор для отдельных приложений не действуют.</string>
+    <string name="mode_rule_body">По правилам: местные сайты напрямую, зарубежные через сервер.</string>
+    <string name="mode_global_body">Все сайты идут через выбранный сервер; правила не действуют.</string>
     <string name="home_line">Сервер</string>
-    <string name="home_auto">Автоматически (самый быстрый)</string>
+    <string name="home_auto">Авто (быстрейший)</string>
     <string name="home_change">Изменить</string>
     <string name="home_no_line">Сервер не выбран</string>
     <string name="home_no_line_hint">Пока напрямую: выберите сервер</string>
@@ -29,7 +29,7 @@
     <string name="page_load_failed">Не удалось загрузить страницу: %1$s</string>
     <string name="page_retry">Повторить</string>
     <string name="nav_advanced">Дополнительно</string>
-    <string name="home_paused">Режим «Напрямую»</string>
+    <string name="home_paused">Напрямую</string>
     <string name="home_fastest">Самые быстрые серверы</string>
     <string name="home_fastest_empty">Проверьте скорость на странице «Серверы», и самые быстрые появятся здесь.</string>
     <string name="home_welcome_hint">Нет ссылки? Попросите у провайдера «ссылку на подписку» или «ссылку для Clash».</string>
@@ -37,7 +37,7 @@
     <string name="apps_title">Приложения</string>
     <string name="apps_subtitle">Выберите, какие приложения идут через Linker.</string>
     <string name="apps_follow">Как на главной</string>
-    <string name="apps_fastest">Самый быстрый</string>
+    <string name="apps_fastest">Быстрейший</string>
     <string name="apps_country">Страна / сервер</string>
     <string name="apps_direct">Напрямую</string>
     <string name="apps_pick_country">Всегда выходить через</string>
@@ -75,16 +75,16 @@
     <string name="stats_empty">Пока ничего не подсчитано</string>
     <string name="stats_empty_hint">С этого момента Linker считает трафик, пока включён; загляните сюда чуть позже.</string>
     <string name="set_theme">Оформление</string>
-    <string name="set_theme_system">Как в системе</string>
+    <string name="set_theme_system">Система</string>
     <string name="set_theme_light">Светлое</string>
     <string name="set_theme_dark">Тёмное</string>
     <string name="set_accent">Цвет акцента</string>
     <string name="set_accent_hint">Единственный цвет помимо чёрного, белого и серого. Linker запоминает его, поэтому он действует и на веб-странице.</string>
-    <string name="set_accent_mist">Туманно-синий</string>
+    <string name="set_accent_mist">Туман</string>
     <string name="set_accent_sage">Шалфей</string>
     <string name="set_accent_mint">Мята</string>
     <string name="set_accent_clay">Глина</string>
-    <string name="set_accent_mono">Только чёрный и белый</string>
+    <string name="set_accent_mono">Ч/б</string>
     <string name="home_welcome_body">Для начала добавьте ссылку или подписку, которую дал провайдер. Остальное Linker сделает сам.</string>
     <string name="upload">Отдача</string>
     <string name="download">Загрузка</string>
@@ -99,7 +99,7 @@
     <string name="delay_closed">Сервер закрыл соединение</string>
     <string name="latency_ms">%1$s мс</string>
     <string name="all">Все</string>
-    <string name="lines_subtitle">Выберите, откуда ваш трафик выходит в интернет. Чем ближе, тем обычно быстрее.</string>
+    <string name="lines_subtitle">Откуда ваш трафик выходит в интернет.</string>
     <string name="loc_switched">Теперь используется %1$s</string>
     <string name="loc_undone">Снова используется %1$s</string>
     <string name="loc_undo_stale">Сервер с тех пор сменился, поэтому отмена не выполнена</string>
@@ -161,7 +161,7 @@
     <string name="nav_requests">Запросы</string>
     <string name="req_subtitle">Все соединения: какое приложение, какое правило, какой сервер — открытые сейчас и последние 1000 закрытых.</string>
     <string name="req_active">Открыто</string>
-    <string name="req_failed">С ошибкой</string>
+    <string name="req_failed">Сбой</string>
     <string name="req_close">Закрыть соединение</string>
     <string name="req_close_all">Закрыть все</string>
     <string name="req_details">Сведения о запросе</string>
@@ -215,7 +215,7 @@
     <string name="imp_looks_like_sub">Похоже на адрес подписки</string>
     <string name="imp_looks_like_sub_hint">С подпиской серверы всегда актуальны. Добавьте этот адрес как подписку, а не как отдельный сервер.</string>
     <string name="imp_add_as_sub">Добавить как подписку</string>
-    <string name="paste_links">Вставить ссылки</string>
+    <string name="paste_links">Вставить</string>
     <string name="add_subscription">Добавить подписку</string>
     <string name="cancel">Отмена</string>
     <string name="close">Закрыть</string>
@@ -330,7 +330,7 @@
     <string name="asst_setup_title">Настройте ассистента</string>
     <string name="asst_setup_body">Он работает через выбранный вами сервис моделей с вашим API-ключом. За использование вы платите сервису.</string>
     <string name="asst_provider_anthropic">Anthropic (Claude)</string>
-    <string name="asst_provider_open_ai">Совместимый с OpenAI</string>
+    <string name="asst_provider_open_ai">Совм. с OpenAI</string>
     <string name="asst_provider_claude_code">Claude Code</string>
     <string name="asst_cc_body">Передаёт чаты Claude Code на этом компьютере. Используются ваши вход и тариф Claude Code, поэтому ключ Linker не нужен. Claude Code получает только инструменты Linker (без командной строки и файлов), а каждое изменение по-прежнему появляется карточкой, которую применяете вы.</string>
     <string name="asst_cc_found">Найден: %1$s</string>

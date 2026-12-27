@@ -3,7 +3,7 @@
     <string name="channel_vpn">Состояние VPN</string>
     <string name="vpn_permission_denied">Чтобы подключиться, Linker нужно разрешение на настройку VPN.</string>
     <string name="start_failed">Не удалось подключиться: %1$s</string>
-    <string name="mode_direct_body">Через сервер не идёт ничего: приложения подключаются напрямую, VPN остаётся включённым.</string>
+    <string name="mode_direct_body">Всё идёт напрямую, не через сервер; VPN остаётся включённым.</string>
     <string name="sub_remove">Удалить</string>
     <string name="sub_remove_confirm">Удалить подписку «%1$s» и её серверы?</string>
     <string name="about_title">О приложении</string>
@@ -50,7 +50,7 @@
     <string name="shortcut_mode_rule">Режим «Правила»</string>
     <string name="shortcut_mode_global">Режим «Глобально»</string>
     <string name="shortcut_mode_direct">Режим «Напрямую»</string>
-    <string name="scan_qr">Сканировать QR-код</string>
+    <string name="scan_qr">QR-код</string>
     <string name="scan_hint">Наведите камеру на QR-код подписки или сервера.</string>
     <string name="scan_camera_needed">Чтобы отсканировать QR-код, Linker нужна камера. Ничего не записывается и никуда не отправляется.</string>
     <string name="scan_allow">Разрешить камеру</string>
