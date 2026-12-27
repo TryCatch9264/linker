@@ -1,6 +1,6 @@
 # Design: a Windows install for all users
 
-Status: proposal, for review before building.
+Status: agreed (review on #525); being built.
 
 Linker for Windows installs itself for one person: `Linker.exe` copies itself
 to `%LOCALAPPDATA%\Programs\Linker` on first start (`internal/wininstall`),
@@ -43,10 +43,27 @@ programs do.
 | `linker` CLI | `~\.local\bin\linker.exe` | the same, per person |
 
 The Linker Helper (enhanced mode) already installs its service program in
-`C:\Program Files\Linker`. The app goes in the same folder and creates it
-with the Helper's permissions (SYSTEM and Administrators full control,
-Users read and run), so it does not matter which is installed first. Each
-removes only its own files, and the folder goes when it is empty.
+`C:\Program Files\Linker`. The app goes in the same folder. Each removes
+only its own files, and the folder goes when it is empty.
+
+### Folder permissions
+
+The install creates its folders admin-only, with explicit permissions that
+inherit nothing from the folder above, the same ones the Helper uses, so it
+does not matter which is installed first:
+
+- `C:\Program Files\Linker` and `%ProgramData%\Linker\App` (with its
+  `staging` and `previous.noindex`): SYSTEM and Administrators full
+  control, Users read and run.
+- `%ProgramData%\Linker`: SYSTEM and Administrators only, as the Helper
+  requires. Everyone can still open a file below it by its full path.
+
+A folder that is already there is used only when its owner is
+Administrators, SYSTEM or TrustedInstaller and nobody else can change it.
+Otherwise the install stops and names the folder, so an administrator can
+remove it. It never takes over a folder Linker did not create. The install
+holds each folder open while it works, and refuses links (reparse points)
+on the way.
 
 Nothing per person is written to Program Files or ProgramData: a second
 account that starts Linker gets its own `%APPDATA%\linker` as today.
@@ -63,8 +80,13 @@ today (#242). A dismissed UAC prompt changes nothing: the existing
 `elevation.ErrCancelled` reports it.
 
 The elevated part only does machine-wide work:
-- copies the program in;
-- writes the HKLM entry, the common shortcut and `%ProgramData%\Linker\App\install.json`.
+- creates the folders as above and copies the program in;
+- writes the HKLM entry and the common shortcut.
+
+It reports back only through its exit code. It never starts Linker itself,
+which would run the app with administrator rights or as the wrong account.
+The person's Linker waits for that exit code, then restarts itself from the
+new place, or shows the error.
 
 The person's own part runs back in their normal process: their login item
 and their old per-user copy. A standard user needs an administrator's
@@ -77,19 +99,23 @@ once per update. There is no scheduled task or service.**
 
 1. Each person's Linker finds and downloads the update into their own
    `%APPDATA%\linker\updates`, and checks it against `SHA256SUMS`, as today.
+   It also makes the pre-update profile backup, as today.
 2. "Install update" shows the shield. Linker starts the **installed**
    `C:\Program Files\Linker\Linker.exe` elevated with
    `--apply-update <file> --version <v>`. That program is trusted, because
    only administrators can write its folder. The downloaded file is not
    elevated, so it never runs with administrator rights.
-3. The elevated step copies the file into `%ProgramData%\Linker\App\staging`.
-   It fetches `SHA256SUMS` for that version itself over HTTPS and checks the
-   copy. A program running as the person cannot swap the file between the
-   check and the install, because the copy is the file that was checked.
-4. It waits for the person's Linker to quit, swaps the program (`swapExe`,
-   which puts the old one back on failure) and keeps the previous copy (see
-   below). Then it starts the new Linker for the person again, not
-   elevated.
+3. The elevated step trusts nothing it is handed. It reads the file into its
+   own `%ProgramData%\Linker\App\staging`, fetches `SHA256SUMS` for that
+   version itself over HTTPS, and checks the staged copy, which is the file
+   it installs. It refuses a version that is not newer than the installed
+   one.
+4. It swaps the program (`swapExe`, which puts the old one back on
+   failure). Windows lets a running program be renamed, so this works while
+   Linker runs. It keeps the previous copy (see below) and exits with a
+   code that says how it went.
+5. The person's Linker, which waited for that code, restarts itself from
+   the new program, unelevated, or shows the error.
 
 Other people signed in at the same time keep running the old copy: Windows
 lets a running program be renamed. Their Linker sees that the installed
@@ -122,10 +148,11 @@ and apply updates without a prompt.
   `previous.json` beside it. The elevated step writes both, so every
   account's Linker can read them and show the Settings row.
   `previous.json` records the copy's SHA-256, as today.
-- **Going back:** this needs elevation, like an update. It uses the same
-  `--apply-update` path with the kept copy as the source, checked against
-  the SHA-256 in `previous.json`. That file is reliable because only
-  administrators can write it.
+- **Going back:** this needs elevation, like an update. The elevated step
+  runs with `--rollback` and takes no file from the caller: it uses the
+  copy it kept and checks it against the SHA-256 in `previous.json`. That
+  file is reliable because only administrators can write it. Going back is
+  the one case where an older version may be installed.
 - **The profile check stays per person:**
   - The person who installed the update has a backup from before it, and
     is asked about their profile as today.
@@ -206,35 +233,36 @@ elevation.
 
 ## Building it
 
-1. `internal/wininstall`:
-   - an all-users layout: paths from Program Files, ProgramData and the
-     common Start menu, with test-supplied folders;
-   - telling which install the running program belongs to;
-   - deciding what a per-user Linker does when an all-users install exists;
-   - install, uninstall and moving across;
-   - unit tests on every system for the decisions and paths, and Windows
-     tests that write into temporary folders and a test registry key, as
-     the per-user tests do.
-2. `internal/update`:
-   - the `--apply-update` step: staging, its own `SHA256SUMS` check,
-     waiting for the requesting Linker to quit, the swap, and keeping the
-     previous copy in ProgramData;
-   - going back through it.
-3. The app:
-   - the Settings entry;
-   - the shield and the "administrator needs to approve" state on the
-     update row;
-   - the "restart to use version X" state;
-   - the second-session enhanced-mode message.
-4. A Windows CI check. GitHub's Windows runners run elevated, so a CI job
-   can do a real all-users install, start, update with a local file and
-   fake sums, go back, and uninstall on a throwaway runner. A test on a
-   real laptop with a real UAC prompt would come after that, and only if
-   you agree.
-5. Docs: `README.md` (installing for everyone) and `docs/windows-build.md`.
+In three pull requests, each usable on its own:
 
-Open questions for review:
-- Is a Settings entry plus `--install-all-users` enough, or does the
-  person who asked want a choice on first start?
-- Is a UAC prompt for each update acceptable on these computers, rather
-  than a SYSTEM updater?
+1. **Install and uninstall** (`internal/wininstall`, the app):
+   - the all-users layout: paths from Program Files, ProgramData and the
+     common Start menu, with test-supplied folders;
+   - telling which install the running program belongs to, and what a
+     per-user Linker does when an all-users install exists;
+   - creating and checking the admin-only folders;
+   - `--install-all-users`, `--uninstall --all-users`, moving across, and
+     the Settings entry;
+   - unit tests on every system for the decisions and paths; Windows tests
+     in temporary folders and a test registry key, including a folder that
+     is already there and that users can change; a Windows CI job that
+     installs for all users, starts Linker and uninstalls (GitHub's Windows
+     runners run elevated);
+   - docs: `README.md` and `docs/windows-build.md`.
+2. **Updates and going back** (`internal/update`, the daemon, the app):
+   - `--apply-update` and `--rollback`: staging, its own `SHA256SUMS`
+     check, refusing older versions, the swap, and the previous copy in
+     ProgramData;
+   - the app waiting for the exit code and restarting itself;
+   - the update row's shield, "an administrator needs to approve" and
+     "restart to use version X";
+   - CI: update from a local file with test sums, then go back.
+3. **Two people at once**: a new profile's free proxy port, and the
+   "enhanced mode is on for another account" message.
+
+A test on a real laptop with a real UAC prompt comes after that, and only
+once you agree.
+
+Settled in review: a Settings entry plus `--install-all-users` is enough,
+with no question on first start; and one UAC prompt per update is fine, with
+no SYSTEM updater while Windows builds are unsigned.
