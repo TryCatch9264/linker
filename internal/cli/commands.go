@@ -3227,6 +3227,9 @@ func humanStatus(w io.Writer, v any) {
 		sp := "off"
 		if s.SystemProxy.Enabled {
 			sp = "on → " + s.SystemProxy.Server
+			if s.SystemProxy.Other {
+				sp += " (another program's proxy, not Linker)"
+			}
 		}
 		fmt.Fprintf(w, "system proxy %s\n", sp)
 	}

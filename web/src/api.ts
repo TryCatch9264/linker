@@ -79,7 +79,11 @@ export interface GroupSwitch {
 export interface SystemProxy {
   enabled: boolean;
   server?: string;
+  other?: boolean; // on, but it points at another program, not this Linker
 }
+
+// The system proxy is on and points at this Linker: what switches show.
+export const sysProxyOurs = (sp?: SystemProxy) => !!sp?.enabled && !sp.other;
 
 export interface Status {
   version: string;
