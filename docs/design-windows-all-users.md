@@ -236,12 +236,14 @@ for the rest.
     account on this computer" instead of a failed start.
     - **How:** the process that runs enhanced mode (an elevated Linker
       or the Helper) creates a computer-wide named object, readable only
-      by SYSTEM and Administrators, in the same step that checks for it,
+      by SYSTEM and Administrators and made only by Linker's elevated
+      parts, in the same step that checks for it,
       and keeps it while any of its enhanced-mode cores runs. A start
       that finds it, or may not open it, is refused with
       `tun.other_account` before the adapter or routes change. Windows
       drops it when that process ends. Reloads in the same process keep
-      it.
+      it. Where it cannot be made, enhanced mode works as before,
+      without the check.
     - **The Helper** serves the account that installed it; installing it
       for another account is refused while enhanced mode is on.
   - **Out of scope:** running it for several people at once.

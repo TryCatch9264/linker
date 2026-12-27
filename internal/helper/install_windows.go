@@ -7,7 +7,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/chenhg5/linker/internal/core"
 	"github.com/chenhg5/linker/internal/tunmark"
 	"io"
 	"log"
@@ -543,9 +542,10 @@ func validateAppImage(path string) error {
 }
 
 // otherAccountsTUN refuses to replace the Helper of another account
-// (owner.json in dir) while enhanced mode runs: replacing it would stop
-// that account's connection. The Helper serves one account, the one that
-// installed it.
+// (owner.json in dir) while enhanced mode runs on the computer: replacing
+// it could stop that account's connection. The Helper serves one account,
+// the one that installed it. The mark does not say whose it is, so the
+// refusal blames no one.
 func otherAccountsTUN(dir, sid string) error {
 	b, err := os.ReadFile(filepath.Join(dir, "owner.json"))
 	if err != nil {
@@ -556,7 +556,7 @@ func otherAccountsTUN(dir, sid string) error {
 		return nil
 	}
 	if tunmark.InUse() {
-		return fmt.Errorf("the Linker Helper serves another account: %w", core.ErrTUNOtherAccount)
+		return errors.New("enhanced mode is on on this computer: turn it off first, then install the Linker Helper again")
 	}
 	return nil
 }
