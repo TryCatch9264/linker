@@ -628,7 +628,7 @@ for _ in 1 2 3 4 5 6 7 8; do
 	adb shell input swipe 540 1600 540 900 300; sleep 1
 done
 if python3 "$HERE/ui.py" tap Modules && sleep 3; then
-	python3 "$HERE/ui.py" has "No modules. Add one from an address or paste its text." && ok "Settings: Modules (none in the test profile)" || bad "Settings: Modules page"
+	python3 "$HERE/ui.py" has "No modules. Add them in Linker on your computer." && ok "Settings: Modules (none in the test profile)" || bad "Settings: Modules page"
 	shot 10-modules
 	adb shell input keyevent KEYCODE_BACK; sleep 2
 else

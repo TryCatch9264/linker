@@ -272,7 +272,7 @@
     <string name="rules_src_list">规则列表</string>
     <string name="mod_title">模块</string>
     <string name="mod_hint">整体开关的一组规则，比如 Surge 的 .sgmodule。排在你自己的规则前面，上面的先生效。</string>
-    <string name="mod_none">还没有模块。可以从地址添加，或粘贴模块内容。</string>
+    <string name="mod_none">还没有模块。请在电脑上的 Linker 里添加。</string>
     <string name="mod_never_run">Linker 不会运行脚本，也不解密 HTTPS。</string>
     <string name="mod_pasted">粘贴</string>
     <string name="mod_update_available">有更新</string>

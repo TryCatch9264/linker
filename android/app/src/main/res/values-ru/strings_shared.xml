@@ -272,7 +272,7 @@
     <string name="rules_src_list">Список правил</string>
     <string name="mod_title">Модули</string>
     <string name="mod_hint">Наборы правил, которые включаются и выключаются целиком, например .sgmodule для Surge. Применяются перед вашими правилами, верхние первыми.</string>
-    <string name="mod_none">Модулей нет. Добавьте модуль по адресу или вставьте его текст.</string>
+    <string name="mod_none">Модулей нет. Добавьте их в Linker на компьютере.</string>
     <string name="mod_never_run">Linker никогда не запускает скрипты и не расшифровывает HTTPS.</string>
     <string name="mod_pasted">вставлен текстом</string>
     <string name="mod_update_available">Обновить</string>

@@ -272,7 +272,7 @@
     <string name="rules_src_list">規則列表</string>
     <string name="mod_title">模組</string>
     <string name="mod_hint">整體開關的一組規則，比如 Surge 的 .sgmodule。排在你自己的規則前面，上面的先生效。</string>
-    <string name="mod_none">還沒有模組。可以從網址新增，或貼上模組內容。</string>
+    <string name="mod_none">還沒有模組。請在電腦上的 Linker 裡新增。</string>
     <string name="mod_never_run">Linker 不會執行指令碼，也不解密 HTTPS。</string>
     <string name="mod_pasted">貼上</string>
     <string name="mod_update_available">有更新</string>
