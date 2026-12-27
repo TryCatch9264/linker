@@ -17,7 +17,7 @@
     <string name="mode_rule_body">По правилам: местные сайты напрямую, зарубежные через сервер.</string>
     <string name="mode_global_body">Все сайты идут через выбранный сервер; правила не действуют.</string>
     <string name="home_line">Сервер</string>
-    <string name="home_auto">Авто (быстрейший)</string>
+    <string name="home_auto">Авто (быстрый)</string>
     <string name="home_change">Изменить</string>
     <string name="home_no_line">Сервер не выбран</string>
     <string name="home_no_line_hint">Пока напрямую: выберите сервер</string>

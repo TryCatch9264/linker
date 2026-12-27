@@ -263,7 +263,7 @@
 "group.url-test" = "авто";
 "home.addSub" = "Добавить подписку";
 "home.all" = "Все";
-"home.auto" = "Авто (быстрейший)";
+"home.auto" = "Авто (быстрый)";
 "home.autoPlace" = "{place} (выбрано автоматически)";
 "home.change" = "Изменить";
 "home.connected" = "Подключено";

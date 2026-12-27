@@ -4,7 +4,7 @@
 // text in web/src/i18n.tsx; every other word is the desktop's.
 export const PHONE_WORDS = {
   ru: {
-    "home.auto": "Авто (быстрейший)",
+    "home.auto": "Авто (быстрый)",
     "home.pasteLink": "Вставить",
     "home.mode.smartBody": "По правилам: местные сайты напрямую, зарубежные через сервер.",
     "home.mode.allBody": "Все сайты идут через выбранный сервер; правила не действуют.",
