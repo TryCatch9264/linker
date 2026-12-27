@@ -130,7 +130,10 @@ func TestHoldRefusedWhileAnotherProcessHolds(t *testing.T) {
 		if !inUse(pfx) {
 			t.Errorf("%s: inUse: the other process's mark is not seen", end)
 		}
-		if _, err := hold(pfx); !errors.Is(err, core.ErrTUNOtherAccount) {
+		if release, err := hold(pfx); !errors.Is(err, core.ErrTUNOtherAccount) {
+			if err == nil {
+				release()
+			}
 			kill()
 			t.Fatalf("%s: hold while another process holds it: %v", end, err)
 		}
@@ -168,7 +171,10 @@ func TestHoldRefusedWithoutAccess(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer windows.CloseHandle(h)
-	if _, err := hold(pfx); !errors.Is(err, core.ErrTUNOtherAccount) {
+	if release, err := hold(pfx); !errors.Is(err, core.ErrTUNOtherAccount) {
+		if err == nil {
+			release()
+		}
 		t.Fatalf("hold of a mark without access: %v", err)
 	}
 	if !inUse(pfx) {

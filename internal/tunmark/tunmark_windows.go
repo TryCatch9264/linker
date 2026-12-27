@@ -147,7 +147,8 @@ func namespace(pfx string, create bool) (windows.Handle, error) {
 			if ns != 0 {
 				return windows.Handle(ns), nil
 			}
-			if !errors.Is(e, windows.ERROR_ALREADY_EXISTS) {
+			// ERROR_DUP_NAME when this process has it open already.
+			if !errors.Is(e, windows.ERROR_ALREADY_EXISTS) && !errors.Is(e, windows.ERROR_DUP_NAME) {
 				return 0, fmt.Errorf("namespace: %w", e)
 			}
 		}
