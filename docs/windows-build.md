@@ -187,9 +187,11 @@ are in [design-windows-all-users.md](design-windows-all-users.md).
     the person's Linker then restarts from the new program. It checks the
     versions first, since that needs neither the file nor the network:
     7 when the update is not newer than the installed program (read from
-    its version resource). Then the file: 6 when it cannot be used or does
-    not match the checksum. 1 for anything else, such as an installed
-    version that cannot be read.
+    its version resource). Then the file: 6 when it cannot be used (not
+    a regular file on a fixed local drive, such as a network path) or does
+    not match the checksum. 1 for anything else, such as a command line
+    without `--version vX.Y.Z` or an installed version that cannot be
+    read.
   - Other accounts keep running the old copy and see **Restart Linker**
     to use the new version, without downloading it again.
 - **Going back:** the version an update replaced is kept for everyone in
