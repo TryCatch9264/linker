@@ -172,18 +172,19 @@ their system proxy, login item and CLI shim go. Then it asks for elevation
 for the rest.
 
 - **Removed:**
-  - the program and the CLI copy in `C:\Program Files\Linker`;
+  - the program in `C:\Program Files\Linker`;
   - the common shortcut and the HKLM entry;
   - `%ProgramData%\Linker\App`;
   - the Linker Helper service and the app block's filters, as a per-user
     uninstall already removes them.
 - **Kept:** everyone's data folder, as today.
-- **Other signed-in people:** if they still run Linker, the uninstall
+- **Other signed-in people:** if they still run Linker (all-users, or a
+  per-user one that has not moved yet and may use the Helper), the uninstall
   stops and asks for Linker to be quit first. A clean quit turns off that
   person's system proxy. A Linker that is simply ended would leave their
   proxy pointing at a closed port.
 - **Other accounts' login items and CLI copies:** they stay. Windows skips
-  a login item whose program is gone, and the CLI copy works on its own.
+  a login item whose program is gone, and each person's CLI is their own.
 
 ## Moving from a per-user install
 

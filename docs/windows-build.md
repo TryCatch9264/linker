@@ -134,8 +134,8 @@ are in [design-windows-all-users.md](design-windows-all-users.md).
   exists and Linker did not create it, and 1 otherwise.
 - **Where:**
   - the program goes to `C:\Program Files\Linker\Linker.exe`, beside the
-    Linker Helper's service program, with the `linker` CLI in
-    `C:\Program Files\Linker\cli`;
+    Linker Helper's service program. The `linker` CLI is not installed
+    for everyone: it stays each person's own;
   - shared state goes to `%ProgramData%\Linker\App`, with a log of each
     install or uninstall in `install.log`;
   - the Start menu shortcut is in the common Start menu;
@@ -158,11 +158,12 @@ are in [design-windows-all-users.md](design-windows-all-users.md).
 - **Uninstall:** Settings → Apps runs `"…\Linker.exe" --uninstall`.
   - **The person's own part:** their Linker quits, their system proxy
     and login item go, and their CLI shim goes.
-  - **With administrator rights:** the program, the CLI, the shortcut, the
+  - **With administrator rights:** the program, the shortcut, the
     HKLM entry, `%ProgramData%\Linker\App`, the Linker Helper service and
     the app block's filters are removed. Everyone's data folders stay.
   - **Others still running Linker:** the uninstall stops while Linker
-    still runs for another account, and asks for it to be quit first. A
+    (the all-users one, or a per-user one not moved yet) still runs for
+    another account, and asks for it to be quit first. A
     clean quit turns that person's system proxy off.
 - **Updates:** an all-users install is not yet updated from inside
   Linker. The update says so, and an administrator can run the new

@@ -11,6 +11,7 @@ import (
 
 	"github.com/chenhg5/linker/internal/elevation"
 	"github.com/chenhg5/linker/internal/wininstall"
+	"golang.org/x/sys/windows"
 )
 
 // allUsersWait is how long the elevated install or uninstall may take,
@@ -29,6 +30,7 @@ func dispatchInstallAllUsers(args []string) (bool, int) {
 	if isPreview() || !wininstall.IsInstallAllUsersArgs(args) {
 		return false, 0
 	}
+	systemDLLsOnly()
 	quiet := containsString(args, wininstall.QuietArg)
 	exe, err := os.Executable()
 	if err != nil {
@@ -37,9 +39,6 @@ func dispatchInstallAllUsers(args []string) (bool, int) {
 	if containsString(args, wininstall.DryRunArg) {
 		p := wininstall.PlanAllUsers(exe)
 		msg := fmt.Sprintf("Installing for everyone on this computer would put:\n\nLinker in %s\n", p.Exe)
-		if p.CLI != "" {
-			msg += fmt.Sprintf("the linker CLI in %s\n", p.CLI)
-		}
 		msg += fmt.Sprintf("a Start menu shortcut for everyone in %s\nan uninstall entry in %s\nshared state in %s\n\nNothing was changed.", p.Shortcut, p.UninstallKey, p.StateDir)
 		log.Print(msg)
 		if !quiet {
@@ -119,6 +118,7 @@ func dispatchMachineUninstall(args []string) (bool, int) {
 	if !elevation.IsElevated() {
 		return true, wininstall.ExitFailed
 	}
+	systemDLLsOnly()
 	exe, err := os.Executable()
 	if err != nil {
 		return true, wininstall.ExitFailed
@@ -145,6 +145,7 @@ func machineUninstall(exe string, requester uint32) error {
 // proxy, login item and CLI shim), then the machine part as
 // administrator. Everyone's data folders stay.
 func uninstallAllUsers(exe, home string, quiet bool) error {
+	systemDLLsOnly()
 	listen, err := quitRunning(home)
 	if err != nil {
 		return err
@@ -191,6 +192,15 @@ func installScope() string {
 		return "all-users"
 	}
 	return "user"
+}
+
+// systemDLLsOnly makes this process load DLLs it asks for by name from
+// system32 only. The install runs elevated from wherever Linker was
+// downloaded, so nothing in that folder is loaded in its place.
+func systemDLLsOnly() {
+	if err := windows.SetDefaultDllDirectories(windows.LOAD_LIBRARY_SEARCH_SYSTEM32); err != nil {
+		log.Printf("DLL search: %v", err)
+	}
 }
 
 func containsString(args []string, s string) bool {

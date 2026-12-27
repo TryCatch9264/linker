@@ -3,6 +3,7 @@ package wininstall
 import (
 	"path/filepath"
 	"strconv"
+	"strings"
 )
 
 // MachineLayout is where Linker installed for all users of the computer
@@ -38,18 +39,6 @@ func (m MachineLayout) InstallDir() string {
 // InstallExe is C:\Program Files\Linker\Linker.exe.
 func (m MachineLayout) InstallExe() string {
 	return filepath.Join(m.InstallDir(), ExeName)
-}
-
-// CLIDir holds the `linker` CLI of an all-users install. It is a folder of
-// its own: on Windows linker.exe and Linker.exe are the same name.
-func (m MachineLayout) CLIDir() string {
-	return filepath.Join(m.InstallDir(), "cli")
-}
-
-// CLIExe is the all-users `linker` CLI, which each person's CLI shim
-// (Layout.CLIShim) is copied from.
-func (m MachineLayout) CLIExe() string {
-	return filepath.Join(m.CLIDir(), "linker.exe")
 }
 
 // DataRoot is %ProgramData%\Linker. The Linker Helper keeps its data below
@@ -158,12 +147,23 @@ const unknownLinker = "?"
 // all-users uninstall stops while there are any: another person's Linker
 // still running would leave their system proxy pointing at a closed port.
 func othersRunning(procs []Process, exe string, self, requester uint32) []Process {
+	return running(procs, self, requester, func(image string) bool { return SamePath(image, exe) })
+}
+
+// linkersRunning is every Linker.exe running but self and requester,
+// wherever it runs from: a per-user Linker that has not moved to the
+// all-users program yet may use the Linker Helper too.
+func linkersRunning(procs []Process, self, requester uint32) []Process {
+	return running(procs, self, requester, func(image string) bool { return strings.EqualFold(filepath.Base(image), ExeName) })
+}
+
+func running(procs []Process, self, requester uint32, match func(string) bool) []Process {
 	var out []Process
 	for _, p := range procs {
 		if p.PID == self || (requester != 0 && p.PID == requester) {
 			continue
 		}
-		if p.Image == unknownLinker || (p.Image != "" && SamePath(p.Image, exe)) {
+		if p.Image == unknownLinker || (p.Image != "" && match(p.Image)) {
 			out = append(out, p)
 		}
 	}

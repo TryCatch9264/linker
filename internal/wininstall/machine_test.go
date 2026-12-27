@@ -23,7 +23,6 @@ func TestMachineLayoutPaths(t *testing.T) {
 	for name, tc := range map[string][2]string{
 		"install dir": {m.InstallDir(), filepath.Join("C", "Program Files", "Linker")},
 		"exe":         {m.InstallExe(), filepath.Join("C", "Program Files", "Linker", "Linker.exe")},
-		"cli":         {m.CLIExe(), filepath.Join("C", "Program Files", "Linker", "cli", "linker.exe")},
 		"data root":   {m.DataRoot(), filepath.Join("C", "ProgramData", "Linker")},
 		"state":       {m.StateDir(), filepath.Join("C", "ProgramData", "Linker", "App")},
 		"log":         {m.LogFile(), filepath.Join("C", "ProgramData", "Linker", "App", "install.log")},
@@ -94,6 +93,20 @@ func TestOthersRunning(t *testing.T) {
 	}
 	if got := othersRunning(procs, exe, 10, 0); len(got) != 3 {
 		t.Errorf("without a requester: %v", got)
+	}
+}
+
+// TestLinkersRunning: before removing the Linker Helper, the uninstall
+// waits for every other Linker, per-user ones included.
+func TestLinkersRunning(t *testing.T) {
+	procs := []Process{
+		{PID: 10, Session: 1, Image: filepath.Join("C", "Program Files", "Linker", "Linker.exe")},          // this process
+		{PID: 12, Session: 2, Image: filepath.Join("C", "Users", "b", "Programs", "Linker", "linker.EXE")}, // a per-user Linker
+		{PID: 13, Session: 2, Image: filepath.Join("C", "Users", "b", ".local", "bin", "Linkers.exe")},     // another program
+		{PID: 15, Session: 3, Image: unknownLinker},
+	}
+	if got, want := linkersRunning(procs, 10, 0), []Process{procs[1], procs[3]}; !reflect.DeepEqual(got, want) {
+		t.Errorf("linkersRunning = %v, want %v", got, want)
 	}
 }
 

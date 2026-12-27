@@ -37,8 +37,9 @@ func testMachineLayout(t *testing.T) Layout {
 }
 
 // TestInstallAndUninstallAllUsers: installing for all users puts the
-// program, the CLI, the common shortcut and the HKLM entry in place, and
-// never replaces a newer program. The uninstall stops while another
+// program, the common shortcut and the HKLM entry in place, and never
+// replaces a newer program. A CLI beside the download is not installed:
+// the CLI stays each person's own. The uninstall stops while another
 // person's Linker runs it; then it removes everything it installed and
 // leaves the Linker Helper's service program alone.
 func TestInstallAndUninstallAllUsers(t *testing.T) {
@@ -55,8 +56,8 @@ func TestInstallAndUninstallAllUsers(t *testing.T) {
 	if got := readFile(t, m.InstallExe()); got != "Linker 0.8.0" {
 		t.Errorf("program holds %q", got)
 	}
-	if got := readFile(t, m.CLIExe()); got != "linker-cli" {
-		t.Errorf("CLI holds %q", got)
+	if _, err := os.Stat(filepath.Join(m.InstallDir(), "cli")); !os.IsNotExist(err) {
+		t.Errorf("a CLI was installed for everyone: %v", err)
 	}
 	if sc, err := readShortcut(m.StartMenuShortcut()); err != nil || !SamePath(sc.Target, m.InstallExe()) {
 		t.Errorf("shortcut: %+v, %v", sc, err)
@@ -99,6 +100,13 @@ func TestInstallAndUninstallAllUsers(t *testing.T) {
 	if _, err := os.Stat(m.InstallExe()); err != nil {
 		t.Fatal("the program was removed while another person's Linker ran it")
 	}
+	// Another person's per-user Linker, not moved yet, may use the Helper.
+	perUser := func() ([]Process, error) {
+		return []Process{{PID: 999998, Session: 8, Image: filepath.Join(t.TempDir(), "Local", "Programs", "Linker", "Linker.exe")}}, nil
+	}
+	if err := uninstallMachine(l, m.InstallExe(), 0, perUser, func() { t.Error("before ran while a per-user Linker runs") }); !errors.Is(err, ErrOthersRunning) {
+		t.Fatalf("uninstall with a per-user Linker running: %v", err)
+	}
 
 	none := func() ([]Process, error) { return nil, nil }
 	ran := false
@@ -108,7 +116,7 @@ func TestInstallAndUninstallAllUsers(t *testing.T) {
 	if !ran {
 		t.Error("before did not run")
 	}
-	for _, gone := range []string{m.InstallExe(), m.CLIDir(), m.StartMenuShortcut(), m.StateDir()} {
+	for _, gone := range []string{m.InstallExe(), m.StartMenuShortcut(), m.StateDir()} {
 		if _, err := os.Stat(gone); !os.IsNotExist(err) {
 			t.Errorf("%s is still there", gone)
 		}
@@ -136,7 +144,6 @@ func perUserWithMachine(t *testing.T) Layout {
 	l.tempDir = t.TempDir()
 	fakeVersions(&l, "0.8.0")
 	writeFile(t, l.Machine.InstallExe(), "Linker 0.8.0")
-	writeFile(t, l.Machine.CLIExe(), "linker-cli")
 	return l
 }
 
@@ -216,4 +223,31 @@ func TestAllUsersProgramStaysPut(t *testing.T) {
 	if got := readFile(t, l.CLIShim()); got != "linker-cli" {
 		t.Errorf("CLI shim holds %q", got)
 	}
+}
+
+// TestUninstallAllUsersChecksFolders: the uninstall removes nothing in a
+// folder that is not one Linker made admin-only.
+func TestUninstallAllUsersChecksFolders(t *testing.T) {
+	l := testMachineLayout(t)
+	m := l.Machine
+	fakeVersions(&l, "0.8.0")
+	src := filepath.Join(t.TempDir(), "Linker.exe")
+	writeFile(t, src, "Linker 0.8.0")
+	if err := asInstaller(t, func() error { return installAllUsers(l, src) }); err != nil {
+		t.Fatalf("installAllUsers: %v", err)
+	}
+	// App replaced by a folder users may change.
+	if err := os.RemoveAll(m.StateDir()); err != nil {
+		t.Fatal(err)
+	}
+	makeDir(t, m.StateDir(), "O:BAG:BAD:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICI;FA;;;BU)")
+	none := func() ([]Process, error) { return nil, nil }
+	err := uninstallMachine(l, m.InstallExe(), 0, none, func() { t.Error("before ran with an unsafe folder") })
+	if ExitCode(err) != ExitUnsafeFolder || !strings.Contains(err.Error(), m.StateDir()) {
+		t.Fatalf("uninstall with a folder users may change: %v", err)
+	}
+	if _, err := os.Stat(m.InstallExe()); err != nil {
+		t.Error("the program was removed")
+	}
+	_ = os.RemoveAll(m.StateDir())
 }

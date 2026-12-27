@@ -4,6 +4,9 @@
 # runner: it writes to Program Files, %ProgramData% and HKLM.
 #
 #   pwsh scripts/windows-allusers/e2e.ps1 -Exe bin\Linker.exe [-Cli bin\linker.exe]
+#
+# -Cli puts a CLI beside the download, which must not be installed: the
+# CLI stays each person's own.
 param(
     [Parameter(Mandatory = $true)][string]$Exe,
     [string]$Cli = ""
@@ -43,7 +46,7 @@ Write-Output '== install'
 $code = Run $download @('--install-all-users', '--quiet')
 if ($code -ne 0) { Fail "install exit $code; log: $(Get-Content (Join-Path $state 'install.log') -Raw -ErrorAction SilentlyContinue)" }
 foreach ($p in @($installed, $state, $shortcut)) { if (-not (Test-Path $p)) { Fail "missing after install: $p" } }
-if ($Cli -and -not (Test-Path (Join-Path $pf 'cli\linker.exe'))) { Fail 'the CLI was not installed' }
+if (Test-Path (Join-Path $pf 'cli')) { Fail 'a CLI was installed for everyone' }
 $entry = Get-ItemProperty $key
 if ($entry.UninstallString -ne "`"$installed`" --uninstall") { Fail "UninstallString: $($entry.UninstallString)" }
 if ($entry.QuietUninstallString -ne "`"$installed`" --uninstall --quiet") { Fail "QuietUninstallString: $($entry.QuietUninstallString)" }
@@ -94,7 +97,7 @@ $code = Run $installed @('--uninstall', '--quiet')
 if ($code -ne 0) { Fail "uninstall exit $code" }
 Start-Sleep -Seconds 2
 if (Get-Process -Name Linker -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $installed }) { Fail 'Linker still runs after the uninstall' }
-foreach ($p in @($installed, (Join-Path $pf 'cli'), $state, $shortcut, $key)) { if (Test-Path $p) { Fail "left after uninstall: $p" } }
+foreach ($p in @($installed, $state, $shortcut, $key)) { if (Test-Path $p) { Fail "left after uninstall: $p" } }
 if (-not (Test-Path $env:LINKER_HOME)) { Fail 'the uninstall removed the data folder' }
 
 Remove-Item $work -Recurse -Force -ErrorAction SilentlyContinue

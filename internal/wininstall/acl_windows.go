@@ -5,6 +5,7 @@ package wininstall
 import (
 	"errors"
 	"fmt"
+	"os"
 	"runtime"
 	"strings"
 	"unsafe"
@@ -70,6 +71,48 @@ func machineFolders(m MachineLayout) (folderLocks, error) {
 			return nil, err
 		}
 		locks = append(locks, h)
+	}
+	return locks, nil
+}
+
+// existingMachineFolders checks the all-users folders that are there, as
+// machineFolders does, before an uninstall removes anything in them; it
+// creates none. It holds open the parents (the roots, InstallDir and
+// DataRoot), which the uninstall removes only once it has closed them;
+// StateDir, which it removes, is checked and closed again.
+func existingMachineFolders(m MachineLayout) (folderLocks, error) {
+	var locks folderLocks
+	if m.checkRoots {
+		for _, root := range []string{m.ProgramFiles, m.ProgramData} {
+			h, err := openChecked(root, false, true)
+			if err != nil {
+				locks.close()
+				return nil, err
+			}
+			locks = append(locks, h)
+		}
+	}
+	for _, d := range []struct {
+		path            string
+		adminOnly, hold bool
+	}{
+		{m.InstallDir(), false, true},
+		{m.DataRoot(), true, true},
+		{m.StateDir(), false, false},
+	} {
+		if _, err := os.Lstat(d.path); os.IsNotExist(err) {
+			continue
+		}
+		h, err := openChecked(d.path, d.adminOnly, false)
+		if err != nil {
+			locks.close()
+			return nil, err
+		}
+		if d.hold {
+			locks = append(locks, h)
+		} else {
+			windows.CloseHandle(h)
+		}
 	}
 	return locks, nil
 }

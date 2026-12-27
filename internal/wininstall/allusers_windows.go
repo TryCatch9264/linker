@@ -46,17 +46,13 @@ func ExitCode(err error) int {
 
 // AllUsersPlan is what installing for all users does, for --dry-run.
 type AllUsersPlan struct {
-	Exe, CLI, Shortcut, UninstallKey, StateDir string
+	Exe, Shortcut, UninstallKey, StateDir string
 }
 
 // PlanAllUsers says where an all-users install of src goes.
 func PlanAllUsers(src string) AllUsersPlan {
 	m := DefaultMachineLayout()
-	p := AllUsersPlan{Exe: m.InstallExe(), Shortcut: m.StartMenuShortcut(), UninstallKey: `HKLM\` + m.UninstallKey(), StateDir: m.StateDir()}
-	if cliBeside(src) != "" {
-		p.CLI = m.CLIExe()
-	}
-	return p
+	return AllUsersPlan{Exe: m.InstallExe(), Shortcut: m.StartMenuShortcut(), UninstallKey: `HKLM\` + m.UninstallKey(), StateDir: m.StateDir()}
 }
 
 // InstalledForAllUsers reports whether Linker is installed for all users
@@ -83,8 +79,8 @@ func (l Layout) allUsersInstalled() bool {
 
 // InstallAllUsers installs src (this running Linker) in Program Files for
 // every account on the computer. It runs elevated. It creates the folders
-// admin-only, copies the program (never over a newer one) and the CLI
-// beside it, and writes the common Start menu shortcut and the HKLM
+// admin-only, copies the program (never over a newer one, nor while
+// another account runs it), and writes the common Start menu shortcut and the HKLM
 // uninstall entry. It touches nothing of any one person's: their part
 // (moving from a per-user install) happens when their Linker next starts
 // (ensureInstalled).
@@ -114,16 +110,17 @@ func installAllUsers(l Layout, src string) error {
 		case stepNewer:
 			return fmt.Errorf("%w (%s, this is %s)", ErrNewerThere, have, running)
 		case stepCopy:
+			if have != "" {
+				procs, err := listProcesses()
+				if err != nil {
+					return fmt.Errorf("list running programs: %w", err)
+				}
+				if others := othersRunning(procs, m.InstallExe(), uint32(os.Getpid()), 0); len(others) > 0 {
+					return fmt.Errorf("%w (%d)", ErrOthersRunning, len(others))
+				}
+			}
 			if err := copyFile(src, m.InstallExe()); err != nil {
 				return fmt.Errorf("copy Linker to %s: %w", m.InstallExe(), err)
-			}
-		}
-		if cli := cliBeside(src); cli != "" {
-			if err := os.MkdirAll(m.CLIDir(), 0o755); err != nil {
-				return err
-			}
-			if err := copyFile(cli, m.CLIExe()); err != nil {
-				return fmt.Errorf("copy the linker CLI: %w", err)
 			}
 		}
 		if err := os.MkdirAll(m.CommonPrograms, 0o755); err != nil {
@@ -137,22 +134,6 @@ func installAllUsers(l Layout, src string) error {
 		}
 		return nil
 	})
-}
-
-// cliBeside is the `linker` CLI shipped next to src (the zip release),
-// or "".
-func cliBeside(src string) string {
-	dir := filepath.Dir(src)
-	for _, name := range []string{"linker.exe", "linker-windows-amd64.exe"} {
-		cand := filepath.Join(dir, name)
-		if SamePath(cand, src) {
-			continue
-		}
-		if fi, err := os.Stat(cand); err == nil && !fi.IsDir() {
-			return cand
-		}
-	}
-	return ""
 }
 
 // machineLog appends a line to %ProgramData%\Linker\App\install.log,
@@ -213,8 +194,7 @@ func removeMachineUninstallEntry(m MachineLayout) error {
 // the person's own part (their running Linker quit, their proxy, their
 // login item). requester is the Linker that asked for it. It stops when
 // another person's Linker still runs the program. It removes the common
-// shortcut, the HKLM entry, %ProgramData%\Linker\App, the CLI and the
-// program, but not the Linker Helper's files, nor anyone's data folder.
+// shortcut, the HKLM entry, %ProgramData%\Linker\App and the program, but not the Linker Helper's files, nor anyone's data folder.
 // The folders go when they are left empty.
 //
 // before runs once nobody else runs Linker, before anything is removed:
@@ -234,9 +214,14 @@ func uninstallMachine(l Layout, exe string, requester uint32, list func() ([]Pro
 	if err != nil {
 		return fmt.Errorf("list running programs: %w", err)
 	}
-	if others := othersRunning(procs, m.InstallExe(), uint32(os.Getpid()), requester); len(others) > 0 {
+	if others := linkersRunning(procs, uint32(os.Getpid()), requester); len(others) > 0 {
 		machineLog(m, "uninstall for all users: Linker still runs in %d other process(es)", len(others))
 		return ErrOthersRunning
+	}
+	locks, err := existingMachineFolders(m)
+	if err != nil {
+		machineLog(m, "uninstall for all users: %v", err)
+		return err
 	}
 	if before != nil {
 		before()
@@ -247,9 +232,6 @@ func uninstallMachine(l Layout, exe string, requester uint32, list func() ([]Pro
 	}
 	if err := removeMachineUninstallEntry(m); err != nil {
 		errs = append(errs, fmt.Errorf("uninstall entry: %w", err))
-	}
-	if err := os.RemoveAll(m.CLIDir()); err != nil {
-		errs = append(errs, fmt.Errorf("CLI: %w", err))
 	}
 	if err := os.RemoveAll(m.StateDir()); err != nil {
 		errs = append(errs, fmt.Errorf("%s: %w", m.StateDir(), err))
@@ -262,6 +244,7 @@ func uninstallMachine(l Layout, exe string, requester uint32, list func() ([]Pro
 	if err := removeProgram(l, m.InstallExe()); err != nil {
 		errs = append(errs, fmt.Errorf("%s: %w", m.InstallExe(), err))
 	}
+	locks.close()
 	_ = os.Remove(m.InstallDir()) // only when empty
 	_ = os.Remove(m.DataRoot())   // only when empty
 	return errors.Join(errs...)
@@ -327,19 +310,11 @@ func listProcesses() ([]Process, error) {
 // settleAllUsers is a start of the all-users program: the person's own
 // parts. A per-user install left from before goes (its files, its HKCU
 // entry, its Start menu shortcut); the login item points here, keeping
-// whether it starts hidden; the CLI shim is set up. Best effort.
+// whether it starts hidden. The CLI shim stays the person's own. Best
+// effort.
 func settleAllUsers(l Layout, exe string) {
 	removePerUserInstall(l, "")
 	pointLoginItem(l, exe)
-	if _, err := os.Stat(l.CLIShim()); err != nil {
-		if _, err := os.Stat(l.Machine.CLIExe()); err == nil {
-			if err := os.MkdirAll(filepath.Dir(l.CLIShim()), 0o755); err == nil {
-				if err := copyFile(l.Machine.CLIExe(), l.CLIShim()); err != nil {
-					log.Printf("install: linker CLI shim: %v", err)
-				}
-			}
-		}
-	}
 }
 
 // moveToAllUsers is a per-user Linker (or a download) starting when an
