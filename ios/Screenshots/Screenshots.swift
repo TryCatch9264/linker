@@ -123,6 +123,25 @@ final class Screenshots: XCTestCase {
         }
     }
 
+    /// Russian counts take one of three forms, and place names are Russian.
+    func testRussian() {
+        Words.useLanguage("ru")
+        defer { Words.useLanguage(nil) }
+        let t = "{n, plural, one {# сервер} few {# сервера} many {# серверов} other {# сервера}}"
+        for (n, want) in [("1", "1 сервер"), ("2", "2 сервера"), ("5", "5 серверов"), ("0", "0 серверов"), ("11", "11 серверов"),
+                          ("12", "12 серверов"), ("21", "21 сервер"), ("24", "24 сервера"), ("111", "111 серверов"), ("1.5", "1.5 сервера")] {
+            XCTAssertEqual(Words.fill(t, ["n": n]), want)
+        }
+        XCTAssertEqual(Words.ui("home.connected"), "Подключено")
+        XCTAssertEqual(placeOf("vless-jp-03", country: "US", city: "Seattle").place, "США · Сиэтл")
+        XCTAssertEqual(placeOf("vless-jp-03").place, "Япония")
+        XCTAssertEqual(PlaceLanguage.of("ru"), "ru")
+        XCTAssertEqual(PlaceLanguage.of("zh-Hant"), "zh-TW")
+        // The English form with "one" alone still works.
+        XCTAssertEqual(Words.pluralForm("1", lang: "en"), "one")
+        XCTAssertEqual(Words.pluralForm("21", lang: "en"), "other")
+    }
+
     func testScreens() async throws {
         try await shoot("01-home-connected", { _ in ContentView() }, model: { self.model(.connected) })
         try await shoot("02-home-untested", { _ in ContentView() }, model: { self.model(.untested) })
@@ -154,8 +173,8 @@ final class Screenshots: XCTestCase {
         Words.useLanguage("zh-Hans")
         try await shoot("31-zh-home-connected", { _ in ContentView() }, model: { self.model(.connected) })
         try await shoot("32-zh-data-usage", { _ in NavigationStack { DataUsageView() } }, model: { self.model(.connected) })
-        // Text must fit in both languages, on the SE and on a normal phone.
-        for (lang, tag) in [(nil, "en"), ("zh-Hans", "zh")] as [(String?, String)] {
+        // Text must fit in every language, on the SE and on a normal phone.
+        for (lang, tag) in [(nil, "en"), ("zh-Hans", "zh"), ("ru", "ru")] as [(String?, String)] {
             Words.useLanguage(lang)
             try await shoot("41-se-home-rule-\(tag)", size: small, { _ in ContentView() }, model: { self.model(.switched) })
             try await shoot("42-se-home-global-\(tag)", size: small, { _ in ContentView() }, model: { self.model(.global) })
@@ -167,6 +186,18 @@ final class Screenshots: XCTestCase {
             try await shoot("48-home-direct-\(tag)", { _ in ContentView() }, model: { self.model(.direct) })
             try await shoot("49-group-switched-\(tag)", { _ in NavigationStack { GroupView(name: "Auto") } }, model: { self.model(.switched) })
         }
+        // Russian words are the longest: the other main screens too.
+        Words.useLanguage("ru")
+        try await shoot("51-se-lines-ru", size: small, { _ in ContentView() }, model: { self.model(.connected, tab: .lines) })
+        try await shoot("52-se-sites-ru", size: small, { _ in ContentView() }, model: { self.model(.connected, tab: .sites) })
+        try await shoot("53-se-settings-ru", size: small, { _ in ContentView() }, model: { self.model(.connected, tab: .settings) })
+        try await shoot("54-se-subscriptions-ru", size: small, { _ in NavigationStack { SubscriptionsView() } }, model: { self.model(.connected) })
+        try await shoot("55-se-policy-groups-ru", size: small, { _ in NavigationStack { PolicyGroupsView() } }, model: { self.model(.connected) })
+        try await shoot("56-se-data-usage-ru", size: small, { _ in NavigationStack { DataUsageView() } }, model: { self.model(.connected) })
+        try await shoot("57-se-home-alert-ru", size: small, { _ in ContentView() }, model: { self.model(.alert) })
+        try await shoot("58-se-requests-ru", size: small, { _ in NavigationStack { RequestsView() } }, model: { self.model(.connected) })
+        try await shoot("59-se-add-subscription-ru", size: small, { _ in AddSubscriptionView() }, model: { self.model(.connected) })
+        try await shoot("60-se-assistant-setup-ru", size: small, { _ in NavigationStack { AssistantView(chat: self.chat(ready: false)) } }, model: { self.model(.connected) })
         Words.useLanguage(nil)
         try await shoot("15-add-subscription", { _ in AddSubscriptionView() }, model: { self.model(.connected) })
         try await shoot("16-add-lines", { _ in PasteLinesView() }, model: { self.model(.connected) })
