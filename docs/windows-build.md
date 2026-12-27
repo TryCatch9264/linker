@@ -183,9 +183,13 @@ are in [design-windows-all-users.md](design-windows-all-users.md).
     when GitHub is not reachable directly. Either way it trusts only
     the computer's root certificates (LocalMachine ROOT and AuthRoot), not
     ones an account added for itself.
-  - It replaces the program while it runs and reports only an exit code
-    (6 checksum mismatch, 7 not newer); the person's Linker then restarts
-    from the new program.
+  - It replaces the program while it runs and reports only an exit code;
+    the person's Linker then restarts from the new program. It checks the
+    versions first, since that needs neither the file nor the network:
+    7 when the update is not newer than the installed program (read from
+    its version resource). Then the file: 6 when it cannot be used or does
+    not match the checksum. 1 for anything else, such as an installed
+    version that cannot be read.
   - Other accounts keep running the old copy and see **Restart Linker**
     to use the new version, without downloading it again.
 - **Going back:** the version an update replaced is kept for everyone in
