@@ -1,5 +1,31 @@
 # Changelog
 
+## v0.7.28
+
+**Downloads.**
+- **Windows:** [`Linker_v0.7.28_windows_amd64.exe`](https://github.com/chenhg5/linker/releases/download/v0.7.28/Linker_v0.7.28_windows_amd64.exe). Open it directly; there is nothing to unzip. The `linker_…_windows_….zip` files hold only the command-line tool, which has no window.
+- **Mac:** [`Linker_v0.7.28_macos.dmg`](https://github.com/chenhg5/linker/releases/download/v0.7.28/Linker_v0.7.28_macos.dmg)
+- **Android:** [`Linker_v0.7.28_android_arm64-v8a.apk`](https://github.com/chenhg5/linker/releases/download/v0.7.28/Linker_v0.7.28_android_arm64-v8a.apk)
+- **All files:** `Linker_v0.7.28_macos.dmg` is the Mac app for Apple silicon and Intel (also zipped as `_macos_universal.zip`, `_macos_arm64.zip` and `_macos_amd64.zip`). `Linker_v0.7.28_windows_amd64.exe` and `_windows_arm64.exe` are the Windows app. `Linker_v0.7.28_linux_amd64.deb` / `_arm64.deb`, `.rpm` and `.AppImage` are the Linux app (Ubuntu 24.04, Debian 13, Fedora 39 or newer). `linker_v0.7.28_openwrt_arm64.ipk`, `_armv7.ipk` and `_amd64.ipk` are Linker for OpenWrt 24.10 and older routers, and `linker_v0.7.28_openwrt_arm64.apk`, `_armv7.apk` and `_amd64.apk` are for OpenWrt 25.12 and later (pick your router's CPU). `Linker_v0.7.28_android_arm64-v8a.apk` is the Android app for phones (Android 8.0 or newer); `_android_universal.apk` runs on any device and `_android_x86_64.apk` on emulators. The `linker_v0.7.28_<os>_<arch>` archives hold the command-line tool alone; the Linux ones can also run Linker as a server. `SHA256SUMS` lists checksums.
+
+This release keeps your settings safe when Linker is ended from outside.
+
+- **Settings no longer lost on quit (macOS and Linux):** when Linker was ended by the system (logging out, shutting down, or `kill`), it could be stopped halfway through saving and lose this computer's settings, such as shortcuts and the menu bar style, which then went back to the defaults. Linker now finishes quitting properly in that case: it saves the settings, stops the core and restores the system proxy. Settings and subscription files are always written whole, and a settings file that cannot be read is kept as `state.json.broken` instead of being replaced.
+- **Requests, By app:** after opening an app from **By app**, clearing the app filter goes back to **By app** instead of staying on **Connections**. ([#551](https://github.com/chenhg5/linker/issues/551))
+
+**中文**
+
+**下载。**
+- **Windows：** [`Linker_v0.7.28_windows_amd64.exe`](https://github.com/chenhg5/linker/releases/download/v0.7.28/Linker_v0.7.28_windows_amd64.exe)，直接打开，不用解压。`linker_…_windows_….zip` 里只有命令行工具，没有界面。
+- **Mac：** [`Linker_v0.7.28_macos.dmg`](https://github.com/chenhg5/linker/releases/download/v0.7.28/Linker_v0.7.28_macos.dmg)
+- **安卓：** [`Linker_v0.7.28_android_arm64-v8a.apk`](https://github.com/chenhg5/linker/releases/download/v0.7.28/Linker_v0.7.28_android_arm64-v8a.apk)
+- **全部文件：** `Linker_v0.7.28_macos.dmg` 是 Mac 版，Apple 芯片和 Intel 都能用（也有 `_macos_universal.zip`、`_macos_arm64.zip`、`_macos_amd64.zip`）。`Linker_v0.7.28_windows_amd64.exe` 和 `_windows_arm64.exe` 是 Windows 版。`Linker_v0.7.28_linux_amd64.deb` / `_arm64.deb`、`.rpm` 和 `.AppImage` 是 Linux 版（Ubuntu 24.04、Debian 13、Fedora 39 及更新的版本）。`linker_v0.7.28_openwrt_arm64.ipk`、`_armv7.ipk`、`_amd64.ipk` 是 OpenWrt 24.10 及更早版本的路由器版，`linker_v0.7.28_openwrt_arm64.apk`、`_armv7.apk`、`_amd64.apk` 用于 OpenWrt 25.12 及以后（按路由器的 CPU 选）。`Linker_v0.7.28_android_arm64-v8a.apk` 是安卓手机版（Android 8.0 及以上）；`_android_universal.apk` 所有设备都能装，`_android_x86_64.apk` 用于模拟器。`linker_v0.7.28_<系统>_<架构>` 压缩包里只有命令行工具，Linux 的也可以把 Linker 装成服务器。`SHA256SUMS` 是校验和。
+
+这一版让 Linker 被外部结束时也不会丢设置。
+
+- **退出时不再丢设置（macOS 和 Linux）：** Linker 被系统结束时（注销、关机或 `kill`），可能在保存到一半时被停掉，丢失这台电脑的设置（比如快捷键、菜单栏样式），变回默认。现在这种情况下 Linker 会正常退出：保存设置、停止内核、恢复系统代理。设置和订阅文件总是完整写入；读不了的设置文件会保留为 `state.json.broken`，不会被覆盖。
+- **请求页，按应用：** 在**按应用**里打开某个应用后，清除应用筛选会回到**按应用**，不再停在**连接**。（[#551](https://github.com/chenhg5/linker/issues/551)）
+
 ## v0.7.27
 
 **Downloads.**
