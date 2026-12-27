@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"runtime"
 	"testing"
@@ -230,5 +231,37 @@ func TestRollbackOnlyFromTheVersionItReplaced(t *testing.T) {
 	}
 	if got := readFile(t, m.InstallExe()); got != "Linker 0.9.5" {
 		t.Errorf("program holds %q", got)
+	}
+}
+
+// TestApplyUpdateRefusesLinkedFolders: a folder on the way to the update
+// that is a junction (which needs no privileges to make) is not followed,
+// wherever it leads.
+func TestApplyUpdateRefusesLinkedFolders(t *testing.T) {
+	l := installedForAllUsers(t)
+	good := download(t, "v0.9.0", "Linker 0.9.0")
+	link := filepath.Join(t.TempDir(), "updates")
+	if out, err := exec.Command("cmd", "/c", "mklink", "/J", link, filepath.Dir(good)).CombinedOutput(); err != nil {
+		t.Fatalf("mklink /J: %v: %s", err, out)
+	}
+	t.Cleanup(func() { os.Remove(link) })
+	file := filepath.Join(link, filepath.Base(good))
+	if _, err := os.Stat(file); err != nil {
+		t.Fatalf("the junction does not lead to the update: %v", err)
+	}
+	err := asInstaller(t, func() error {
+		return applyUpdate(l, UpdateArgs{Step: StepApply, File: file, Version: "v0.9.0"}, releaseSums(t, "v0.9.0", "Linker 0.9.0"))
+	})
+	if ExitCode(err) != ExitChecksum {
+		t.Fatalf("an update reached through a junction: %v", err)
+	}
+	if got := readFile(t, l.Machine.InstallExe()); got != "Linker 0.8.0" {
+		t.Errorf("program holds %q", got)
+	}
+	// The same file by its real path is installed.
+	if err := asInstaller(t, func() error {
+		return applyUpdate(l, UpdateArgs{Step: StepApply, File: good, Version: "v0.9.0"}, releaseSums(t, "v0.9.0", "Linker 0.9.0"))
+	}); err != nil {
+		t.Fatalf("by its real path: %v", err)
 	}
 }

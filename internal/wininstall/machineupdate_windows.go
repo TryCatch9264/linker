@@ -10,12 +10,12 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"net/http"
 	"net/url"
 	"os"
 	"path/filepath"
 	"runtime"
-	"strings"
 	"time"
 	"unsafe"
 
@@ -116,7 +116,7 @@ func applyUpdate(l Layout, a UpdateArgs, sums sumsFetcher) error {
 		if err != nil {
 			// One answer for every file that cannot be used, whatever the
 			// reason.
-			machineLog(m, "the update file: %v", err)
+			machineLog(m, "the update file: %v", withoutPath(err))
 			return fmt.Errorf("the update file cannot be used: %w", update.ErrChecksum)
 		}
 		defer in.Close()
@@ -126,7 +126,7 @@ func applyUpdate(l Layout, a UpdateArgs, sums sumsFetcher) error {
 		}
 		defer os.RemoveAll(m.StagingDir())
 		if err := copyLimited(in, staged, maxUpdateSize); err != nil {
-			machineLog(m, "copy the update: %v", err)
+			machineLog(m, "copy the update: %v", withoutPath(err))
 			return fmt.Errorf("the update file cannot be used: %w", update.ErrChecksum)
 		}
 		body, err := sums(a.Version, a.Proxy)
@@ -156,7 +156,7 @@ func rollbackMachine(l Layout) error {
 			return fmt.Errorf("%w: %v", errNoPrevious, err)
 		}
 		_, have := l.versions(m.InstallExe())
-		if have == "" || !sameVersion(p.To, have) {
+		if have == "" || !SameVersion(p.To, have) {
 			// Kept by an update to another version than the one installed.
 			return fmt.Errorf("%w: nothing is kept for %s", errNoPrevious, have)
 		}
@@ -323,11 +323,6 @@ func machineRoots() (*x509.CertPool, error) {
 	return pool, nil
 }
 
-// sameVersion compares versions written with or without the leading v.
-func sameVersion(a, b string) bool {
-	return strings.TrimPrefix(a, "v") == strings.TrimPrefix(b, "v")
-}
-
 // openUpdateFile opens the update the caller names, once, and checks the
 // open file: a regular file of at most maxUpdateSize on a fixed local
 // drive, reached through no link. Only local files are accepted, so the
@@ -343,26 +338,19 @@ func openUpdateFile(path string) (*os.File, error) {
 	if windows.GetDriveType(root) != windows.DRIVE_FIXED {
 		return nil, errors.New("not on a fixed local drive")
 	}
-	// No folder on the way may be a link, which could lead elsewhere.
-	for dir := filepath.Dir(path); len(dir) > 3; dir = filepath.Dir(dir) {
-		fi, err := os.Lstat(dir)
-		if err != nil {
-			return nil, err
-		}
-		if fi.Mode()&os.ModeSymlink != 0 || fi.Mode()&os.ModeIrregular != 0 || !fi.IsDir() {
-			return nil, fmt.Errorf("%s is not a plain folder", dir)
-		}
-	}
-	p, err := windows.UTF16PtrFromString(path)
+	// Opened through the drive's root: each folder on the way is opened
+	// in turn without following a link out of the drive, so a folder
+	// changed into a link meanwhile cannot lead the open anywhere else.
+	r, err := os.OpenRoot(path[:3])
 	if err != nil {
 		return nil, err
 	}
-	h, err := windows.CreateFile(p, windows.GENERIC_READ, windows.FILE_SHARE_READ, nil, windows.OPEN_EXISTING,
-		windows.FILE_ATTRIBUTE_NORMAL|windows.FILE_FLAG_OPEN_REPARSE_POINT, 0)
+	defer r.Close()
+	f, err := r.Open(filepath.Clean(path[3:]))
 	if err != nil {
 		return nil, err
 	}
-	f := os.NewFile(uintptr(h), path)
+	h := windows.Handle(f.Fd())
 	var info windows.ByHandleFileInformation
 	if err := windows.GetFileInformationByHandle(h, &info); err != nil {
 		f.Close()
@@ -400,6 +388,16 @@ func copyLimited(in io.Reader, dst string, max int64) error {
 	}
 	if err != nil {
 		os.Remove(tmp)
+	}
+	return err
+}
+
+// withoutPath is err without the path an *fs.PathError names: the log
+// keeps why a file the caller named could not be used, not its path.
+func withoutPath(err error) error {
+	var pe *fs.PathError
+	if errors.As(err, &pe) {
+		return fmt.Errorf("%s: %w", pe.Op, pe.Err)
 	}
 	return err
 }

@@ -257,3 +257,8 @@ func updateMessage(code uint32) string {
 	}
 	return ""
 }
+
+// SameVersion compares versions written with or without the leading v.
+func SameVersion(a, b string) bool {
+	return strings.TrimPrefix(a, "v") == strings.TrimPrefix(b, "v")
+}

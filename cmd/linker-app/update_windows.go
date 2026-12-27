@@ -82,7 +82,12 @@ type allUsersInstall struct{ exe string }
 
 func (a allUsersInstall) Previous() (string, time.Time, bool) {
 	p, err := wininstall.DefaultMachineLayout().ReadPrevious()
-	return p.Version, p.At, err == nil
+	// Offered only while the program installed is the one that replaced
+	// it, as the going-back step requires.
+	if err != nil || !wininstall.SameVersion(p.To, a.Installed()) {
+		return "", time.Time{}, false
+	}
+	return p.Version, p.At, true
 }
 
 func (a allUsersInstall) Rollback() error {
