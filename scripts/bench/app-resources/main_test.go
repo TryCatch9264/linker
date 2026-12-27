@@ -3,6 +3,8 @@ package main
 import (
 	"math"
 	"net"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -83,6 +85,23 @@ func TestWaitFree(t *testing.T) {
 	case <-closed:
 	default:
 		t.Error("returned while the port was still taken")
+	}
+}
+
+// On Windows a file still open cannot be deleted.
+func TestRemoveWorkWaitsForOpenFiles(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "work")
+	if err := os.Mkdir(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	f, err := os.Create(filepath.Join(dir, "open"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	go func() { time.Sleep(300 * time.Millisecond); f.Close() }()
+	removeWork(dir, 10*time.Second)
+	if _, err := os.Stat(dir); !os.IsNotExist(err) {
+		t.Errorf("still there: %v", err)
 	}
 }
 
