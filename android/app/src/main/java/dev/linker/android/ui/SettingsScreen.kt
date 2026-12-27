@@ -55,6 +55,7 @@ import dev.linker.android.SCOPE_SUB
 import dev.linker.android.Subscription
 import dev.linker.android.orphanScopes
 import dev.linker.android.overrideScope
+import dev.linker.android.problemOf
 import kotlinx.coroutines.launch
 import java.time.Duration
 import java.time.OffsetDateTime
@@ -326,7 +327,7 @@ private fun SubscriptionRow(s: Subscription, enabled: Boolean, onUpdate: () -> U
             Text(pluralStringResource(R.plurals.sub_line, s.nodes, s.nodes, ago(s.updatedAt)), style = MaterialTheme.typography.bodySmall, color = c.muted)
             when {
                 s.updatedAt == null && s.lastError != null -> Text(stringResource(R.string.sub_never_ok), style = MaterialTheme.typography.bodySmall, color = c.bad)
-                s.lastError != null -> Text(s.lastError, style = MaterialTheme.typography.bodySmall, color = c.warn, maxLines = 2)
+                s.lastError != null -> Text(problemOf(LocalContext.current, s.lastError, s.lastErrorCode, s.lastErrorArgs).text, style = MaterialTheme.typography.bodySmall, color = c.warn, maxLines = 2)
             }
         }
         TextButton(onClick = onRemove, enabled = enabled, colors = ButtonDefaults.textButtonColors(contentColor = c.muted)) {
