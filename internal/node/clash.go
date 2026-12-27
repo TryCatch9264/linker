@@ -227,6 +227,8 @@ func FromClash(p ClashProxy) (*Node, error) {
 	case "http":
 		n.Type = TypeHTTP
 		n.Username, n.Password = p.str("username"), p.str("password")
+	case "mieru":
+		clashMieru(n, p)
 	case "naive":
 		return nil, fmt.Errorf("clash proxy %q: naive is not supported yet", n.Name)
 	default:

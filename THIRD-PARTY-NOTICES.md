@@ -42,6 +42,20 @@ Linked with them, each under its own licence (in its module directory):
 `github.com/pires/go-proxyproto` (Apache-2.0) and `github.com/juju/ratelimit`
 (LGPL-3.0 with a static-linking exception).
 
+## mieru (mieru lines)
+
+Linker links the client library of **mieru** (`github.com/enfein/mieru/v3`,
+v3.41.0) to run mieru lines (`internal/core/singbox/mieru.go`); its server
+code is linked only into tests. Linker does not modify it. mieru is licensed
+under the **GPL-3.0-or-later**, the same licence as Linker; its source is at
+<https://github.com/enfein/mieru/tree/v3.41.0> and in the Go module proxy.
+
+Copyright (C) the mieru authors.
+
+Linked with it, each under its own licence (in its module directory):
+`github.com/google/btree` (Apache-2.0) and `google.golang.org/protobuf`
+(BSD-3-Clause).
+
 ## Wintun
 
 Windows enhanced mode creates its virtual network interface with Wintun.

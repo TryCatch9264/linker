@@ -50,6 +50,9 @@ const (
 	// sing-box lacks: the embedded core runs it through Xray in the same
 	// process (core/singbox xhttp.go), in builds with the with_xhttp tag.
 	TypeXHTTP = "linker-xhttp"
+	// TypeMieru is a mieru line, which sing-box lacks: the embedded core
+	// runs mieru's client in the same process (core/singbox mieru.go).
+	TypeMieru = "linker-mieru"
 
 	// Deferred DIRECT resolves only after the route matcher has chosen
 	// DIRECT.
@@ -94,8 +97,11 @@ const FeatureXHTTP = "xhttp"
 // server's certificate.
 const FeatureCertificatePin = "certificate_sha256"
 
+// FeatureMieru: the Helper runs TypeMieru lines.
+const FeatureMieru = "mieru"
+
 // HelperFeatures are the features of this build's Helper.
-var HelperFeatures = append([]string{FeatureLimits, FeatureDeviceMAC, FeatureUnboundDial, FeatureSystemDNS, FeatureCertificatePin}, xhttpFeature...)
+var HelperFeatures = append([]string{FeatureLimits, FeatureDeviceMAC, FeatureUnboundDial, FeatureSystemDNS, FeatureCertificatePin, FeatureMieru}, xhttpFeature...)
 
 // Limit is a listener's speed limit in bytes per second, each direction
 // shared by all its connections (TCP and UDP); 0 is none. Down is toward
