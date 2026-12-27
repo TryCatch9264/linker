@@ -509,6 +509,18 @@ final class AppModel: ObservableObject {
         load("usageSeries", "/v1/stats/series?by=\(by)&range=\(range)&top=\(by == "site" ? 20 : 10)", as: UsageSeries.self) { model, s in model.usageSeries = s }
     }
 
+    /// Forgets which sites used data, on every day; the page then shows the
+    /// range again.
+    func clearSiteHistory(range: String) {
+        perform { client in
+            let ch = try client.post("/v1/stats/sites/clear", ClearSitesRequest())
+            return { model in
+                model.notice = ch.text
+                model.loadUsage(range: range, by: "site")
+            }
+        }
+    }
+
     // MARK: Sites & services (web/src/pages/Sites.tsx)
 
     func loadSites() {

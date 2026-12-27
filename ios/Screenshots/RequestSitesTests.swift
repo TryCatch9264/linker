@@ -20,6 +20,20 @@ final class RequestSitesTests: XCTestCase {
         XCTAssertEqual(sites.reduce(0) { $0 + $1.bytes }, Fixtures.requests.reduce(0) { $0 + $1.upload + $1.download })
     }
 
+    /// The daemon's data usage, which holds sites, stays out of the phone's
+    /// backups, also after the daemon replaced the file.
+    func testUsageFolderIsLeftOutOfBackups() throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        for _ in 0 ..< 2 { // each start does it again
+            try LinkerClient.keepOutOfBackups(usageFolder: dir)
+            let folder = dir.appendingPathComponent("usage", isDirectory: true)
+            try Data("{}".utf8).write(to: folder.appendingPathComponent("stats.json"), options: .atomic)
+            XCTAssertEqual(try URL(fileURLWithPath: folder.path).resourceValues(forKeys: [.isExcludedFromBackupKey]).isExcludedFromBackup, true)
+        }
+    }
+
     func testLineSharesOnlyWhenThereIsAChoice() {
         XCTAssertEqual(lineShares([.init(name: "REJECT", bytes: 0)], names: nil), Words.ui("sites.r.reject"))
         XCTAssertEqual(lineShares([.init(name: "DIRECT", bytes: 2048), .init(name: "REJECT", bytes: 0)], names: nil), Words.ui("req.viaDirect"))

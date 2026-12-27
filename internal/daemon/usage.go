@@ -84,6 +84,7 @@ func (u *usageLog) load(path string) {
 	u.mu.Lock()
 	defer u.mu.Unlock()
 	u.path, u.days, u.hours = path, map[string]*usageDay{}, map[string]*usageDay{}
+	_ = os.Remove(path + ".tmp") // left by a crash while saving
 	b, err := os.ReadFile(path)
 	if err != nil {
 		return
@@ -94,42 +95,63 @@ func (u *usageLog) load(path string) {
 		if f.Hours != nil { // files from before hourly detail have none
 			u.hours = f.Hours
 		}
+		// What is too old leaves the file now, also when nothing is counted.
+		_ = u.saveLocked(time.Now())
 	}
 }
 
 func (u *usageLog) save() {
 	u.mu.Lock()
 	defer u.mu.Unlock()
-	if !u.dirty || u.path == "" {
-		return
+	_ = u.saveLocked(time.Now())
+}
+
+// saveLocked drops what is too old and writes the file when anything
+// changed. A failure leaves it to the next save. u.mu is held.
+func (u *usageLog) saveLocked(now time.Time) error {
+	if u.path == "" {
+		return nil
 	}
-	u.pruneLocked(time.Now())
+	if u.pruneLocked(now) {
+		u.dirty = true
+	}
+	if !u.dirty {
+		return nil
+	}
 	b, err := json.Marshal(usageFile{Version: 2, Days: u.days, Hours: u.hours})
 	if err != nil {
-		return
+		return err
 	}
 	tmp := u.path + ".tmp"
-	if os.WriteFile(tmp, b, 0o600) == nil && os.Rename(tmp, u.path) == nil {
-		u.dirty = false
+	if err := os.WriteFile(tmp, b, 0o600); err != nil {
+		return err
 	}
+	if err := os.Rename(tmp, u.path); err != nil {
+		return err
+	}
+	u.dirty = false
+	return nil
 }
 
 // pruneLocked drops days older than usageDays and hours older than
-// usageHourDays.
-func (u *usageLog) pruneLocked(now time.Time) {
-	u.pruneSites(now)
+// usageHourDays, and says whether there were any.
+func (u *usageLog) pruneLocked(now time.Time) bool {
+	pruned := u.pruneSites(now)
 	cut := now.AddDate(0, 0, -usageDays+1).Format(time.DateOnly)
 	for d := range u.days {
 		if d < cut {
 			delete(u.days, d)
+			pruned = true
 		}
 	}
 	hcut := now.AddDate(0, 0, -usageHourDays+1).Format(time.DateOnly)
 	for h := range u.hours {
 		if h < hcut {
 			delete(u.hours, h)
+			pruned = true
 		}
 	}
+	return pruned
 }
 
 // count adds bytes to day (2006-01-02) and, when hour is set

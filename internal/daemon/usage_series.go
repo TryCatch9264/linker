@@ -91,7 +91,7 @@ func (u *usageLog) series(now time.Time, by, rng string, top int, labels map[str
 		case "device":
 			return d.Devices
 		case "site":
-			return d.Sites.totals()
+			return d.allSites().totals()
 		}
 		return d.Apps
 	}

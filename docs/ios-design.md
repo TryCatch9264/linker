@@ -147,7 +147,8 @@ alerts and anything drawn before the accent is known.
   accent, upload `soft`, Swift Charts); the lines that used the most with
   their share; per month. By site or by line (`by=site`): iOS does not say
   which app made a connection, so the site (its registrable domain) stands
-  in for the desktop's By app, with how much went through which line.
+  in for the desktop's By app, with how much went through which line. By
+  site ends with Clear site history, which asks first.
 - **Scan QR code** (Add subscription, and the guide's add-lines step): a
   full-screen camera with a dimmed surround and a rounded viewfinder. A
   subscription address is added as a subscription, share links are

@@ -237,6 +237,7 @@
 "chg.site.final" = "其余流量改走 {via}";
 "chg.site.list" = "规则列表 {list} 改走 {via}";
 "chg.site.list_off" = "规则列表 {list} 已停用";
+"chg.stats.sites_clear" = "网站记录已清除";
 "chg.sub.added" = "已添加订阅 {name}";
 "chg.sub.added_nodes" = "已添加订阅 {name}，共 {count} 条线路";
 "chg.sub.changed" = "已保存订阅 {name}";
@@ -576,6 +577,9 @@
 "phone.cameraOff" = "相机权限已关闭";
 "phone.cameraOffBody" = "请在“设置”中允许 Linker 使用相机，以扫描二维码。";
 "phone.cancel" = "取消";
+"phone.clear" = "清除";
+"phone.clearSites" = "清除网站记录";
+"phone.clearSitesBody" = "要清除每一天的网站流量记录吗？总流量和按线路的统计会保留。";
 "phone.clipboardEmpty" = "剪贴板里没有文字。";
 "phone.filter" = "筛选";
 "phone.killSwitch" = "断网保护";

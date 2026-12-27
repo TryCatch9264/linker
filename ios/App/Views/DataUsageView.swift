@@ -12,6 +12,7 @@ struct DataUsageView: View {
     @Environment(\.linkerAccent) private var accent
     @State private var range = "7d"
     @State private var by: String
+    @State private var askClear = false
 
     init(by: String = "site") {
         _by = State(initialValue: by)
@@ -57,6 +58,7 @@ struct DataUsageView: View {
                         chart(s)
                         ranking(s)
                     }
+                    if by == "site" { clearSites }
                     months(usage)
                 }
             } else {
@@ -72,6 +74,12 @@ struct DataUsageView: View {
         .navigationBarTitleDisplayMode(.inline)
         .refreshable { model.loadUsage(range: range, by: by) }
         .onAppear { model.loadUsage(range: range, by: by) }
+        .alert(Words.ui("phone.clearSites"), isPresented: $askClear) {
+            Button(Words.ui("phone.cancel"), role: .cancel) {}
+            Button(Words.ui("phone.clear"), role: .destructive) { model.clearSiteHistory(range: range) }
+        } message: {
+            Text(Words.ui("phone.clearSitesBody"))
+        }
         .onChange(of: by) { _, b in model.loadUsage(range: range, by: b) }
         .onChange(of: range) { _, r in model.loadUsage(range: r, by: by) }
     }
@@ -195,6 +203,16 @@ struct DataUsageView: View {
             }
         } header: {
             Text(Words.ui("stats.ranking"))
+        }
+        .panelRows()
+    }
+
+    /// Which sites used data is on this phone only, and can be forgotten.
+    private var clearSites: some View {
+        Section {
+            Button(Words.ui("phone.clearSites"), role: .destructive) { askClear = true }
+                .font(.lkBody)
+                .disabled(model.busy)
         }
         .panelRows()
     }

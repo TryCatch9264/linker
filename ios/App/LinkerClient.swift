@@ -37,6 +37,10 @@ final class LinkerClient {
     private static func open() throws -> LinkerClient {
         var error: NSError?
         let dir = Shared.directory.path
+        // Before the daemon opens its files there.
+        do { try keepOutOfBackups(usageFolder: Shared.directory) } catch {
+            NSLog("Linker: the data usage folder is not left out of backups: %@", error.localizedDescription)
+        }
         // A new profile starts with this country's rules.
         LinkerkitSetSystemRegion(Locale.current.region?.identifier ?? "", Locale.preferredLanguages.joined(separator: ","))
         #if targetEnvironment(simulator)
@@ -47,6 +51,19 @@ final class LinkerClient {
         if let error { throw error }
         guard let manager else { throw APIError(error: "internal", message: "Linker did not open") }
         return LinkerClient(manager: manager)
+    }
+
+    /// Makes dir/usage and leaves it out of iCloud and computer backups: the
+    /// daemon keeps stats.json there (usageFolder in internal/daemon), which
+    /// holds the sites that used data. The mark is on the folder because the
+    /// daemon replaces the file each time it saves, which would lose a mark
+    /// on the file.
+    static func keepOutOfBackups(usageFolder dir: URL) throws {
+        var folder = dir.appendingPathComponent("usage", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+        var values = URLResourceValues()
+        values.isExcludedFromBackup = true
+        try folder.setResourceValues(values)
     }
 
     init(manager: LinkerkitManager) {
@@ -672,6 +689,9 @@ struct RuleListUpdateResult: Decodable {
 }
 
 // MARK: Data usage (GET /v1/stats, GET /v1/stats/series)
+
+/// POST /v1/stats/sites/clear.
+struct ClearSitesRequest: Encodable {}
 
 /// Data used per day (the last N days) and per month, oldest first.
 struct UsageInfo: Decodable {

@@ -1078,6 +1078,12 @@ type UsageSeries struct {
 	Items   []UsageSeriesItem `json:"items"`
 }
 
+// ClearSites is POST /v1/stats/sites/clear: forget the sites in the data
+// usage (only Linker for iPhone keeps any).
+type ClearSites struct {
+	DryRun bool `json:"dry_run,omitempty"`
+}
+
 // UsagePoint is the bytes of one bucket.
 type UsagePoint struct {
 	Up   int64 `json:"up"`

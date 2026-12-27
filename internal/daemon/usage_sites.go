@@ -1,7 +1,10 @@
 package daemon
 
 import (
+	"errors"
 	"net/netip"
+	"os"
+	"path/filepath"
 	"sort"
 	"strings"
 	"time"
@@ -133,14 +136,132 @@ func (m usageSites) totals() map[string]*[2]int64 {
 	return out
 }
 
-// pruneSites drops sites older than usageSiteDays; u.mu is held.
-func (u *usageLog) pruneSites(now time.Time) {
+// pruneSites drops sites older than usageSiteDays and says whether there
+// were any; u.mu is held.
+func (u *usageLog) pruneSites(now time.Time) (pruned bool) {
 	cut := now.AddDate(0, 0, -usageSiteDays+1).Format(time.DateOnly)
 	for d, day := range u.days {
-		if d < cut {
-			day.Sites = nil
+		if d < cut && day != nil && day.Sites != nil {
+			day.Sites, pruned = nil, true
 		}
 	}
+	return pruned
+}
+
+// clearSites forgets every site, by day and by hour, and saves at once.
+// The bytes stay counted by line.
+func (u *usageLog) clearSites() error {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	for _, buckets := range []map[string]*usageDay{u.days, u.hours} {
+		for _, d := range buckets {
+			if d != nil && d.Sites != nil {
+				d.Sites, u.dirty = nil, true
+			}
+		}
+	}
+	return u.saveLocked(time.Now())
+}
+
+// hasSites: some day or hour holds a site.
+func (u *usageLog) hasSites() bool {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	for _, buckets := range []map[string]*usageDay{u.days, u.hours} {
+		for _, d := range buckets {
+			if d != nil && len(d.Sites) > 0 {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// ClearSites is POST /v1/stats/sites/clear: the sites in the data usage
+// are removed from memory and from stats.json. Connections that are open
+// count under their site again from here on.
+func (s *Service) ClearSites(req api.ClearSites) (api.Change, error) {
+	s.usage.sample.Lock() // not in the middle of a sample
+	defer s.usage.sample.Unlock()
+	ch := sum(api.SumStatsSitesCleared, "site history cleared").change(api.Change{DryRun: req.DryRun})
+	ch.Changed = s.usage.hasSites()
+	if req.DryRun {
+		return ch, nil
+	}
+	if err := s.usage.clearSites(); err != nil {
+		return api.Change{}, errorf(api.CodeInternal, "try again", "the site history could not be saved without its sites: %v", err)
+	}
+	ch.Applied = true
+	return ch, nil
+}
+
+// usageFolder is where the iPhone app keeps stats.json: a folder of its
+// own under the home directory, which the app leaves out of the phone's
+// backups (LinkerClient.usageFolder), since the file holds sites. The mark
+// is on the folder because each save replaces the file.
+const usageFolder = "usage"
+
+// usagePath is where stats.json is; on iPhone it moves there from the
+// home directory, where it was before it had sites.
+func usagePath(home, platform string) string {
+	old := filepath.Join(home, "stats.json")
+	if platform != PlatformIOS {
+		return old
+	}
+	dir := filepath.Join(home, usageFolder)
+	_ = os.MkdirAll(dir, 0o700)
+	path := filepath.Join(dir, "stats.json")
+	if _, err := os.Stat(path); errors.Is(err, os.ErrNotExist) {
+		_ = os.Rename(old, path)
+	}
+	return path
+}
+
+// allSites is the day's bytes by site with those that have none (counted
+// before there were sites, or cleared since) under usageOther, so the
+// total is the day's whichever way it is split.
+func (d *usageDay) allSites() usageSites {
+	out := usageSites{}
+	byLine := map[string]int64{}
+	var rest [2]int64
+	for site, lines := range d.Sites {
+		for line, n := range lines {
+			out.add(site, line, n[0], n[1])
+			byLine[line] += n[0] + n[1]
+			rest[0] -= n[0]
+			rest[1] -= n[1]
+		}
+	}
+	var names []string
+	for line, n := range d.Vias {
+		names = append(names, line)
+		rest[0] += n[0]
+		rest[1] += n[1]
+	}
+	// The line is only as good as the sites' own lines (which have an Other
+	// too): the largest gaps first, and never more than what is missing.
+	gap := func(line string) int64 { return d.Vias[line][0] + d.Vias[line][1] - byLine[line] }
+	sort.Slice(names, func(i, j int) bool {
+		if a, b := gap(names[i]), gap(names[j]); a != b {
+			return a > b
+		}
+		return names[i] < names[j]
+	})
+	for _, line := range names {
+		if gap(line) <= 0 {
+			break
+		}
+		up, down := min(max(rest[0], 0), d.Vias[line][0]), min(max(rest[1], 0), d.Vias[line][1])
+		if up+down > 0 {
+			out.add(usageOther, line, up, down)
+			rest[0] -= up
+			rest[1] -= down
+		}
+	}
+	if rest[0] > 0 || rest[1] > 0 {
+		out.add(usageOther, usageOther, max(rest[0], 0), max(rest[1], 0))
+	}
+	return out
 }
 
 // siteLines says, for each item of a series by site, which lines carried
@@ -160,7 +281,7 @@ func siteLines(items []api.UsageSeriesItem, src map[string]*usageDay, keys []str
 		if src[k] == nil {
 			continue
 		}
-		for site, lines := range src[k].Sites {
+		for site, lines := range src[k].allSites() {
 			i, ok := own[site]
 			if !ok {
 				if i = other; i < 0 {

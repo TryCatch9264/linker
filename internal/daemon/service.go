@@ -660,7 +660,7 @@ func New(cfg Config) (*Service, error) {
 	s.regions.load(filepath.Join(cfg.Home, "regions.json"))
 	s.icons = appicon.NewCache(filepath.Join(cfg.Home, "icons"))
 	s.speed.load(filepath.Join(cfg.Home, "speeds.json"))
-	s.usage.load(filepath.Join(cfg.Home, "stats.json"))
+	s.usage.load(usagePath(cfg.Home, s.platform))
 	s.delays.load(filepath.Join(cfg.Home, "delays.json"))
 	s.loadUnlock()
 	if exe, err := os.Executable(); err == nil {
