@@ -12,8 +12,9 @@
 
 // linker_speed_font is small enough for two lines in the menu bar's 22 pt.
 // It is looked up once and kept: AppKit throws on a missing font, and a
-// lookup has come back empty twice on CI Macs, among tens of thousands that
-// did not (cause unknown). Call it on one thread.
+// lookup comes back empty now and then while other threads look fonts up too
+// (about one in ten with four threads at it, none in 300,000 with one). Call
+// it on the UI thread.
 static inline NSFont *linker_speed_font(void) {
 	static NSFont *font;
 	if (font == nil) {
