@@ -20,9 +20,10 @@ final class RequestSitesTests: XCTestCase {
         XCTAssertEqual(sites.reduce(0) { $0 + $1.bytes }, Fixtures.requests.reduce(0) { $0 + $1.upload + $1.download })
     }
 
-    func testBlockedSiteNamesItsLineOnly() {
+    func testLineSharesOnlyWhenThereIsAChoice() {
         XCTAssertEqual(lineShares([.init(name: "REJECT", bytes: 0)], names: nil), Words.ui("sites.r.reject"))
-        XCTAssertEqual(lineShares([.init(name: "DIRECT", bytes: 2048), .init(name: "REJECT", bytes: 0)], names: nil),
-                       "\(Words.ui("req.viaDirect")) \(formatBytes(2048))")
+        XCTAssertEqual(lineShares([.init(name: "DIRECT", bytes: 2048), .init(name: "REJECT", bytes: 0)], names: nil), Words.ui("req.viaDirect"))
+        XCTAssertEqual(lineShares([.init(name: "n1", bytes: 4096), .init(name: "DIRECT", bytes: 2048)], names: ["n1": "Tokyo 01"]),
+                       "Tokyo 01 (\(formatBytes(4096))) · \(Words.ui("req.viaDirect")) (\(formatBytes(2048)))")
     }
 }

@@ -288,11 +288,13 @@ struct DataUsageView: View {
     }
 }
 
-/// How much went through each line, the most first: "Direct 1.2 MB · Tokyo 01
-/// 48 MB". A site that moved nothing (blocked, or failed) names its lines only.
+/// How much went through each line, the most first: "Tokyo 01 (48 MB) · Direct
+/// (1.2 MB)". With one line the row's total says it already, so only the name;
+/// a site that moved nothing (blocked, or failed) names its lines only.
 func lineShares(_ lines: [RequestSite.Line], names: [String: String]?) -> String {
     let moved = lines.filter { $0.bytes > 0 }
-    return (moved.isEmpty ? lines : moved).map { l in
+    let shown = moved.isEmpty ? lines : moved
+    return shown.map { l in
         let name: String
         switch l.name {
         case "DIRECT": name = Words.ui("req.viaDirect")
@@ -300,6 +302,6 @@ func lineShares(_ lines: [RequestSite.Line], names: [String: String]?) -> String
         case "Other": name = Words.ui("stats.other")
         default: name = names?[l.name] ?? placeOf(l.name).label
         }
-        return l.bytes > 0 ? "\(name) \(formatBytes(l.bytes))" : name
+        return shown.count > 1 && l.bytes > 0 ? "\(name) (\(formatBytes(l.bytes)))" : name
     }.joined(separator: " · ")
 }
