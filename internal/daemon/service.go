@@ -181,6 +181,10 @@ type state struct {
 	// HideMenuBarSpeed: the app's menu-bar icon shows no speed (an app
 	// preference, so not in the profile).
 	HideMenuBarSpeed bool `json:"hide_menu_bar_speed,omitempty"`
+	// MenuBarSpeedOnly: on macOS, the speed without the icon.
+	MenuBarSpeedOnly bool `json:"menu_bar_speed_only,omitempty"`
+	// MenuBarSpeedOneLine: on macOS, that speed on one line, not two.
+	MenuBarSpeedOneLine bool `json:"menu_bar_speed_one_line,omitempty"`
 	// ShowAtLogin: opened at login, the app shows its window (by default
 	// it starts silently in the tray). LightweightWindow: closing the
 	// window frees it. App preferences, so not in the profile.
@@ -269,9 +273,13 @@ type Service struct {
 	builtDeviceFallback map[string][]string // last build; nil with native MAC capture
 	runDeviceFallback   map[string][]string // only committed after a successful start
 	builtDeviceNetwork  string
-	runDeviceNetwork    string
-	deviceFallbackAt    time.Time // successful start or fallback refresh, guarded by mu
-	readNeighbors       func() (map[netip.Addr]string, error)
+	// builtTUNIPv4Only and runTUNIPv4Only: whether the config built last,
+	// and the one running, leave the tunnel without IPv6 (tunIPv4Only).
+	builtTUNIPv4Only bool
+	runTUNIPv4Only   bool
+	runDeviceNetwork string
+	deviceFallbackAt time.Time // successful start or fallback refresh, guarded by mu
+	readNeighbors    func() (map[netip.Addr]string, error)
 	// listLAN lists this computer's addresses on its networks (nil: the
 	// real interfaces, lanInterfaceAddrs); tests set their own.
 	listLAN func() ([]api.LANAddress, error)
@@ -707,7 +715,13 @@ func New(cfg Config) (*Service, error) {
 	s.gatewayOn.Store(p.GatewayOn())
 	s.rev = revision(p)
 	if b, err := os.ReadFile(s.statePath()); err == nil {
-		_ = json.Unmarshal(b, &s.st)
+		if err := json.Unmarshal(b, &s.st); err != nil {
+			// The next save would replace it: keep what is there.
+			log.Printf("read settings: %v; the file is kept as state.json.broken", err)
+			if err := replaceFile(s.statePath(), s.statePath()+".broken"); err != nil {
+				log.Printf("read settings: %v", err)
+			}
+		}
 		// A choice saved for a group that now picks by itself (Linker's
 		// Auto, once a speed-picked select group) is dropped.
 		if s.st.Selected != nil {
@@ -750,8 +764,9 @@ func (s *Service) saveState() {
 	if s.home == "" {
 		return
 	}
-	b, _ := json.MarshalIndent(s.st, "", "  ")
-	_ = os.WriteFile(s.statePath(), b, 0o600)
+	if err := s.writeStateLocked(); err != nil {
+		log.Printf("save settings: %v", err)
+	}
 }
 
 func (s *Service) loadSub(name string) *subCache {
@@ -788,7 +803,7 @@ func (s *Service) saveSub(name string, c *subCache) error {
 		return err
 	}
 	s.updateLogSecrets()
-	return os.WriteFile(s.subPath(name), b, 0o600)
+	return writeFileSynced(s.subPath(name), b)
 }
 
 func (s *Service) subNodes(name string) []node.Node { return s.loadSub(name).Nodes }
@@ -867,7 +882,8 @@ func (s *Service) build(p *profile.Profile) (*profile.Resolved, *compile.Result,
 	s.lanGW.plan = s.lanGatewayPlanFor(p)
 	s.lanBound = s.lanAuthAddrs(p)
 	s.lanSources = s.lanSourcePrefixes(p)
-	res, err := compile.SingBox(r, compile.Options{Platform: platform, SelfUID: s.selfUID(), LANAddrs: s.lanBound, LANSources: s.lanSources, LANGateway: lanGatewayOptions(s.lanGW.plan), TUNName: s.appBlockTUNName(p), Network: s.buildNetwork(), Selected: sel, CacheFile: s.cachePath(), Controller: ctrl, Secret: s.secret, RuleSetFiles: files, TUNIPv4Only: !s.mobile() && (!systemHasIPv6() || s.tunNoIPv6), TUNDNS: tunDNSListen,
+	s.builtTUNIPv4Only = s.tunIPv4Only()
+	res, err := compile.SingBox(r, compile.Options{Platform: platform, SelfUID: s.selfUID(), LANAddrs: s.lanBound, LANSources: s.lanSources, LANGateway: lanGatewayOptions(s.lanGW.plan), TUNName: s.appBlockTUNName(p), Network: s.buildNetwork(), Selected: sel, CacheFile: s.cachePath(), Controller: ctrl, Secret: s.secret, RuleSetFiles: files, TUNIPv4Only: s.builtTUNIPv4Only, TUNDNS: tunDNSListen,
 		// LINKER_CORE_LOG (e.g. debug) raises the core's log level for
 		// troubleshooting; in enhanced mode the log is the helper's.
 		LogLevel: os.Getenv("LINKER_CORE_LOG"), DeviceMACFallback: deviceFallback,
@@ -1059,6 +1075,9 @@ func (s *Service) applyConfig(p *profile.Profile, dry bool, sm summary, backupRe
 			if safe {
 				return s.stopUnbuilt(ch, err)
 			}
+			if e := tunOtherAccount(err); e != nil {
+				return ch, e
+			}
 			return ch, actFirst(errorf(api.CodeUnavailable, "the profile was saved; run `linker core start` after fixing the cause", "reload: %v", err))
 		}
 		s.reselect()
@@ -1141,6 +1160,27 @@ func unbuiltWarning(cause error) string {
 
 // mobile reports whether the daemon runs inside a phone app.
 func (s *Service) mobile() bool { return compile.Mobile(s.platform) }
+
+// tunIPv4Only reports whether the tunnel goes without an IPv6 address. A
+// computer: when it has no IPv6, or would not give the interface an IPv6
+// address. Android: when the phone's network has no global IPv6 address
+// (#520). With an IPv6 address on the VPN, Android tells apps IPv6 works
+// and they connect to IPv6 addresses, which DIRECT cannot reach from such
+// a network: the app sees its connection accepted, then dropped, and does
+// not fall back to IPv4. Without one, Android refuses IPv6 to the apps at
+// once (a VPN that sets up no IPv6 blocks it), as when Linker is off, and
+// they use IPv4. The VPN is rebuilt when the network gains or loses IPv6
+// (onNetworkLocked). Until the network is known, the tunnel keeps IPv6.
+func (s *Service) tunIPv4Only() bool {
+	if !s.mobile() {
+		return !systemHasIPv6() || s.tunNoIPv6
+	}
+	if s.platform != PlatformAndroid {
+		return false
+	}
+	n, known := s.Network()
+	return known && n.Online() && !n.GlobalIPv6()
+}
 
 // switcher is a core that can run in the Linker Helper (core/dual).
 type switcher interface {
@@ -1399,6 +1439,8 @@ func (s *Service) Status() api.Status {
 	st.RuleData = s.ruleDataState(running)
 	if issue := portIssue(s.lastErr, s.prof); issue != nil {
 		st.LastErrorCode, st.LastErrorArgs = api.ReasonPortBusy, map[string]string{"addr": issue.Listen}
+	} else {
+		st.LastErrorCode = vpnReason(s.lastErr)
 	}
 	if r, err := s.resolve(s.prof); err == nil {
 		st.Nodes = len(r.Nodes)
@@ -1406,6 +1448,10 @@ func (s *Service) Status() api.Status {
 		if slices.ContainsFunc(st.Sources, func(x api.LineSource) bool { return x.ID == s.prof.LinesFrom }) {
 			st.LinesFrom = s.prof.LinesFrom
 		}
+	}
+	if sp != nil && sp.Enabled {
+		host, port, err := s.listenHostPort()
+		sp.Other = err == nil && !sameProxyServer(sp.Server, host, port)
 	}
 	st.SystemProxy = sp
 	st.Groups, _ = s.groupsFrom(running, live, liveErr)
@@ -1472,6 +1518,9 @@ func (s *Service) startLocked(req api.StartRequest) (api.Change, error) {
 	if err := s.startCore(cfg); err != nil {
 		s.lastErr = err.Error()
 		s.startIssue = nil
+		if e := tunOtherAccount(err); e != nil {
+			return api.Change{}, e
+		}
 		hint := "check that remote rule sets can be downloaded"
 		e := errorf(api.CodeUnavailable, hint, "%v", err)
 		if issue := portIssue(err.Error(), s.prof); issue != nil {
@@ -1505,6 +1554,14 @@ func (s *Service) startLocked(req api.StartRequest) (api.Change, error) {
 				e.Details = append(e.Details, "free: "+issue.FreeListen)
 			}
 		}
+		switch vpnReason(err.Error()) {
+		case api.ReasonVPNDenied:
+			e.Suggestion = "start again and allow the VPN when the phone asks"
+			reason(actFirst(e), api.ReasonVPNDenied)
+		case api.ReasonVPNTimeout:
+			e.Suggestion = "turn off other VPN apps, then start again"
+			reason(actFirst(e), api.ReasonVPNTimeout)
+		}
 		return api.Change{}, e
 	}
 	s.lastErr = ""
@@ -1527,6 +1584,18 @@ func (s *Service) startLocked(req api.StartRequest) (api.Change, error) {
 	}
 	s.saveState()
 	return ch, nil
+}
+
+// vpnReason is the reason code of a start that failed because the phone's
+// VPN did not come up, or "".
+func vpnReason(text string) string {
+	switch core.VPNFailure(text) {
+	case core.ErrVPNDenied:
+		return api.ReasonVPNDenied
+	case core.ErrVPNTimeout:
+		return api.ReasonVPNTimeout
+	}
+	return ""
 }
 
 // currentStartIssue is the last start's known problem while it still

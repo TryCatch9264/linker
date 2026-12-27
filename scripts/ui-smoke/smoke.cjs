@@ -697,6 +697,53 @@ async function sweep(browser, base, theme, width, shots) {
       await page.getByRole("switch").first().waitFor();
       if (await page.getByRole("switch", { name: "Hide the Dock icon when the window is closed", exact: true }).count()) throw new Error("shown off macOS");
     });
+    current = "Menu bar style (macOS app fixture)";
+    await step(page, problems, shots, `Settings › Menu bar (${theme}, ${width})`, async () => {
+      // Like the Dock icon: the macOS app's answer on top of the real one.
+      let app = { menu_bar_speed: true, menu_bar_style: "icon-speed", menu_bar_speed_lines: 2 };
+      let sent;
+      const fixture = async (route) => {
+        if (route.request().method() === "PATCH") {
+          sent = route.request().postDataJSON();
+          app = { ...app, ...sent };
+          await route.fulfill({ json: { changed: true, summary: "settings changed", summary_code: "settings.changed" } });
+          return;
+        }
+        const real = await (await route.fetch()).json();
+        await route.fulfill({ json: { ...real, ...app } });
+      };
+      const only = async (want) => {
+        await until(async () => sent && JSON.stringify(sent) === JSON.stringify(want), `sent ${JSON.stringify(want)} and nothing else`);
+      };
+      await page.route("**/v1/settings", fixture);
+      try {
+        await page.goto(`${base}/#settings`);
+        await page.reload();
+        const one = page.getByRole("button", { name: "One line", exact: true });
+        await one.waitFor();
+        await one.scrollIntoViewIfNeeded();
+        const sideways = await overflow(page);
+        if (sideways.length) throw new Error(sideways.join("; "));
+        await page.screenshot({ path: path.join(shots, `settings-menubar-${theme}-${width}.png`) });
+        // One choice of what is shown: no separate speed switch.
+        if (await page.getByRole("switch", { name: "Speed in the menu bar", exact: true }).count()) throw new Error("the speed switch as well as the style");
+        await one.click();
+        await only({ menu_bar_speed_lines: 1 });
+        await page.getByRole("button", { name: "Speed only", exact: true }).click();
+        await only({ menu_bar_style: "speed" });
+        // Without a speed there is nothing to lay out.
+        await page.getByRole("button", { name: "Icon", exact: true }).click();
+        await only({ menu_bar_style: "icon" });
+        await one.waitFor({ state: "detached" });
+        // Elsewhere (Windows): the switch, no styles.
+        app = { menu_bar_speed: true };
+        await page.reload();
+        await page.getByRole("switch", { name: "Speed in the menu bar", exact: true }).waitFor();
+        if (await page.getByRole("button", { name: "Speed only", exact: true }).count()) throw new Error("styles shown off macOS");
+      } finally {
+        await page.unroute("**/v1/settings", fixture);
+      }
+    });
     current = "Lines: add an automatic group";
     await step(page, problems, shots, `Lines › Automatic (fastest) › Add, for a main group without one (${theme}, ${width})`, async () => {
       // The fixture's Proxy has two lines and no automatic member, as an
@@ -1663,13 +1710,14 @@ async function interactions(browser, base, api, shots) {
     await step(page, problems, shots, "Home: on, but neither the system proxy nor enhanced mode takes traffic: a notice turns the system proxy on", async () => {
       // This Linux has no system proxy Linker can set, so the status is
       // stubbed as on a Mac or Windows PC whose system proxy was turned
-      // off: capture "none", system proxy off. Turning it on is stubbed too.
+      // taken over by another program: capture "none", `other`. Every switch
+      // then shows it off. Turning it on is stubbed too.
       let fixed = false;
       const stubStatus = async (route) => {
         const res = await route.fetch();
         const st = await res.json();
         st.running = true;
-        st.system_proxy = fixed ? { enabled: true, server: st.listen } : { enabled: false };
+        st.system_proxy = fixed ? { enabled: true, server: st.listen } : { enabled: true, server: "127.0.0.1:10808", other: true };
         st.capture = fixed ? "system_proxy" : "none";
         await route.fulfill({ response: res, json: st });
       };
@@ -1692,6 +1740,14 @@ async function interactions(browser, base, api, shots) {
         await notice.waitFor({ timeout: 8000 });
         const text = await notice.innerText();
         if (!text.includes("Traffic isn't going through Linker")) throw new Error(`notice: ${text}`);
+        const chip = await page.locator('main [data-status-chip="sysproxy"]').innerText();
+        if (!/Off\s*$/.test(chip)) throw new Error(`another program's proxy shows as: ${chip}`);
+        await go("overview");
+        const sw = page.locator('main [data-anchor="sysproxy"] [role="switch"]');
+        await sw.waitFor({ timeout: 8000 });
+        if ((await sw.getAttribute("aria-checked")) !== "false") throw new Error("another program's proxy shows the switch on");
+        await go("home");
+        await notice.waitFor({ timeout: 8000 });
         // For review by eye: the notice, light and dark, both widths.
         for (const theme of THEMES)
           for (const width of WIDTHS) {
@@ -1943,10 +1999,27 @@ async function interactions(browser, base, api, shots) {
         const sp = (await speedEl.textContent()) || "";
         if (!sp.includes("↓2.3 MB/s")) throw new Error(`connection speed: ${sp}`);
         if (await page.locator("main [data-request=u1] [data-testid=req-speed]").count()) throw new Error("a closed connection shows a speed");
+        // Without the app filter again the page is back at By app (#551):
+        // by the filter's tag, also after a reload, and by Clear.
+        const isView = (name) => page.locator("main").getByRole("button", { name, exact: true }).and(page.locator("[aria-pressed=true]")).count();
+        const tag = page.locator("main button[aria-label='Remove filter Google Chrome']");
+        await go("requests");
+        await tag.click();
+        await until(async () => (await chrome.count()) > 0 && (await isView("By app")) > 0, "back at By app after removing the filter");
+        await chrome.click();
+        await page.locator("main [data-shown] button").click();
+        await until(async () => (await chrome.count()) > 0 && (await isView("By app")) > 0, "back at By app after Clear");
+        // Connections chosen by hand stays when the filter goes.
+        await chrome.click();
+        await page.getByRole("button", { name: "By app", exact: true }).click();
+        await page.getByRole("button", { name: "Connections", exact: true }).click();
+        await tag.click();
+        await page.locator("main [data-request=t1]").waitFor({ timeout: 8000 });
+        if (!(await isView("Connections"))) throw new Error("left Connections, chosen by hand, when the filter was removed");
       } finally {
         await page.unroute("**/v1/requests?*", stub);
         await page.evaluate(() => {
-          for (const k of ["linker.req.app", "linker.req.view", "linker.req.appSort"]) localStorage.removeItem(k);
+          for (const k of ["linker.req.app", "linker.req.view", "linker.req.fromApps", "linker.req.appSort"]) localStorage.removeItem(k);
         });
       }
     });
@@ -5293,6 +5366,79 @@ async function interactions(browser, base, api, shots) {
       await api("POST", "/v1/sites/route", { domain: "ui-smoke.test", via: "off" });
       const after = (await api("GET", "/v1/sites")).sites.length;
       if (after !== before) throw new Error(`site rule not removed (${before} -> ${after})`);
+    });
+
+    await step(page, problems, shots, "Sites › My sites: a search from 6 sites on finds by name and by choice, says when nothing matches, clears, and fits at two widths", async () => {
+      const before = (await api("GET", "/v1/sites")).sites;
+      if (before.length >= 6) throw new Error(`${before.length} sites are left from earlier steps, want fewer than 6`);
+      const was = await page.evaluate(() => document.documentElement.getAttribute("data-theme"));
+      const theme = (v) => page.evaluate((x) => (x ? document.documentElement.setAttribute("data-theme", x) : document.documentElement.removeAttribute("data-theme")), v);
+      const added = [["youtube.com", "proxy"], ["docs.github.com", "proxy"], ["bilibili.com", "direct"], ["taobao.com", "direct"], ["news.example.org", "proxy"], ["ads.example.net", "reject"], ["wikipedia.org", "proxy"]];
+      try {
+        await go("sites");
+        const mine = page.locator("main section").filter({ has: page.getByRole("heading", { name: "My sites", exact: true }) });
+        await mine.waitFor();
+        if (await mine.locator("[data-search-toggle]").count()) throw new Error("a search shows for a short list");
+        for (const [domain, via] of added) await api("POST", "/v1/sites/route", { domain, via });
+        await go("home");
+        await go("sites");
+        const total = before.length + added.length;
+        const rows = mine.getByRole("button", { name: /^Remove / });
+        const shows = async (what, names) => {
+          const want = names.map((n) => `Remove ${n}`).sort().join();
+          await until(async () => (await rows.evaluateAll((l) => l.map((b) => b.getAttribute("aria-label")).sort().join())) === want, `${what}: ${names.join(", ")}`);
+        };
+        await mine.locator("[data-search-toggle]").waitFor();
+        if ((await rows.count()) !== total) throw new Error(`${await rows.count()} rows, want ${total}`);
+        const views = async (name) => {
+          for (const width of [1100, 860]) {
+            await page.setViewportSize({ width, height: 800 });
+            const box = await mine.locator("[data-search]").boundingBox().catch(() => null);
+            if (name !== "closed" && !(box?.width >= 220)) throw new Error(`${width}px: the search field is ${box?.width} px wide`);
+            for (const v of ["light", "dark"]) {
+              await theme(v);
+              await sleep(200);
+              const found = await overflow(page);
+              if (found.length) throw new Error(`${name} ${width}px: ${found.join("; ")}`);
+              await mine.getByRole("heading").evaluate((e) => e.scrollIntoView({ block: "center" }));
+              await page.screenshot({ path: path.join(shots, `sites-search-${name}-${width}-${v}.png`) });
+            }
+          }
+          await theme(was);
+          await page.setViewportSize({ width: 1100, height: 800 });
+        };
+        await views("closed");
+        await page.keyboard.press("/");
+        const field = mine.locator("[data-search]");
+        await field.fill("TUBE");
+        await shows("part of a name", ["youtube.com"]);
+        await mine.getByText(`1 of ${total} sites`).waitFor();
+        await field.fill("direct");
+        await shows("a choice", [...before.filter((s) => s.route === "direct").map((s) => s.domain), "bilibili.com", "taobao.com"]);
+        await field.fill("example block");
+        await shows("a name and a choice", ["ads.example.net"]);
+        await field.fill("example");
+        await shows("two names", [...before.filter((s) => s.domain.includes("example")).map((s) => s.domain), "news.example.org", "ads.example.net"]);
+        await views("found");
+        await field.fill("nothing like this");
+        await mine.getByText("No sites match.").waitFor();
+        await views("none");
+        await mine.locator("[data-no-match]").getByRole("button", { name: "Clear search" }).click();
+        await until(async () => (await rows.count()) === total, "all sites again");
+        // Adding a site shows it, whatever was searched.
+        await page.keyboard.press("/");
+        await field.fill("bili");
+        await shows("before adding", ["bilibili.com"]);
+        await mine.getByRole("textbox").last().fill("added-smoke.test");
+        await page.keyboard.press("Enter");
+        added.push(["added-smoke.test"]);
+        await rows.and(page.getByRole("button", { name: "Remove added-smoke.test" })).waitFor();
+        if ((await rows.count()) !== total + 1) throw new Error("the search stayed on after adding a site");
+      } finally {
+        await theme(was);
+        await page.setViewportSize({ width: 1100, height: 800 });
+        for (const [domain] of added) await api("POST", "/v1/sites/route", { domain, via: "off" }).catch(() => {});
+      }
     });
 
     await step(page, problems, shots, "Sites page: no page-wide duration; Temporary 1 hour in a row's route menu, then +1 hour and End now on the row", async () => {

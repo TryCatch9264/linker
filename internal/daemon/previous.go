@@ -52,7 +52,7 @@ func writePrevious(path string, p previousInfo) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return err
 	}
-	return os.WriteFile(path, b, 0o600)
+	return writeFileSynced(path, b)
 }
 
 // beforeUpdate runs just before an update installs: it saves a backup of

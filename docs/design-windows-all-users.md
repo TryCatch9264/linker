@@ -1,6 +1,6 @@
 # Design: a Windows install for all users
 
-Status: agreed (review on #525). Install, uninstall, updates and going back are built; two people at once follows.
+Status: agreed (review on #525). Built: install, uninstall, updates, going back, and two people at once.
 
 Linker for Windows installs itself for one person: `Linker.exe` copies itself
 to `%LOCALAPPDATA%\Programs\Linker` on first start (`internal/wininstall`),
@@ -216,8 +216,9 @@ for the rest.
 - **Proxy port (`7890`, in the profile):** today the second person's Linker
   fails to start, saying another program has the port. This already
   happens with two per-user installs.
-  - **New:** a profile created on first start picks the next free port
-    when 7890 is taken. Existing profiles are not changed.
+  - A profile created on first start picks the next free port when
+    7890 is taken (this was already so). Existing profiles are not
+    changed.
 - **The proxy port is open to every account on the computer:** it listens
   on `127.0.0.1`, so another account could use someone else's lines. This
   is not new, and the docs will say so. Locking the port to one
@@ -233,6 +234,18 @@ for the rest.
   - **Second person:** if a second person turns it on while another
     session has it on, they get a clear "enhanced mode is on for another
     account on this computer" instead of a failed start.
+    - **How:** the process that runs enhanced mode (an elevated Linker
+      or the Helper) creates a computer-wide named object, readable only
+      by SYSTEM and Administrators and made only by Linker's elevated
+      parts, in the same step that checks for it,
+      and keeps it while any of its enhanced-mode cores runs. A start
+      that finds it, or may not open it, is refused with
+      `tun.other_account` before the adapter or routes change. Windows
+      drops it when that process ends. Reloads in the same process keep
+      it. Where it cannot be made, enhanced mode works as before,
+      without the check.
+    - **The Helper** serves the account that installed it; installing it
+      for another account is refused while enhanced mode is on.
   - **Out of scope:** running it for several people at once.
 
 ## Building it

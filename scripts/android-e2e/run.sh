@@ -628,7 +628,7 @@ for _ in 1 2 3 4 5 6 7 8; do
 	adb shell input swipe 540 1600 540 900 300; sleep 1
 done
 if python3 "$HERE/ui.py" tap Modules && sleep 3; then
-	python3 "$HERE/ui.py" has "No modules. Add one from an address or paste its text." && ok "Settings: Modules (none in the test profile)" || bad "Settings: Modules page"
+	python3 "$HERE/ui.py" has "No modules. Add them in Linker on your computer." && ok "Settings: Modules (none in the test profile)" || bad "Settings: Modules page"
 	shot 10-modules
 	adb shell input keyevent KEYCODE_BACK; sleep 2
 else
@@ -1007,6 +1007,15 @@ if start_with "$T/p10.yaml" && python3 "$HERE/ui.py" tap Lines && wait_has "Test
 	python3 "$HERE/ui.py" tap 线路 && sleep 2
 	shot 20-failed-lines-zh
 	night yes; shot 20-failed-lines-zh-dark; night no
+	# Russian words are the longest: every tab on this narrow screen.
+	app_lang ru
+	for tab in Главная:home Серверы:lines Приложения:apps Настройки:settings; do
+		python3 "$HERE/ui.py" tap "${tab%%:*}" && sleep 2 && shot "21-ru-${tab#*:}" || bad "Russian: no ${tab%%:*} tab"
+	done
+	night yes; shot 21-ru-settings-dark; night no
+	adb shell input swipe 540 1900 540 500 300; sleep 1; shot 21-ru-settings-2
+	adb shell input swipe 540 1900 540 500 300; sleep 1; shot 21-ru-settings-3
+	python3 "$HERE/ui.py" tap Серверы && sleep 2
 	app_lang ""
 	for _ in 1 2 3; do adb shell input swipe 540 1900 540 400 300; sleep 1; done
 	python3 "$HERE/ui.py" tap Backup && sleep 3 && shot 20-failed-group-en

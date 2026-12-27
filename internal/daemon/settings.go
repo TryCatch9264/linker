@@ -47,7 +47,7 @@ func (s *Service) Settings() api.Settings {
 		a.Apps = append([]string{}, a.Apps...)
 		out.Android = &a
 	}
-	speed := !s.st.HideMenuBarSpeed
+	speed, style, lines := !s.st.HideMenuBarSpeed, s.menuBarStyleLocked(), s.menuBarSpeedLinesLocked()
 	trusted := append([]string{}, s.st.QuickLinksTrusted...)
 	silent, light, dock := !s.st.ShowAtLogin, s.st.LightweightWindow, s.st.HideDockIcon
 	out.UpdateReminders = ptrTo(!s.st.NoUpdateReminders)
@@ -57,7 +57,7 @@ func (s *Service) Settings() api.Settings {
 		out.QuickLinksTrusted = &trusted
 		out.LaunchSilently, out.LightweightWindow = &silent, &light
 		if dockOS {
-			out.HideDockIcon = &dock
+			out.HideDockIcon, out.MenuBarStyle, out.MenuBarSpeedLines = &dock, &style, &lines
 		}
 		if on, err := autostart.Enabled(); err == nil {
 			out.LaunchAtLogin = &on
@@ -193,7 +193,7 @@ func (s *Service) PatchSettings(p api.SettingsPatch) (api.Change, error) {
 	req := s.Settings()
 	req.LaunchAtLogin, req.MenuBarSpeed, req.QuickLinksTrusted, req.DNSHosts, req.DNSPolicy = p.LaunchAtLogin, p.MenuBarSpeed, p.QuickLinksTrusted, nil, nil
 	req.LaunchSilently, req.LightweightWindow = p.LaunchSilently, p.LightweightWindow
-	req.HideDockIcon = p.HideDockIcon
+	req.HideDockIcon, req.MenuBarStyle, req.MenuBarSpeedLines = p.HideDockIcon, p.MenuBarStyle, p.MenuBarSpeedLines
 	req.UpdateReminders = p.UpdateReminders
 	req.LogLevel = ""
 	if p.LogLevel != nil {
@@ -304,6 +304,15 @@ func (s *Service) setSettings(req api.Settings) (api.Change, error) {
 	if req.MenuBarSpeed != nil && s.appExe == "" {
 		return api.Change{}, errorf(api.CodeUnsupported, "the menu bar is the Linker app's", "not running inside the Linker app")
 	}
+	if (req.MenuBarStyle != nil || req.MenuBarSpeedLines != nil) && (s.appExe == "" || !dockOS) {
+		return api.Change{}, errorf(api.CodeUnsupported, "only the macOS menu bar has a style", "not running inside the Linker app on macOS")
+	}
+	if req.MenuBarStyle != nil && !contains(api.MenuBarStyles, *req.MenuBarStyle) {
+		return api.Change{}, errorf(api.CodeBadRequest, "one of "+strings.Join(api.MenuBarStyles, ", "), "unknown menu_bar_style %q", *req.MenuBarStyle)
+	}
+	if n := req.MenuBarSpeedLines; n != nil && *n != 1 && *n != 2 {
+		return api.Change{}, errorf(api.CodeBadRequest, "1 or 2", "menu_bar_speed_lines cannot be %d", *n)
+	}
 	if (req.LaunchSilently != nil || req.LightweightWindow != nil) && s.appExe == "" {
 		return api.Change{}, errorf(api.CodeUnsupported, "these are the Linker app's window settings", "not running inside the Linker app")
 	}
@@ -360,9 +369,19 @@ func (s *Service) setSettings(req api.Settings) (api.Change, error) {
 	}
 	logChanged = logChanged || accentChanged
 	s.mu.Unlock()
-	if req.MenuBarSpeed != nil && !req.DryRun {
+	if (req.MenuBarSpeed != nil || req.MenuBarStyle != nil || req.MenuBarSpeedLines != nil) && !req.DryRun {
 		s.mu.Lock()
-		s.st.HideMenuBarSpeed = !*req.MenuBarSpeed
+		// A client that sends all settings back with only the switch changed
+		// repeats the style as it was: that is no choice.
+		if req.MenuBarStyle != nil && *req.MenuBarStyle != s.menuBarStyleLocked() {
+			s.st.HideMenuBarSpeed = *req.MenuBarStyle == api.MenuBarIcon
+			s.st.MenuBarSpeedOnly = *req.MenuBarStyle == api.MenuBarSpeedOnly
+		} else if req.MenuBarSpeed != nil {
+			s.st.HideMenuBarSpeed = !*req.MenuBarSpeed
+		}
+		if req.MenuBarSpeedLines != nil {
+			s.st.MenuBarSpeedOneLine = *req.MenuBarSpeedLines == 1
+		}
 		s.saveState()
 		s.mu.Unlock()
 	}
@@ -616,7 +635,8 @@ func (s *Service) LaunchSilently() bool {
 	return !s.st.ShowAtLogin
 }
 
-// dockOS: the Dock icon setting exists (macOS); tests switch it.
+// dockOS: the Dock icon and the two-line menu bar speed exist (macOS); tests
+// switch it.
 var dockOS = runtime.GOOS == "darwin"
 
 // HideDockIcon reports whether closing the app's window also hides its
@@ -648,11 +668,30 @@ func (s *Service) RefreshLoginItem() error {
 	return autostart.Set(true, s.appExe, s.LaunchSilently())
 }
 
-// MenuBarSpeed reports whether the menu-bar icon shows the speed.
-func (s *Service) MenuBarSpeed() bool {
+// MenuBar reports what the menu bar shows beside or instead of the icon: the
+// style (api.MenuBarStyles) and on how many lines the speed is. Off macOS the
+// style is only whether the speed is wanted.
+func (s *Service) MenuBar() (style string, lines int) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return !s.st.HideMenuBarSpeed
+	return s.menuBarStyleLocked(), s.menuBarSpeedLinesLocked()
+}
+
+func (s *Service) menuBarStyleLocked() string {
+	switch {
+	case s.st.HideMenuBarSpeed:
+		return api.MenuBarIcon
+	case dockOS && s.st.MenuBarSpeedOnly:
+		return api.MenuBarSpeedOnly
+	}
+	return api.MenuBarIconSpeed
+}
+
+func (s *Service) menuBarSpeedLinesLocked() int {
+	if !dockOS || s.st.MenuBarSpeedOneLine {
+		return 1
+	}
+	return 2
 }
 
 // SetDNSHost adds or replaces one hosts entry. Read, change and write

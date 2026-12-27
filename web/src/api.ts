@@ -79,7 +79,11 @@ export interface GroupSwitch {
 export interface SystemProxy {
   enabled: boolean;
   server?: string;
+  other?: boolean; // on, but it points at another program, not this Linker
 }
+
+// The system proxy is on and points at this Linker: what switches show.
+export const sysProxyOurs = (sp?: SystemProxy) => !!sp?.enabled && !sp.other;
 
 export interface Status {
   version: string;
@@ -693,6 +697,8 @@ export interface Settings {
   log_level?: string; // trace, debug, info, warn, error: what the log keeps
   launch_at_login_supported: boolean;
   menu_bar_speed?: boolean; // only in the app: speed next to the menu-bar icon
+  menu_bar_style?: "icon" | "icon-speed" | "speed"; // only in the app on macOS
+  menu_bar_speed_lines?: 1 | 2; // only in the app on macOS: that speed on two lines, or one
   launch_silently?: boolean; // only in the app: opened at login, start in the tray without the window
   lightweight_window?: boolean; // only in the app: closing the window frees it
   hide_dock_icon?: boolean; // only in the app on macOS: closing the window hides the Dock icon

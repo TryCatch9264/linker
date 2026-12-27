@@ -65,6 +65,7 @@ import androidx.compose.ui.unit.dp
 import dev.linker.android.ApiException
 import dev.linker.android.AppState
 import dev.linker.android.R
+import dev.linker.android.linkerLang
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -236,12 +237,6 @@ private fun markdown(text: String, codeBg: Color): AnnotatedString = buildAnnota
     }
 }
 
-private fun lang(): String {
-    val l = Locale.getDefault()
-    if (l.language != "zh") return "en"
-    return if (l.script == "Hant" || l.country in listOf("TW", "HK", "MO")) "zh-TW" else "zh"
-}
-
 @Composable
 fun AssistantScreen(state: AppState, onBack: () -> Unit) {
     val context = LocalContext.current
@@ -313,7 +308,7 @@ fun AssistantScreen(state: AppState, onBack: () -> Unit) {
         if (m.isEmpty() || running) return
         scope.launch {
             try {
-                val body = JSONObject().put("text", m).put("lang", lang())
+                val body = JSONObject().put("text", m).put("lang", linkerLang())
                 if (conversation.isNotEmpty()) body.put("conversation", conversation)
                 val turn = state.assistantCall("POST", "/v1/assistant/conversations", body)
                 text = ""

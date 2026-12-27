@@ -3,6 +3,7 @@ package wininstall
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net"
 	"os"
 	"path/filepath"
@@ -10,6 +11,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/chenhg5/linker/internal/update"
 )
 
 // Updating the all-users program (docs/design-windows-all-users.md,
@@ -81,8 +84,11 @@ func ParseUpdateArgs(args []string) (UpdateArgs, error) {
 	case containsArg(args, applyUpdateArg):
 		a.Step = StepApply
 		a.File, a.Version = argValue(args, applyUpdateArg), argValue(args, versionArg)
-		if !localDrivePath(a.File) || !releaseTag.MatchString(a.Version) {
-			return a, errors.New("--apply-update needs the update's full path on a local drive and --version vX.Y.Z")
+		// The file is judged by the step itself (openUpdateFile), after
+		// the versions, so every file that cannot be used gets one answer,
+		// ExitChecksum, a command line included.
+		if a.File == "" || !releaseTag.MatchString(a.Version) {
+			return a, errors.New("--apply-update needs the update's path and --version vX.Y.Z")
 		}
 		if p := argValue(args, proxyArg); p != "" {
 			if !loopbackAddr(p) {
@@ -256,6 +262,27 @@ func updateMessage(code uint32) string {
 		return "No previous version of Linker is kept for the version installed on this computer, or the kept copy is damaged."
 	}
 	return ""
+}
+
+// errNotNewer: the update is not newer than the installed Linker
+// (ExitNotNewer).
+var errNotNewer = errors.New("the update is not newer than the installed Linker")
+
+// updateVersions checks an update to version want over the installed
+// version have, before the file is looked at: errNotNewer when want is
+// not newer, and a plain error when either is not a release version, so
+// a version that cannot be read is never taken for an older one.
+func updateVersions(have, want string) error {
+	if _, ok := update.Parse(have); !ok {
+		return fmt.Errorf("the installed Linker's version cannot be read (%q)", have)
+	}
+	if _, ok := update.Parse(want); !ok {
+		return fmt.Errorf("%q is not a release version", want)
+	}
+	if !update.Newer(have, want) {
+		return fmt.Errorf("%w (%s is installed)", errNotNewer, have)
+	}
+	return nil
 }
 
 // SameVersion compares versions written with or without the leading v.

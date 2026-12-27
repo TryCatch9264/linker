@@ -862,6 +862,8 @@ func init() {
 				{Name: "log-level", Kind: KindString, Usage: "the least important log lines kept (trace, debug, info, warn, error); takes effect at once, connections stay up", Enum: []string{"trace", "debug", "info", "warn", "error"}},
 				{Name: "launch-at-login", Kind: KindOnOff, Usage: "start Linker when you log in (only when the Linker app runs)"},
 				{Name: "menu-bar-speed", Kind: KindOnOff, Usage: "speed next to the menu-bar icon (only when the Linker app runs)"},
+				{Name: "menu-bar-style", Kind: KindString, Usage: "macOS: what the menu bar shows: icon, icon-speed (the default) or speed (without the icon; the icon comes back, dimmed, while nothing goes through Linker) (only when the Linker app runs)", Enum: api.MenuBarStyles},
+				{Name: "menu-bar-speed-lines", Kind: KindString, Usage: "macOS: the menu bar speed on 2 lines (the default: upload above download, about half as wide) or 1 (only when the Linker app runs)", Enum: []string{"1", "2"}},
 				{Name: "launch-silently", Kind: KindOnOff, Usage: "opened at login, start in the tray (menu bar) without the window (only when the Linker app runs)"},
 				{Name: "lightweight-window", Kind: KindOnOff, Usage: "closing the window frees it, leaving the tray and the core; opening it builds it again (only when the Linker app runs)"},
 				{Name: "hide-dock-icon", Kind: KindOnOff, Usage: "macOS: closing the window also hides the Dock icon, leaving the menu bar icon; showing the window brings it back (only when the Linker app runs)"},
@@ -981,6 +983,13 @@ func init() {
 						a.Apps = v
 					}
 					req.Android = &a
+				}
+				if v := e.Str("menu-bar-style"); v != "" {
+					req.MenuBarStyle = &v
+				}
+				if v := e.Str("menu-bar-speed-lines"); v != "" {
+					n, _ := strconv.Atoi(v) // an Enum: 1 or 2
+					req.MenuBarSpeedLines = &n
 				}
 				for flag, dst := range map[string]**bool{"launch-at-login": &req.LaunchAtLogin, "tailscale-bypass": &req.TUNPreserveTailscale, "allow-lan": &req.AllowLAN, "ipv6": &req.IPv6, "tun-strict-route": &req.TUNStrictRoute, "tun-kill-switch": &req.TUNKillSwitch, "menu-bar-speed": &req.MenuBarSpeed, "launch-silently": &req.LaunchSilently, "lightweight-window": &req.LightweightWindow, "hide-dock-icon": &req.HideDockIcon, "update-reminders": &req.UpdateReminders} {
 					if v := e.Str(flag); v != "" {
@@ -3218,6 +3227,9 @@ func humanStatus(w io.Writer, v any) {
 		sp := "off"
 		if s.SystemProxy.Enabled {
 			sp = "on → " + s.SystemProxy.Server
+			if s.SystemProxy.Other {
+				sp += " (another program's proxy, not Linker)"
+			}
 		}
 		fmt.Fprintf(w, "system proxy %s\n", sp)
 	}

@@ -581,6 +581,7 @@
 "phone.killSwitch.error" = "无法更改断网保护：{err}";
 "phone.killSwitch.hint" = "Linker 开启时，任何流量都无法绕过它上网，即使连接中断也是如此：iOS 会让所有流量经过 Linker，并自动重新连接。局域网仍可访问。部分 Apple 服务（通知，以及走蜂窝网络的通话和短信）仍会绕过它。关闭 Linker 即解除。开启期间无法打开 Wi-Fi 登录页（酒店、机场）：先关闭此项再登录。";
 "phone.lineCount" = "线路";
+"phone.modNone" = "还没有模块。请在电脑上的 Linker 里添加。";
 "phone.noCamera" = "没有可用的相机";
 "phone.ok" = "好";
 "phone.openSettings" = "打开设置";
@@ -728,6 +729,10 @@
 "reason.core.not_running.hint" = "请先开启 Linker。";
 "reason.core.port_busy" = "{addr} 被别的程序占用了";
 "reason.core.port_busy.hint" = "退出占用它的程序（常见是另一个代理软件），或在「配置文件」页把 listen 改成空闲端口。";
+"reason.core.vpn_denied" = "没有允许 Linker 设置 VPN";
+"reason.core.vpn_denied.hint" = "再次开启 Linker，在手机询问时选择允许。";
+"reason.core.vpn_timeout" = "VPN 没有启动";
+"reason.core.vpn_timeout.hint" = "先关掉其他 VPN 应用，再重新开启 Linker。";
 "reason.delay.closed" = "服务器断开了连接";
 "reason.delay.dns" = "域名解析失败";
 "reason.delay.failed" = "测试失败";
@@ -783,6 +788,8 @@
 "reason.sysproxy.helper_outdated.hint" = "打开一次「增强模式」就会更新 Linker Helper，之后它就能替你设置系统代理，关掉增强模式后也可以。";
 "reason.sysproxy.na" = "这个系统不能自动设置系统代理";
 "reason.sysproxy.na.hint" = "请手动把 App 或浏览器的代理设为 Linker 的地址。";
+"reason.tun.other_account" = "这台电脑上的另一个账户正在使用增强模式。请先在那个账户里关闭它。";
+"reason.tun.other_account.hint" = "同一时间只有一个账户能使用增强模式。在此之前，Linker 以普通模式工作。";
 "reason.update.checksum" = "文件校验没通过";
 "reason.update.network" = "连不上下载服务器";
 "reason.update.server" = "下载服务器出错";
@@ -983,6 +990,7 @@
 "sites.mineHint" = "这里加的网站优先于上面的分类，子域名也包括在内（填 openai.com，chat.openai.com 也算）。";
 "sites.modeNotice.direct" = "当前是直连模式：所有网站都不走线路，下面的设置暂不生效，切回规则模式后恢复。";
 "sites.modeNotice.global" = "当前是全局模式：所有网站都走首页选的线路，下面的设置暂不生效，切回规则模式后恢复。";
+"sites.noMatch" = "没有匹配的网站。";
 "sites.note" = "优先顺序：按应用的设置 → 我的网站 → 规则订阅 → 常用分类 → 其他所有网站。「高级 › 规则」里能看到同样的设置（一行一条）。";
 "sites.r.allow" = "不拦截";
 "sites.r.off" = "默认";
@@ -990,7 +998,9 @@
 "sites.r.rejectLong" = "拦截（不让打开）";
 "sites.remove" = "删除 {what}";
 "sites.removed" = "已删除 {what}";
+"sites.search" = "搜索我的网站";
 "sites.set" = "{what}：{how}";
+"sites.shown" = "显示 {n} / {total} 个";
 "sites.siteAdded" = "{site} 先跟首页走，可以在右边改";
 "sites.sitePlaceholder" = "输入网站或粘贴链接，例如 openai.com";
 "sites.subtitle" = "让某类网站或某个网站走你指定的线路。";

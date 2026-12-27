@@ -17,6 +17,7 @@ export const words = {
   light: "memory ram webview 内存 記憶體 省内存 轻量 輕量 память озу حافظه رم",
   dock: "dock icon 程序坞 图标 圖示 значок иконка نماد آیکون داک",
   menuSpeed: "menu bar tray status bar network speed 菜单栏 選單列 托盘 系統匣 网速 網速 строка меню трей скорость сети نوار منو سینی سرعت شبکه",
+  menuSpeedLines: "menu bar status bar network speed two lines narrow width 菜单栏 選單列 网速 網速 两行 兩行 宽度 寬度 строка меню скорость сети две строки نوار منو سرعت شبکه دو خط",
   links: "url scheme clash linker:// deep link 链接 連結 一键导入 一鍵匯入 ссылка ссылки схема پیوند لینک",
   tun: "tun vpn virtual network card adapter enhanced mode helper global all apps games 增强 增強 虚拟网卡 虛擬網卡 网卡 網卡 全局 接管 游戏 遊戲 впн виртуальный адаптер сетевая карта глобальный все приложения игры расширенный وی‌پی‌ان فیلترشکن کارت شبکه مجازی همه برنامه‌ها بازی تقویت‌شده",
   tailscale: "tailscale zerotier vpn mesh bypass 组网 組網 绕过 繞過 впн сеть обход وی‌پی‌ان شبکه دور زدن",
@@ -37,7 +38,7 @@ export const words = {
   listeners: "listener inbound port users extra 入站 端口 連接埠 входящий порт порты пользователи شنونده پورت ورودی کاربر",
 };
 
-const low = (s: string) => s.toLowerCase().normalize("NFKC").replace(/ё/g, "е").replace(/ي/g, "ی").replace(/ك/g, "ک").replace(/\u200c/g, " ");
+export const fold = (s: string) => s.toLowerCase().normalize("NFKC").replace(/ё/g, "е").replace(/ي/g, "ی").replace(/ك/g, "ک").replace(/\u200c/g, " ");
 
 // Latin, Cyrillic and Arabic-script words match from their start ("tun", not
 // "opportunity"); Chinese anywhere.
@@ -48,8 +49,8 @@ function has(text: string, word: string): boolean {
 }
 
 export function finds(query: string, ...texts: (string | undefined)[]): boolean {
-  const text = low(texts.filter(Boolean).join(" \n "));
-  return low(query)
+  const text = fold(texts.filter(Boolean).join(" \n "));
+  return fold(query)
     .split(/\s+/)
     .filter(Boolean)
     .every((w) => has(text, w));
