@@ -147,7 +147,8 @@ func namespace(pfx string, create bool) (windows.Handle, error) {
 			if ns != 0 {
 				return windows.Handle(ns), nil
 			}
-			// ERROR_DUP_NAME when this process has it open already.
+			// ERROR_DUP_NAME when this process has it open already (a
+			// process can hold one handle to it; held.mu keeps it so).
 			if !errors.Is(e, windows.ERROR_ALREADY_EXISTS) && !errors.Is(e, windows.ERROR_DUP_NAME) {
 				return 0, fmt.Errorf("namespace: %w", e)
 			}
@@ -204,10 +205,11 @@ func create(pfx string) (windows.Handle, error) {
 // step. When the namespace cannot be opened (not elevated, none made) it
 // says false: nothing that is not provably the mark counts.
 func InUse() bool {
+	// Under the lock: a process may have Linker's namespace open only
+	// once, so looking must not overlap with Hold opening it.
 	held.mu.Lock()
-	mine := held.n > 0
-	held.mu.Unlock()
-	return !mine && inUse(prefix)
+	defer held.mu.Unlock()
+	return held.n == 0 && inUse(prefix)
 }
 
 func inUse(pfx string) bool {

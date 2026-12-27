@@ -38,6 +38,27 @@ func TestHelperProcessHoldsMark(t *testing.T) {
 	if pfx == "" {
 		t.Skip("helper process only")
 	}
+	if os.Getenv("LINKER_TUNMARK_NOACCESS") != "" {
+		// A mark in the namespace that no one may open.
+		ns, err := namespace(pfx, true)
+		if err != nil {
+			fmt.Println("error:", err)
+			os.Exit(2)
+		}
+		defer closeNamespace(ns)
+		sd, _ := windows.SecurityDescriptorFromString("D:P")
+		sa := &windows.SecurityAttributes{Length: uint32(unsafe.Sizeof(windows.SecurityAttributes{})), SecurityDescriptor: sd}
+		p, _ := object(pfx)
+		h, err := windows.CreateMutex(sa, false, p)
+		if err != nil {
+			fmt.Println("error:", err)
+			os.Exit(2)
+		}
+		defer windows.CloseHandle(h)
+		fmt.Println("held")
+		_, _ = io.Copy(io.Discard, os.Stdin)
+		return
+	}
 	release, err := hold(pfx)
 	if err != nil || !marked() {
 		fmt.Println("error:", err)
@@ -51,10 +72,10 @@ func TestHelperProcessHoldsMark(t *testing.T) {
 
 // otherProcess holds the mark in pfx in another process. stop ends it;
 // kill kills it.
-func otherProcess(t *testing.T, pfx string) (stop, kill func()) {
+func otherProcess(t *testing.T, pfx string, env ...string) (stop, kill func()) {
 	t.Helper()
 	cmd := exec.Command(os.Args[0], "-test.run=^TestHelperProcessHoldsMark$")
-	cmd.Env = append(os.Environ(), "LINKER_TUNMARK_PREFIX="+pfx)
+	cmd.Env = append(append(os.Environ(), "LINKER_TUNMARK_PREFIX="+pfx), env...)
 	in, err := cmd.StdinPipe()
 	if err != nil {
 		t.Fatal(err)
@@ -151,26 +172,13 @@ func TestHoldRefusedWhileAnotherProcessHolds(t *testing.T) {
 }
 
 // TestHoldRefusedWithoutAccess: a mark in Linker's namespace that this
-// process may not open is another elevated process's.
+// process may not open is another elevated process's. (A process can have
+// the namespace open once, so another process makes that mark.)
 func TestHoldRefusedWithoutAccess(t *testing.T) {
 	elevated(t)
 	pfx := testPrefix()
-	ns, err := namespace(pfx, true)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer closeNamespace(ns)
-	sd, err := windows.SecurityDescriptorFromString("D:P")
-	if err != nil {
-		t.Fatal(err)
-	}
-	sa := &windows.SecurityAttributes{Length: uint32(unsafe.Sizeof(windows.SecurityAttributes{})), SecurityDescriptor: sd}
-	p, _ := object(pfx)
-	h, err := windows.CreateMutex(sa, false, p)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer windows.CloseHandle(h)
+	stop, _ := otherProcess(t, pfx, "LINKER_TUNMARK_NOACCESS=1")
+	defer stop()
 	if release, err := hold(pfx); !errors.Is(err, core.ErrTUNOtherAccount) {
 		if err == nil {
 			release()
