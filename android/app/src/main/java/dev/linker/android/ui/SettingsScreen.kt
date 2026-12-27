@@ -215,7 +215,7 @@ fun SettingsScreen(
             onDismiss = { dialog = null },
             title = null,
             confirm = stringResource(R.string.sub_remove),
-            onConfirm = { dialog = null; scope.launch { state.run { removeSubscription(d.name) } } },
+            onConfirm = { dialog = null; removeSubscription(context, scope, state, d.name) },
             destructive = true,
         ) { Text(stringResource(R.string.sub_remove_confirm, d.name), style = MaterialTheme.typography.bodyMedium) }
         null -> {}

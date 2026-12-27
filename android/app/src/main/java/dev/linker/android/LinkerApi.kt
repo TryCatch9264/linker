@@ -87,6 +87,17 @@ class LinkerApi(private val manager: Manager) {
     suspend fun removeSubscription(name: String) =
         call("POST", "/v1/subscriptions/remove", JSONObject().put("names", JSONArray(listOf(name))))
 
+    /**
+     * Restores a recovery point, for an Undo: only while the profile is still
+     * at [revision] (else a conflict). False when it cannot be applied now.
+     */
+    suspend fun restore(backupId: String, revision: String?): Boolean {
+        val preview = call("POST", "/v1/profile/restore/preview", JSONObject().put("backup_id", backupId).apply { revision?.let { put("expect_revision", it) } })
+        if (!preview.optBoolean("can_apply")) return false
+        call("POST", "/v1/profile/restore", JSONObject().put("preview_id", preview.optString("preview_id")))
+        return true
+    }
+
     /** Imports share links, base64 or Clash YAML lines; returns how many were added. */
     suspend fun importNodes(text: String): Int =
         call("POST", "/v1/nodes/import", JSONObject().put("text", text)).optJSONArray("imported")?.length() ?: 0

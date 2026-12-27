@@ -100,6 +100,13 @@
     <string name="latency_ms">延遲 %1$s ms</string>
     <string name="all">全部</string>
     <string name="lines_subtitle">選擇從哪裡上網。一般離你越近越快。</string>
+    <string name="loc_switched">已切換到 %1$s</string>
+    <string name="loc_undone">已換回 %1$s</string>
+    <string name="loc_undo_stale">之後又換過線路，所以沒有復原</string>
+    <string name="undo">復原</string>
+    <string name="phone_sub_back">已加回訂閱 %1$s，它的線路會重新下載</string>
+    <string name="phone_sub_undo_failed">現在沒能加回這個訂閱：它的地址可能沒有回應。</string>
+    <string name="phone_undo_changed">之後設定檔又有變更，所以沒有復原。</string>
     <string name="lines_test">測速</string>
     <string name="lines_search">搜尋名稱、地區或 IP</string>
     <string name="lines_sort_default">預設</string>
