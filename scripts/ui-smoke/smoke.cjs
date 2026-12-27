@@ -5351,6 +5351,79 @@ async function interactions(browser, base, api, shots) {
       if (after !== before) throw new Error(`site rule not removed (${before} -> ${after})`);
     });
 
+    await step(page, problems, shots, "Sites › My sites: a search from 6 sites on finds by name and by choice, says when nothing matches, clears, and fits at two widths", async () => {
+      const before = (await api("GET", "/v1/sites")).sites;
+      if (before.length >= 6) throw new Error(`${before.length} sites are left from earlier steps, want fewer than 6`);
+      const was = await page.evaluate(() => document.documentElement.getAttribute("data-theme"));
+      const theme = (v) => page.evaluate((x) => (x ? document.documentElement.setAttribute("data-theme", x) : document.documentElement.removeAttribute("data-theme")), v);
+      const added = [["youtube.com", "proxy"], ["docs.github.com", "proxy"], ["bilibili.com", "direct"], ["taobao.com", "direct"], ["news.example.org", "proxy"], ["ads.example.net", "reject"], ["wikipedia.org", "proxy"]];
+      try {
+        await go("sites");
+        const mine = page.locator("main section").filter({ has: page.getByRole("heading", { name: "My sites", exact: true }) });
+        await mine.waitFor();
+        if (await mine.locator("[data-search-toggle]").count()) throw new Error("a search shows for a short list");
+        for (const [domain, via] of added) await api("POST", "/v1/sites/route", { domain, via });
+        await go("home");
+        await go("sites");
+        const total = before.length + added.length;
+        const rows = mine.getByRole("button", { name: /^Remove / });
+        const shows = async (what, names) => {
+          const want = names.map((n) => `Remove ${n}`).sort().join();
+          await until(async () => (await rows.evaluateAll((l) => l.map((b) => b.getAttribute("aria-label")).sort().join())) === want, `${what}: ${names.join(", ")}`);
+        };
+        await mine.locator("[data-search-toggle]").waitFor();
+        if ((await rows.count()) !== total) throw new Error(`${await rows.count()} rows, want ${total}`);
+        const views = async (name) => {
+          for (const width of [1100, 860]) {
+            await page.setViewportSize({ width, height: 800 });
+            const box = await mine.locator("[data-search]").boundingBox().catch(() => null);
+            if (name !== "closed" && !(box?.width >= 220)) throw new Error(`${width}px: the search field is ${box?.width} px wide`);
+            for (const v of ["light", "dark"]) {
+              await theme(v);
+              await sleep(200);
+              const found = await overflow(page);
+              if (found.length) throw new Error(`${name} ${width}px: ${found.join("; ")}`);
+              await mine.getByRole("heading").evaluate((e) => e.scrollIntoView({ block: "center" }));
+              await page.screenshot({ path: path.join(shots, `sites-search-${name}-${width}-${v}.png`) });
+            }
+          }
+          await theme(was);
+          await page.setViewportSize({ width: 1100, height: 800 });
+        };
+        await views("closed");
+        await page.keyboard.press("/");
+        const field = mine.locator("[data-search]");
+        await field.fill("TUBE");
+        await shows("part of a name", ["youtube.com"]);
+        await mine.getByText(`1 of ${total} sites`).waitFor();
+        await field.fill("direct");
+        await shows("a choice", [...before.filter((s) => s.route === "direct").map((s) => s.domain), "bilibili.com", "taobao.com"]);
+        await field.fill("example block");
+        await shows("a name and a choice", ["ads.example.net"]);
+        await field.fill("example");
+        await shows("two names", [...before.filter((s) => s.domain.includes("example")).map((s) => s.domain), "news.example.org", "ads.example.net"]);
+        await views("found");
+        await field.fill("nothing like this");
+        await mine.getByText("No sites match.").waitFor();
+        await views("none");
+        await mine.locator("[data-no-match]").getByRole("button", { name: "Clear search" }).click();
+        await until(async () => (await rows.count()) === total, "all sites again");
+        // Adding a site shows it, whatever was searched.
+        await page.keyboard.press("/");
+        await field.fill("bili");
+        await shows("before adding", ["bilibili.com"]);
+        await mine.getByRole("textbox").last().fill("added-smoke.test");
+        await page.keyboard.press("Enter");
+        added.push(["added-smoke.test"]);
+        await rows.and(page.getByRole("button", { name: "Remove added-smoke.test" })).waitFor();
+        if ((await rows.count()) !== total + 1) throw new Error("the search stayed on after adding a site");
+      } finally {
+        await theme(was);
+        await page.setViewportSize({ width: 1100, height: 800 });
+        for (const [domain] of added) await api("POST", "/v1/sites/route", { domain, via: "off" }).catch(() => {});
+      }
+    });
+
     await step(page, problems, shots, "Sites page: no page-wide duration; Temporary 1 hour in a row's route menu, then +1 hour and End now on the row", async () => {
       const host = "temp-ui.example";
       await api("POST", "/v1/sites/route", { domain: host, via: "proxy" });

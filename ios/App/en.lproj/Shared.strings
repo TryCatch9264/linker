@@ -987,6 +987,7 @@
 "sites.mineHint" = "A site you add here wins over the kinds above. Subdomains are included (openai.com also covers chat.openai.com).";
 "sites.modeNotice.direct" = "Direct mode: nothing goes through a line, so the choices below are set aside until you switch back to Rule.";
 "sites.modeNotice.global" = "Global mode: every site goes through the line chosen on Home, so the choices below are set aside until you switch back to Rule.";
+"sites.noMatch" = "No sites match.";
 "sites.note" = "Order: per-app choices first, then My sites, rule subscriptions, kinds of sites, and Everything else. Advanced › Rules shows the same choices as rule lines.";
 "sites.r.allow" = "Allow";
 "sites.r.off" = "Default";
@@ -994,7 +995,9 @@
 "sites.r.rejectLong" = "Block (don't open)";
 "sites.remove" = "Remove {what}";
 "sites.removed" = "Removed {what}";
+"sites.search" = "Search my sites";
 "sites.set" = "{what}: {how}";
+"sites.shown" = "{n} of {total, plural, one {# site} other {# sites}}";
 "sites.siteAdded" = "{site} goes through the Home choice; change it on the right";
 "sites.sitePlaceholder" = "Type a site or paste a link, e.g. openai.com";
 "sites.subtitle" = "Choose where kinds of sites, or single sites, go.";

@@ -987,6 +987,7 @@
 "sites.mineHint" = "这里加的网站优先于上面的分类，子域名也包括在内（填 openai.com，chat.openai.com 也算）。";
 "sites.modeNotice.direct" = "当前是直连模式：所有网站都不走线路，下面的设置暂不生效，切回规则模式后恢复。";
 "sites.modeNotice.global" = "当前是全局模式：所有网站都走首页选的线路，下面的设置暂不生效，切回规则模式后恢复。";
+"sites.noMatch" = "没有匹配的网站。";
 "sites.note" = "优先顺序：按应用的设置 → 我的网站 → 规则订阅 → 常用分类 → 其他所有网站。「高级 › 规则」里能看到同样的设置（一行一条）。";
 "sites.r.allow" = "不拦截";
 "sites.r.off" = "默认";
@@ -994,7 +995,9 @@
 "sites.r.rejectLong" = "拦截（不让打开）";
 "sites.remove" = "删除 {what}";
 "sites.removed" = "已删除 {what}";
+"sites.search" = "搜索我的网站";
 "sites.set" = "{what}：{how}";
+"sites.shown" = "显示 {n} / {total} 个";
 "sites.siteAdded" = "{site} 先跟首页走，可以在右边改";
 "sites.sitePlaceholder" = "输入网站或粘贴链接，例如 openai.com";
 "sites.subtitle" = "让某类网站或某个网站走你指定的线路。";
