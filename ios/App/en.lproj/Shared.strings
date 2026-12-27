@@ -728,6 +728,10 @@
 "reason.core.not_running.hint" = "Turn Linker on first.";
 "reason.core.port_busy" = "Another program is already using {addr}";
 "reason.core.port_busy.hint" = "Quit the other program (often another proxy app), or pick a free port for listen on the Profile page.";
+"reason.core.vpn_denied" = "Linker was not allowed to set up a VPN";
+"reason.core.vpn_denied.hint" = "Turn Linker on again and allow the VPN when your phone asks.";
+"reason.core.vpn_timeout" = "The VPN did not start";
+"reason.core.vpn_timeout.hint" = "Turn off other VPN apps, then turn Linker on again.";
 "reason.delay.closed" = "The server closed the connection";
 "reason.delay.dns" = "Could not find the server (DNS)";
 "reason.delay.failed" = "The test failed";

@@ -1406,6 +1406,8 @@ func (s *Service) Status() api.Status {
 	st.RuleData = s.ruleDataState(running)
 	if issue := portIssue(s.lastErr, s.prof); issue != nil {
 		st.LastErrorCode, st.LastErrorArgs = api.ReasonPortBusy, map[string]string{"addr": issue.Listen}
+	} else {
+		st.LastErrorCode = vpnReason(s.lastErr)
 	}
 	if r, err := s.resolve(s.prof); err == nil {
 		st.Nodes = len(r.Nodes)
@@ -1515,6 +1517,14 @@ func (s *Service) startLocked(req api.StartRequest) (api.Change, error) {
 				e.Details = append(e.Details, "free: "+issue.FreeListen)
 			}
 		}
+		switch vpnReason(err.Error()) {
+		case api.ReasonVPNDenied:
+			e.Suggestion = "start again and allow the VPN when the phone asks"
+			reason(actFirst(e), api.ReasonVPNDenied)
+		case api.ReasonVPNTimeout:
+			e.Suggestion = "turn off other VPN apps, then start again"
+			reason(actFirst(e), api.ReasonVPNTimeout)
+		}
 		return api.Change{}, e
 	}
 	s.lastErr = ""
@@ -1537,6 +1547,18 @@ func (s *Service) startLocked(req api.StartRequest) (api.Change, error) {
 	}
 	s.saveState()
 	return ch, nil
+}
+
+// vpnReason is the reason code of a start that failed because the phone's
+// VPN did not come up, or "".
+func vpnReason(text string) string {
+	switch core.VPNFailure(text) {
+	case core.ErrVPNDenied:
+		return api.ReasonVPNDenied
+	case core.ErrVPNTimeout:
+		return api.ReasonVPNTimeout
+	}
+	return ""
 }
 
 // currentStartIssue is the last start's known problem while it still
