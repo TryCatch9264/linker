@@ -722,9 +722,3 @@ struct UsageSeriesItem: Decodable {
     /// By site only: the same bytes by line, the most first.
     var lines: [UsageItem]?
 }
-
-struct UsageItem: Decodable {
-    var name: String
-    var up: Int64
-    var down: Int64
-}
