@@ -4178,6 +4178,54 @@ async function interactions(browser, base, api, shots) {
       }
     });
 
+    await step(page, problems, shots, "Settings › Install for everyone (Windows): asks first, sends the request, and says so when installed", async () => {
+      // The app's answers are given here: nothing is installed.
+      let scope = "user";
+      let posted = 0;
+      const app = (r) => {
+        const what = new URL(r.request().url()).pathname;
+        if (what === "/v1/app/install-all-users") {
+          posted++;
+          return r.fulfill({ json: { restarting: true } });
+        }
+        // Only the install field: with app false the page asks for no other
+        // app-only things, which this daemon does not serve.
+        if (what === "/v1/app") return r.fulfill({ json: { app: false, restart: false, install: scope } });
+        return r.fallback();
+      };
+      await page.route("**/v1/app**", app);
+      const open = async () => {
+        await page.goto(`${base}/#settings`);
+        await page.reload();
+        await page.locator("main [data-update]").waitFor();
+      };
+      const dlg = page.locator("[role=dialog][aria-modal=true]");
+      try {
+        await open();
+        const btn = page.locator("main [data-install-all-users]");
+        await btn.waitFor();
+        await btn.click();
+        await dlg.getByText("Install Linker for everyone?").waitFor();
+        if (posted) throw new Error("installed before the person confirmed");
+        await dlg.locator("[data-install-all-users-confirm]").click();
+        await until(async () => posted === 1, "the install request");
+        await page.getByText("Installed for everyone. Restarting Linker…").waitFor();
+
+        scope = "all-users";
+        await open();
+        await page.getByText("Installed for everyone on this computer").waitFor();
+        if (await btn.count()) throw new Error("the install button shows on an all-users install");
+
+        // Not an installed Windows app (the web UI, macOS, Linux): no row.
+        scope = "";
+        await open();
+        await sleep(300);
+        if ((await btn.count()) || (await page.getByText("Installed for everyone on this computer").count())) throw new Error("an install row outside Windows");
+      } finally {
+        await page.unroute("**/v1/app**", app);
+      }
+    });
+
     await step(page, problems, shots, "Settings › Version: manifest fallback, check error kinds and unknown download size", async () => {
       const rel = { current: "v0.6.3", latest: "v9.0.0", newer: true, notes: "", url: "https://example.invalid/release", asset: "Linker_v9.0.0_macos.dmg", can_install: true };
       let cur = { ...rel };
@@ -5134,6 +5182,50 @@ async function interactions(browser, base, api, shots) {
       await row.locator("button[aria-label^='Remove rule']").click();
       await until(async () => !(await api("GET", "/v1/rules")).rules.some((r) => r.line.includes("ui-smoke")), "rule removal");
       await row.waitFor({ state: "detached" });
+    });
+
+    await step(page, problems, shots, "Requests: why this line, then a rule for the site, tested again", async () => {
+      const host = "www.why-smoke.example";
+      const line = "DOMAIN-SUFFIX,why-smoke.example,DIRECT";
+      const start = new Date(Date.now() - 60000).toISOString();
+      const row = { id: "why1", host, dest_ip: "192.0.2.80", dest_port: "443", network: "tcp", app: "curl", process: "/usr/bin/curl", chain: ["Main", "Tokyo 01"], rule: "final", via: "proxy", upload: 1, download: 2, active: false, start, end: start };
+      const fixture = (route) => route.fulfill({ json: { requests: [row], total: 1 } });
+      let asked;
+      const watch = (req) => { if (req.url().endsWith("/v1/route/explain")) asked = req.postDataJSON(); };
+      await page.route(/\/v1\/requests(\?|$)/, fixture);
+      page.on("request", watch);
+      try {
+        await go("requests");
+        await page.locator("main [data-request=why1]").locator("button").first().click();
+        await page.locator("[data-why]").click();
+        // The Rules page has the request filled in and tested.
+        const add = page.locator("[data-test-add]");
+        await add.waitFor();
+        if ((await page.getByLabel("Website or IP to test", { exact: true }).inputValue()) !== host) throw new Error("the request's site is not filled in");
+        if (asked?.host !== host || asked.process !== "curl" || asked.port !== 443 || asked.ips?.[0] !== "192.0.2.80") throw new Error(`asked ${JSON.stringify(asked)}`);
+        if (!(await add.innerText()).includes("why-smoke.example")) throw new Error("no rule offered for the site");
+        await page.screenshot({ path: path.join(shots, "why-this-line.png") });
+        await add.click();
+        const dlg = page.locator("[role=dialog]");
+        await until(async () => (await dlg.locator("input[aria-label=Value]").first().inputValue()) === "why-smoke.example", "the site in the new rule");
+        await dlg.locator("select[aria-label=Policy]").selectOption("DIRECT");
+        await dlg.locator("text=Valid rule").waitFor();
+        await dlg.locator("button", { hasText: "Add rule" }).click();
+        await dlg.waitFor({ state: "detached" });
+        // Tested again by itself: the new rule wins now.
+        await page.locator("main .card", { has: add }).getByText(line, { exact: true }).waitFor();
+        await page.locator("[data-test-edit]").click();
+        await until(async () => (await dlg.locator("input[aria-label=Value]").first().inputValue()) === "why-smoke.example", "the rule that matched in the editor");
+        await page.keyboard.press("Escape");
+        await dlg.waitFor({ state: "detached" });
+        // Opened later, the page starts empty.
+        await go("rules");
+        if (await add.count()) throw new Error("the request is still tested");
+      } finally {
+        await page.unroute(/\/v1\/requests(\?|$)/, fixture);
+        page.off("request", watch);
+        if ((await api("GET", "/v1/rules")).rules.some((r) => r.line === line)) await api("POST", "/v1/rules/remove", { rule: line });
+      }
     });
 
     await step(page, problems, shots, "importing a configuration keeps the person's own rules", async () => {

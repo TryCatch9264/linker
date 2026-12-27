@@ -1312,7 +1312,7 @@ export const api = {
   // web: the LAN web UI of `linker daemon run --web-addr` (a router).
   hotkeys: () => call<Hotkeys>("GET", "/v1/app/hotkeys", undefined, 5000),
   setHotkey: (action: string, key: string) => call<Hotkeys>("PATCH", "/v1/app/hotkeys", { action, key }, 10000),
-  appInfo: () => call<{ app: boolean; restart: boolean; notifications?: boolean; hotkeys?: boolean; save?: boolean; lang?: boolean; open?: boolean; web?: boolean; server?: boolean }>("GET", "/v1/app", undefined, 3000).catch(() => null),
+  appInfo: () => call<{ app: boolean; restart: boolean; notifications?: boolean; hotkeys?: boolean; save?: boolean; lang?: boolean; open?: boolean; web?: boolean; server?: boolean; install?: "user" | "all-users" | "" }>("GET", "/v1/app", undefined, 3000).catch(() => null),
   // The app only: the language chosen in Settings ("system" follows the
   // system), for the tray menu, notifications and prompts.
   setAppLang: (lang: string) => call<{ lang: string }>("PUT", "/v1/app/lang", { lang }),
@@ -1453,6 +1453,9 @@ export const api = {
   approveHelper: () => call<Status>("POST", "/v1/helper/approve"),
   // Windows: ask for UAC and restart Linker elevated; enhanced mode follows.
   restartAsAdmin: () => call<{ restarting: boolean }>("POST", "/v1/app/restart-as-admin"),
+  // Windows: install Linker for everyone on the computer (asks for
+  // administrator rights), then restart from Program Files.
+  installAllUsers: () => call<{ restarting: boolean }>("POST", "/v1/app/install-all-users", {}, 6 * 60_000),
   update: (force = false) => call<UpdateInfo>("GET", force ? "/v1/update?force=1" : "/v1/update"),
   installUpdate: () => call<UpdateInfo>("POST", "/v1/update/install", {}),
   downloadUpdate: () => call<UpdateInfo>("POST", "/v1/update/download", {}),
@@ -1502,8 +1505,8 @@ export const api = {
   removeRule: (index: number) => call<Change>("POST", "/v1/rules/remove", { index }),
   routeCheck: () => call<RouteCheck>("GET", "/v1/route/check"),
   checkRoutes: (sites?: string[]) => call<RouteCheck>("POST", "/v1/route/check", { sites }),
-  explain: (host: string, process?: string, port?: number) =>
-    call<Explanation>("POST", "/v1/route/explain", { host, process: process || undefined, port: port || undefined }),
+  explain: (host: string, process?: string, port?: number, ips?: string[]) =>
+    call<Explanation>("POST", "/v1/route/explain", { host, process: process || undefined, port: port || undefined, ips }),
   subscriptions: () => call<Subscription[]>("GET", "/v1/subscriptions"),
   // subscriptionURL is one subscription's real address (it holds its access
   // token): fetched only when asked, never kept in page state.

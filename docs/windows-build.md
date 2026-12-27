@@ -118,6 +118,61 @@ app icons on the Apps page are read from the executable's icon resource
 `ShellExecuteW`. Updating from Linker 0.7.14 or older still runs that
 version's PowerShell installer once; updates after that do not.
 
+### Installing for everyone on the computer
+
+On a shared computer, Linker can be installed once for every account,
+in Program Files, instead of for one person. The design and its reasons
+are in [design-windows-all-users.md](design-windows-all-users.md).
+
+- **How:** Settings → General → **Install for everyone on this
+  computer**, or `Linker_<version>_windows_amd64.exe --install-all-users`.
+  Either asks for administrator rights. An administrator terminal, or a
+  deployment tool, runs it without a prompt. `--dry-run` lists what would
+  be written, and `--quiet` shows no dialog. The exit code is 0 on
+  success, 3 when another account's Linker is running, 4 when a newer
+  Linker is already installed for everyone, 5 when a folder Linker needs
+  exists and Linker did not create it, and 1 otherwise.
+- **Where:**
+  - the program goes to `C:\Program Files\Linker\Linker.exe`, beside the
+    Linker Helper's service program. The `linker` CLI is not installed
+    for everyone: it stays each person's own;
+  - shared state goes to `%ProgramData%\Linker\App`, with a log of each
+    install or uninstall in `install.log`;
+  - the Start menu shortcut is in the common Start menu;
+  - the uninstall entry is under
+    `HKLM\Software\Microsoft\Windows\CurrentVersion\Uninstall\Linker`.
+- **Folder permissions:** Linker creates these folders admin-only.
+  SYSTEM and Administrators have full control and Users may read and run;
+  `%ProgramData%\Linker` itself is for administrators only, as the Helper
+  requires. The permissions are explicit, not inherited. A folder that is
+  already there and was not created this way (another owner, users may
+  change it, or a link) stops the install, and is neither used nor taken
+  over.
+- **Each person:**
+  - keeps their own `%APPDATA%\linker` (profile, subscriptions, logs),
+    login item and `~/.local/bin/linker.exe`;
+  - moves to the all-users program the next time their Linker starts:
+    their per-user install (its program, shortcut and HKCU entry) is
+    removed, and their login item points at Program Files. This happens
+    even when their per-user copy is newer.
+- **Uninstall:** Settings → Apps runs `"…\Linker.exe" --uninstall`.
+  - **The person's own part:** their Linker quits, their system proxy
+    and login item go, and their CLI shim goes.
+  - **With administrator rights:** the program, the shortcut, the
+    HKLM entry, `%ProgramData%\Linker\App` and the app block's filters
+    are removed. Everyone's data folders stay, and so does the Linker
+    Helper service, which another account's Linker may still use;
+    `"…\Linker.exe" --uninstall-helper` in an administrator terminal
+    removes it.
+  - **Others still running Linker:** the uninstall stops while Linker
+    (the all-users one, or a per-user one not moved yet) still runs for
+    another account, and asks for it to be quit first. A
+    clean quit turns that person's system proxy off.
+- **Updates:** an all-users install is not yet updated from inside
+  Linker. The update says so, and an administrator can run the new
+  `Linker.exe --install-all-users`. Updating with an administrator
+  prompt comes next.
+
 ## Taskbar jump list
 
 Right-clicking Linker's taskbar button (or a pinned Linker) shows a jump list

@@ -410,6 +410,7 @@
 "loc.test" = "測速";
 "loc.testN" = "測速 · {n} 條";
 "loc.testOff" = "請先開啟 Linker 再測速。";
+"loc.testing" = "測速中…";
 "loc.title" = "線路";
 "loc.undoStale" = "之後又換過線路，所以沒有復原";
 "loc.undone" = "已換回 {place}";
@@ -846,6 +847,7 @@
 "req.viaDirect" = "直連";
 "req.viewApps" = "依應用程式";
 "req.viewList" = "連線";
+"req.why" = "為什麼走這條？";
 "rules.add" = "新增到最前";
 "rules.addBtn" = "新增規則";
 "rules.addCond" = "新增條件";
@@ -898,8 +900,10 @@
 "rules.srcHint.list" = "網站頁裡的規則列表";
 "rules.srcHint.site" = "在網站頁可見";
 "rules.subtitle" = "從上往下比對，第一條命中的生效；拖曳調整順序，測試請求會走哪裡。";
+"rules.test.addFor" = "為 {site} 新增規則";
 "rules.test.app" = "App（可選）";
 "rules.test.clear" = "清除測試";
+"rules.test.editHit" = "修改這條規則";
 "rules.test.hit" = "命中第 {n} 條";
 "rules.test.host" = "要測試的網站或 IP";
 "rules.test.mode" = "{mode} 模式：不使用規則";
