@@ -721,6 +721,10 @@
 "reason.core.not_running.hint" = "請先開啟 Linker。";
 "reason.core.port_busy" = "{addr} 被別的程式佔用了";
 "reason.core.port_busy.hint" = "結束佔用它的程式（常見是另一個代理軟體），或在「設定檔」頁把 listen 改成空閒連接埠。";
+"reason.core.vpn_denied" = "沒有允許 Linker 設定 VPN";
+"reason.core.vpn_denied.hint" = "再次開啟 Linker，在手機詢問時選擇允許。";
+"reason.core.vpn_timeout" = "VPN 沒有啟動";
+"reason.core.vpn_timeout.hint" = "先關掉其他 VPN 應用程式，再重新開啟 Linker。";
 "reason.delay.closed" = "伺服器斷開了連線";
 "reason.delay.dns" = "網域解析失敗";
 "reason.delay.failed" = "測試失敗";

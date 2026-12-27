@@ -101,7 +101,7 @@ private fun App(state: AppState, labels: AppLabels, mode: ThemeMode, onMode: (Th
     var openGroup by rememberSaveable { mutableStateOf<String?>(null) }
     // The Lines list's place, kept while a group's page shows (V2EX #214).
     val linesList = rememberLazyListState()
-    val denied = stringResource(R.string.vpn_permission_denied)
+    val denied = Problem(stringResource(R.string.reason_core_vpn_denied), stringResource(R.string.reason_core_vpn_denied_hint))
     val autoName = stringResource(R.string.lines_auto_name)
     val autoAdded = stringResource(R.string.lines_auto_added)
     val onboarding = remember { Onboarding(context.applicationContext) }
@@ -130,7 +130,7 @@ private fun App(state: AppState, labels: AppLabels, mode: ThemeMode, onMode: (Th
 
     // The system's VPN dialog, shown the first time (VpnService.prepare).
     val consent = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
-        if (it.resultCode == Activity.RESULT_OK) connect() else state.startError = Problem(denied)
+        if (it.resultCode == Activity.RESULT_OK) connect() else state.startError = denied
     }
 
     /** Connect, asking for VPN permission the first time. */

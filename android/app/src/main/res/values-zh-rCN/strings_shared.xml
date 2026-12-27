@@ -564,6 +564,10 @@
     <string name="reason_rulelist_exists">已有名为 %1$s 的规则列表</string>
     <string name="reason_core_not_running">Linker 未开启</string>
     <string name="reason_core_not_running_hint">请先开启 Linker。</string>
+    <string name="reason_core_vpn_denied">没有允许 Linker 设置 VPN</string>
+    <string name="reason_core_vpn_denied_hint">再次开启 Linker，在手机询问时选择允许。</string>
+    <string name="reason_core_vpn_timeout">VPN 没有启动</string>
+    <string name="reason_core_vpn_timeout_hint">先关掉其他 VPN 应用，再重新开启 Linker。</string>
     <string name="reason_profile_conflict">配置已在别处被修改</string>
     <string name="reason_profile_conflict_hint">请重新加载后再改一次。</string>
     <string name="reason_assistant_not_setup">AI 助手还没有设置 API 密钥或模型</string>

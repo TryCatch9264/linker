@@ -564,6 +564,10 @@
     <string name="reason_rulelist_exists">A rule list named %1$s already exists</string>
     <string name="reason_core_not_running">Linker is off</string>
     <string name="reason_core_not_running_hint">Turn Linker on first.</string>
+    <string name="reason_core_vpn_denied">Linker was not allowed to set up a VPN</string>
+    <string name="reason_core_vpn_denied_hint">Turn Linker on again and allow the VPN when your phone asks.</string>
+    <string name="reason_core_vpn_timeout">The VPN did not start</string>
+    <string name="reason_core_vpn_timeout_hint">Turn off other VPN apps, then turn Linker on again.</string>
     <string name="reason_profile_conflict">The configuration was changed elsewhere meanwhile</string>
     <string name="reason_profile_conflict_hint">Reload the page and make your change again.</string>
     <string name="reason_assistant_not_setup">The assistant has no API key or model yet</string>
