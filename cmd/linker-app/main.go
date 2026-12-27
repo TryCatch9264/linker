@@ -77,6 +77,14 @@ func main() {
 		}
 		return
 	}
+	// Installing for all users, and the elevated part of uninstalling it,
+	// need neither the home nor a window (Windows).
+	if handled, code := dispatchInstallAllUsers(os.Args[1:]); handled {
+		os.Exit(code)
+	}
+	if handled, code := dispatchMachineUninstall(os.Args[1:]); handled {
+		os.Exit(code)
+	}
 	// The elevated copy consumes its own arguments before anything reads the
 	// home, the API address or the instance lock.
 	if rest, err := applyElevatedArgs(os.Args[1:]); err != nil {

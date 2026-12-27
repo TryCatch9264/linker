@@ -102,6 +102,13 @@ jobs:
       - name: Build
         shell: bash
         run: make build
+      - name: Install for all users for real, start and uninstall (Windows runners run as administrator)
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          make windows-app VERSION=v0.0.1
+          cp bin/linker bin/linker.exe # from the Build step
+          pwsh -NoProfile -File scripts/windows-allusers/e2e.ps1 -Exe bin/Linker.exe -Cli bin/linker.exe
 
   ui-smoke:
     # The built UI against a real daemon in Chromium: every page in light

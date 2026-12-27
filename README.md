@@ -52,7 +52,7 @@ It prints the commit and workflow run the file came from; an error means the fil
 | Platform | Package | Getting started |
 | --- | --- | --- |
 | **macOS · Apple silicon & Intel** | `Linker_<version>_macos.dmg` | Open the disk image and drag Linker to Applications. Universal and per-chip ZIPs are also available. |
-| **Windows · x64** | `Linker_<version>_windows_amd64.exe` | Open it: this is the desktop app. (The `.zip` files hold only the command-line tool.) It needs Microsoft WebView2, which Windows 11 and most Windows 10 machines have; Linker offers the download when it is missing. |
+| **Windows · x64** | `Linker_<version>_windows_amd64.exe` | Open it: this is the desktop app. (The `.zip` files hold only the command-line tool.) It needs Microsoft WebView2, which Windows 11 and most Windows 10 machines have; Linker offers the download when it is missing. It installs for you alone; on a shared computer, Settings → **Install for everyone on this computer** (or `--install-all-users`, as administrator) installs it in Program Files for every account ([details](docs/windows-build.md#installing-for-everyone-on-the-computer)). |
 | **Windows · ARM64** | `Linker_<version>_windows_arm64.exe` | Use this build on ARM Windows devices; WebView2 is required. |
 | **Linux · x64 / ARM64 (Debian, Ubuntu)** | `Linker_<version>_linux_<arch>.deb` | `sudo apt install ./Linker_<version>_linux_<arch>.deb`. Includes the `linker` CLI; updates come as new packages. |
 | **Linux · x64 / ARM64 (Fedora)** | `Linker_<version>_linux_<arch>.rpm` | `sudo dnf install ./Linker_<version>_linux_<arch>.rpm`. Includes the `linker` CLI; updates come as new packages. Enhanced mode is not yet verified on Fedora (see below). |
