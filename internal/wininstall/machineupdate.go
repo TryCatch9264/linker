@@ -84,8 +84,11 @@ func ParseUpdateArgs(args []string) (UpdateArgs, error) {
 	case containsArg(args, applyUpdateArg):
 		a.Step = StepApply
 		a.File, a.Version = argValue(args, applyUpdateArg), argValue(args, versionArg)
-		if !localDrivePath(a.File) || !releaseTag.MatchString(a.Version) {
-			return a, errors.New("--apply-update needs the update's full path on a local drive and --version vX.Y.Z")
+		// The file is judged by the step itself (openUpdateFile), after
+		// the versions, so every file that cannot be used gets one answer,
+		// ExitChecksum, a command line included.
+		if a.File == "" || !releaseTag.MatchString(a.Version) {
+			return a, errors.New("--apply-update needs the update's path and --version vX.Y.Z")
 		}
 		if p := argValue(args, proxyArg); p != "" {
 			if !loopbackAddr(p) {

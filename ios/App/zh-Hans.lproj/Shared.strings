@@ -728,6 +728,10 @@
 "reason.core.not_running.hint" = "请先开启 Linker。";
 "reason.core.port_busy" = "{addr} 被别的程序占用了";
 "reason.core.port_busy.hint" = "退出占用它的程序（常见是另一个代理软件），或在「配置文件」页把 listen 改成空闲端口。";
+"reason.core.vpn_denied" = "没有允许 Linker 设置 VPN";
+"reason.core.vpn_denied.hint" = "再次开启 Linker，在手机询问时选择允许。";
+"reason.core.vpn_timeout" = "VPN 没有启动";
+"reason.core.vpn_timeout.hint" = "先关掉其他 VPN 应用，再重新开启 Linker。";
 "reason.delay.closed" = "服务器断开了连接";
 "reason.delay.dns" = "域名解析失败";
 "reason.delay.failed" = "测试失败";
