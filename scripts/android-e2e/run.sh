@@ -307,6 +307,26 @@ if python3 "$HERE/ui.py" tap Lines && sleep 2 && python3 "$HERE/ui.py" tap "Test
 	}
 	if open_requests; then
 		shot 6-requests
+		# By app: the shell's requests are one row; it opens the shell's own.
+		if python3 "$HERE/ui.py" tap "By app" && wait_has "com.android.shell" 5 || python3 "$HERE/ui.py" has Shell; then
+			ok "Requests: By app lists the shell"
+			shot 6-requests-by-app
+			adb shell cmd uimode night yes; sleep 3
+			shot 6-requests-by-app-dark
+			adb shell cmd uimode night no; sleep 3
+			if python3 "$HERE/ui.py" tap com.android.shell Shell && sleep 3 && wait_has "203.0.113.5:18080" && python3 "$HERE/ui.py" has "Show all"; then
+				ok "Requests: one app's requests"
+				shot 6-requests-one-app
+				python3 "$HERE/ui.py" tap "Show all"; sleep 2
+				python3 "$HERE/ui.py" has "Per app: open connections, speed now, and the data of the requests shown" && ok "Requests: Show all returns to By app" || bad "Requests: Show all"
+			else
+				bad "Requests: one app's requests"
+			fi
+		else
+			bad "Requests: By app"
+			shot 6-requests-by-app
+		fi
+		python3 "$HERE/ui.py" tap Connections; sleep 2
 		# The emulator's own background traffic fills the list: find ours
 		# with search, as a person would.
 		# The search icon and the field's placeholder share one label

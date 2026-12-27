@@ -53,15 +53,26 @@ class LinkerApi(private val manager: Manager) {
     /** GET /v1/nodes, for where nodes come from and their kinds (parseSources, parseNodeKinds). */
     suspend fun nodes(): JSONObject = call("GET", "/v1/nodes")
 
-    /** The request history, newest first; state is active, closed or failed. */
-    suspend fun requests(state: String? = null, q: String? = null, limit: Int = 200): List<Request> {
-        val params = buildList {
-            state?.let { add("state=$it") }
-            q?.takeIf { it.isNotBlank() }?.let { add("q=" + java.net.URLEncoder.encode(it, "UTF-8")) }
-            add("limit=$limit")
-        }
-        return parseRequests(call("GET", "/v1/requests?" + params.joinToString("&")))
+    private fun requestQuery(state: String?, q: String?) = buildList {
+        state?.let { add("state=$it") }
+        q?.takeIf { it.isNotBlank() }?.let { add("q=" + java.net.URLEncoder.encode(it, "UTF-8")) }
     }
+
+    /**
+     * The request history, newest first; state is active, closed or failed.
+     * [app]: only that app's ([Request.appKey], "" for the unknown ones),
+     * out of the whole history. The daemon's own filter matches parts of a
+     * name, so it is applied here.
+     */
+    suspend fun requests(state: String? = null, q: String? = null, app: String? = null): List<Request> {
+        val limit = if (app == null) 200 else 1000 // 1000: everything
+        val all = parseRequests(call("GET", "/v1/requests?" + (requestQuery(state, q) + "limit=$limit").joinToString("&")))
+        return if (app == null) all else all.filter { it.appKey == app }
+    }
+
+    /** The same requests summed by app; sort is speed or total. */
+    suspend fun requestApps(state: String?, q: String?, sort: String): List<RequestApp> =
+        parseRequestApps(call("GET", "/v1/requests/apps?" + (requestQuery(state, q) + "sort=$sort").joinToString("&")))
 
     /** Closes one connection, or every connection when id is null. */
     suspend fun closeConnection(id: String?) =
