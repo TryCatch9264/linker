@@ -191,7 +191,7 @@ quit
 start --hidden
 "$CLI" --home "$LINKER_HOME" --json core start > /dev/null || bad "the core does not start"
 quit
-started=0 menus=0
+started=0 menus=0 clean=0
 menu() { "$PY" "$HERE/menu.py" 2> /dev/null; }
 menu_says() { menu | grep -q "$1"; }
 for c in 1 2 3 4 5 6 7 8 9 10; do
@@ -200,8 +200,20 @@ for c in 1 2 3 4 5 6 7 8 9 10; do
 	running && started=$((started+1))
 	within 5 menu_says 'Quit Linker' && menus=$((menus+1))
 	quit
+	# A quit that ran to its end took daemon.json away and kept the settings.
+	[ ! -e "$LINKER_HOME/daemon.json" ] && grep -q 'Ctrl+Alt+Shift+F10' "$LINKER_HOME/state.json" && grep -q '"running": true' "$LINKER_HOME/state.json" && clean=$((clean+1))
 done
 [ "$started" = 10 ] && ok "started 10 times with the core running: it stays up every time" || { bad "started 10 times with the core running: up only $started times"; tail -5 "$LINKER_HOME/app.log"; }
+
+# The end of a login session: SIGTERM, then SIGHUP at once.
+start --hidden
+kill -TERM "$APPPID"; kill -HUP "$APPPID"
+wait "$APPPID" 2> /dev/null; APPPID=; within 10 not webview
+[ ! -e "$LINKER_HOME/daemon.json" ] && ok "end of the session (SIGTERM, then SIGHUP): the quit still finishes" || bad "end of the session: the quit was cut short"
+start --hidden
+kill -HUP "$APPPID"; wait "$APPPID" 2> /dev/null; APPPID=; within 10 not webview
+[ ! -e "$LINKER_HOME/daemon.json" ] && ok "SIGHUP: the quit finishes" || bad "SIGHUP: the quit was cut short"
+[ "$clean" = 10 ] && ok "quit 10 times by SIGTERM: each quit finished, the settings and the running core are remembered" || { bad "quit 10 times by SIGTERM: only $clean finished with the settings kept"; cat "$LINKER_HOME/state.json"; }
 
 # What a right click on the tray icon shows (#506): the menu was often empty,
 # and never changed after the start.
