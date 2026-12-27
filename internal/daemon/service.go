@@ -181,6 +181,10 @@ type state struct {
 	// HideMenuBarSpeed: the app's menu-bar icon shows no speed (an app
 	// preference, so not in the profile).
 	HideMenuBarSpeed bool `json:"hide_menu_bar_speed,omitempty"`
+	// MenuBarSpeedOnly: on macOS, the speed without the icon.
+	MenuBarSpeedOnly bool `json:"menu_bar_speed_only,omitempty"`
+	// MenuBarSpeedOneLine: on macOS, that speed on one line, not two.
+	MenuBarSpeedOneLine bool `json:"menu_bar_speed_one_line,omitempty"`
 	// ShowAtLogin: opened at login, the app shows its window (by default
 	// it starts silently in the tray). LightweightWindow: closing the
 	// window frees it. App preferences, so not in the profile.

@@ -196,6 +196,13 @@ are in [design-windows-all-users.md](design-windows-all-users.md).
   installed is the one that replaced it and the copy matches
   `previous.json` (8 otherwise), and keeps the version it replaces in turn.
   Each person's profile choice when going back stays their own.
+- **Testing an update from a real release:** the workflow "Windows
+  all-users update from a real release" (run by hand, as it needs the
+  internet) installs a build of this tree for everyone, stamped as an
+  older version, and updates it to a published release with
+  `--apply-update`, checking a changed file and a network path are
+  refused, the installed file matches the release's `SHA256SUMS`, and
+  the replaced version is kept (`scripts/windows-allusers/release-update.ps1`).
 
 ### Several people signed in at once
 
