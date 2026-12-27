@@ -322,7 +322,10 @@ func (s *Service) onNetworkLocked(n netinfo.Snapshot) {
 	subnet := usesSubnet(s.prof)
 	gateway := s.lanGatewayChanged() || s.lanAuthChanged() || s.lanSourcesChanged()
 	device := s.runDeviceFallback != nil && s.runDeviceNetwork != s.deviceNetworkKey()
-	if ov.policy == old.policy && ov.def == old.def && !subnet && !gateway && !device {
+	// Android: the network gained or lost IPv6, so the VPN gains or loses
+	// its IPv6 address (tunIPv4Only).
+	v6 := s.platform == PlatformAndroid && s.core.Running() && s.runTUNIPv4Only != s.tunIPv4Only()
+	if ov.policy == old.policy && ov.def == old.def && !subnet && !gateway && !device && !v6 {
 		return
 	}
 	oldMode := s.effectiveMode(s.prof)
@@ -330,7 +333,7 @@ func (s *Service) onNetworkLocked(n netinfo.Snapshot) {
 	if newMode == "" {
 		newMode = s.prof.Mode
 	}
-	reload := s.core.Running() && (newMode != oldMode || subnet || gateway || device)
+	reload := s.core.Running() && (newMode != oldMode || subnet || gateway || device || v6)
 	if reload {
 		// Capture the person's picks while the old overlay still says
 		// which live picks are the policy's, not theirs.
@@ -351,6 +354,10 @@ func (s *Service) onNetworkLocked(n netinfo.Snapshot) {
 		why := "network changed"
 		if ov.policy != "" {
 			why = "network policy " + ov.policy
+		} else if v6 && s.runTUNIPv4Only {
+			why = "the network has IPv6"
+		} else if v6 {
+			why = "the network has no IPv6: the VPN goes without it"
 		}
 		if err := s.reloadLocked(why, false); err != nil {
 			s.event("network", "reload failed: %v", err)
