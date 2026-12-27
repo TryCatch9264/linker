@@ -155,6 +155,29 @@ data class Status(
     }
 }
 
+/** How updating one subscription went: its lines now, or why it failed. */
+data class SubscriptionUpdate(
+    val name: String,
+    val nodes: Int,
+    val error: String?,
+    val errorCode: String = "",
+    val errorArgs: Map<String, String> = emptyMap(),
+)
+
+fun parseUpdates(a: JSONArray?): List<SubscriptionUpdate> = a.objects().map {
+    SubscriptionUpdate(
+        name = it.optString("name"),
+        nodes = it.optInt("nodes"),
+        error = it.optString("error").ifEmpty { null },
+        errorCode = it.optString("error_code"),
+        errorArgs = parseArgs(it.optJSONObject("error_args")),
+    )
+}
+
+/** The host of a subscription address, without www.: its default name; null without one. */
+fun subscriptionName(url: String): String? =
+    runCatching { java.net.URI(url.trim()).host }.getOrNull()?.ifEmpty { null }?.removePrefix("www.")
+
 /** The named values of a reason or summary code. */
 internal fun parseArgs(o: JSONObject?): Map<String, String> =
     o?.let { a -> a.keys().asSequence().associateWith { a.optString(it) } } ?: emptyMap()
