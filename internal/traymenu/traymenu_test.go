@@ -518,3 +518,26 @@ func TestCompact(t *testing.T) {
 		}
 	}
 }
+
+// The system proxy points at another program: the item is not checked, and a
+// click turns Linker's on instead of turning the other program's off.
+func TestSystemProxyOfAnotherProgram(t *testing.T) {
+	st := status()
+	st.SystemProxy = &sysproxy.Status{Enabled: true, Server: "127.0.0.1:10808", Other: true}
+	for _, goos := range []string{"darwin", "windows"} {
+		i := in(st)
+		i.GOOS = goos
+		found := false
+		for _, it := range Build(i).Items {
+			if it.Action.Kind == ActSystemProxy {
+				found = true
+				if it.Checked || !it.Action.On {
+					t.Errorf("%s: %+v", goos, it)
+				}
+			}
+		}
+		if !found {
+			t.Errorf("%s: no system proxy item", goos)
+		}
+	}
+}

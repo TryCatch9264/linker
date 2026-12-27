@@ -1710,13 +1710,14 @@ async function interactions(browser, base, api, shots) {
     await step(page, problems, shots, "Home: on, but neither the system proxy nor enhanced mode takes traffic: a notice turns the system proxy on", async () => {
       // This Linux has no system proxy Linker can set, so the status is
       // stubbed as on a Mac or Windows PC whose system proxy was turned
-      // off: capture "none", system proxy off. Turning it on is stubbed too.
+      // taken over by another program: capture "none", `other`. Every switch
+      // then shows it off. Turning it on is stubbed too.
       let fixed = false;
       const stubStatus = async (route) => {
         const res = await route.fetch();
         const st = await res.json();
         st.running = true;
-        st.system_proxy = fixed ? { enabled: true, server: st.listen } : { enabled: false };
+        st.system_proxy = fixed ? { enabled: true, server: st.listen } : { enabled: true, server: "127.0.0.1:10808", other: true };
         st.capture = fixed ? "system_proxy" : "none";
         await route.fulfill({ response: res, json: st });
       };
@@ -1739,6 +1740,14 @@ async function interactions(browser, base, api, shots) {
         await notice.waitFor({ timeout: 8000 });
         const text = await notice.innerText();
         if (!text.includes("Traffic isn't going through Linker")) throw new Error(`notice: ${text}`);
+        const chip = await page.locator('main [data-status-chip="sysproxy"]').innerText();
+        if (!/Off\s*$/.test(chip)) throw new Error(`another program's proxy shows as: ${chip}`);
+        await go("overview");
+        const sw = page.locator('main [data-anchor="sysproxy"] [role="switch"]');
+        await sw.waitFor({ timeout: 8000 });
+        if ((await sw.getAttribute("aria-checked")) !== "false") throw new Error("another program's proxy shows the switch on");
+        await go("home");
+        await notice.waitFor({ timeout: 8000 });
         // For review by eye: the notice, light and dark, both widths.
         for (const theme of THEMES)
           for (const width of WIDTHS) {

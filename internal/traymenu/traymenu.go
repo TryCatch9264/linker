@@ -275,7 +275,7 @@ func Build(in Input) Model {
 
 	// How traffic gets to Linker.
 	add(sep)
-	sysOn := st.SystemProxy != nil && st.SystemProxy.Enabled
+	sysOn := st.SystemProxy.Ours()
 	add(key(Item{Kind: Check, Label: t.sysProxy, Checked: sysOn, Action: Action{Kind: ActSystemProxy, On: !sysOn}}, "CmdOrCtrl+S"))
 	add(key(tunItem(st, t), "CmdOrCtrl+E"))
 	if st.TUNNeedsAdmin {

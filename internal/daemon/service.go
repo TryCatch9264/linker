@@ -1411,6 +1411,10 @@ func (s *Service) Status() api.Status {
 			st.LinesFrom = s.prof.LinesFrom
 		}
 	}
+	if sp != nil && sp.Enabled {
+		host, port, err := s.listenHostPort()
+		sp.Other = err == nil && !sameProxyServer(sp.Server, host, port)
+	}
 	st.SystemProxy = sp
 	st.Groups, _ = s.groupsFrom(running, live, liveErr)
 	st.Nicknames = s.prof.Nicknames
