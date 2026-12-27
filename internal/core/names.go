@@ -98,11 +98,11 @@ const FeatureXHTTP = "xhttp"
 // server's certificate.
 const FeatureCertificatePin = "certificate_sha256"
 
-// FeatureDNSTT: the Helper runs TypeDNSTT lines.
+// FeatureDNSTT: the Helper runs TypeDNSTT lines (built with with_dnstt).
 const FeatureDNSTT = "dnstt"
 
 // HelperFeatures are the features of this build's Helper.
-var HelperFeatures = append([]string{FeatureLimits, FeatureDeviceMAC, FeatureUnboundDial, FeatureSystemDNS, FeatureCertificatePin, FeatureDNSTT}, xhttpFeature...)
+var HelperFeatures = append([]string{FeatureLimits, FeatureDeviceMAC, FeatureUnboundDial, FeatureSystemDNS, FeatureCertificatePin}, append(xhttpFeature, dnsttFeature...)...)
 
 // Limit is a listener's speed limit in bytes per second, each direction
 // shared by all its connections (TCP and UDP); 0 is none. Down is toward

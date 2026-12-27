@@ -44,7 +44,8 @@ Linked with them, each under its own licence (in its module directory):
 
 ## dnstt (DNS tunnel lines)
 
-Every build links the client side of **dnstt** (`www.bamsoftware.com/git/dnstt.git`,
+Builds with the `with_dnstt` tag (every build `make` produces) link the
+client side of **dnstt** (`www.bamsoftware.com/git/dnstt.git`,
 v1.20260501.0, by David Fifield) to run lines over a DNS tunnel
 (`internal/dnstt`, `internal/core/singbox/dnstt.go`). Its `dns`, `noise` and
 `turbotunnel` packages are linked as published; `internal/dnstt` adapts its

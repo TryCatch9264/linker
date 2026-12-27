@@ -2,17 +2,19 @@
 # need with_quic, uTLS/REALITY need with_utls, TUN needs with_gvisor.
 # with_xhttp links Xray (xray-core, MPL-2.0; NOTICE) for VLESS over XHTTP
 # lines, which sing-box lacks (core/singbox xhttp_xray.go); without it
-# such lines refuse connections.
-TAGS ?= with_gvisor,with_quic,with_utls,with_wireguard,with_clash_api,with_dhcp,with_xhttp
+# such lines refuse connections. with_dnstt links the dnstt client (CC0) for
+# lines over a DNS tunnel (core/singbox dnstt.go, internal/dnstt); without
+# it those lines refuse connections too.
+TAGS ?= with_gvisor,with_quic,with_utls,with_wireguard,with_clash_api,with_dhcp,with_xhttp,with_dnstt
 # The iOS Packet Tunnel: no Clash API (stats are counted in process) and no
 # DHCP DNS (iOS keeps the system resolver), plus sing-box's low-memory
 # buffers for the extension's ~50 MiB limit (docs/ios-plan.md).
 # with_low_memory also caps XHTTP's and DNS tunnels' buffers (core/singbox
 # xhttp_lowmem.go, dnstt_lowmem.go).
-IOS_TAGS ?= with_gvisor,with_quic,with_utls,with_wireguard,with_low_memory,with_xhttp
+IOS_TAGS ?= with_gvisor,with_quic,with_utls,with_wireguard,with_low_memory,with_xhttp,with_dnstt
 # Android's VpnService: the same, without the low-memory buffers (Android
 # sets no 50 MiB limit on it; docs/android-plan.md).
-ANDROID_TAGS ?= with_gvisor,with_quic,with_utls,with_wireguard,with_xhttp
+ANDROID_TAGS ?= with_gvisor,with_quic,with_utls,with_wireguard,with_xhttp,with_dnstt
 SINGBOX_VERSION := $(shell go list -m -f '{{.Version}}' github.com/sagernet/sing-box)
 VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
 # Info.plist wants a plain number: v0.1.0 -> 0.1.0, anything else -> 0.0.0.

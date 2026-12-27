@@ -19,6 +19,7 @@ func slipnetLink(fields map[int]string, n int, enc *base64.Encoding) string {
 }
 
 func TestSlipNetDNSTT(t *testing.T) {
+	needDNSTT(t)
 	link := slipnetLink(map[int]string{0: "18", 1: "dnstt", 2: "Moscow", 3: "t.example.com", 4: "8.8.8.8:53:0,1.1.1.1",
 		8: "10880", 11: strings.ToUpper(testDNSTTKey), 12: "u", 13: "p", 22: "udp"}, 70, base64.StdEncoding)
 	n, err := ParseURI(link)
@@ -37,6 +38,7 @@ func TestSlipNetDNSTT(t *testing.T) {
 }
 
 func TestSlipNetDNSTTSSH(t *testing.T) {
+	needDNSTT(t)
 	// Unpadded base64, wrapped over lines as a terminal shows it.
 	link := slipnetLink(map[int]string{0: "17", 1: "dnstt_ssh", 3: "s.example.com", 4: "",
 		11: testDNSTTKey, 14: "1", 15: "root", 16: "pw", 17: "2222", 22: "tls"}, 23, base64.RawStdEncoding)
@@ -82,6 +84,7 @@ func TestSlipNetResolvers(t *testing.T) {
 }
 
 func TestSlipNetRefused(t *testing.T) {
+	needDNSTT(t)
 	secret := "hunter2-secret"
 	for name, tc := range map[string]struct{ link, want string }{
 		"other type":  {slipnetLink(map[int]string{0: "18", 1: "sayedns", 3: "t.example.com", 11: testDNSTTKey, 13: secret}, 23, base64.StdEncoding), "sayedns profiles are not supported"},
@@ -151,5 +154,24 @@ func TestDNSTTNotExported(t *testing.T) {
 	}
 	if _, err := ToClash(n); !errors.Is(err, ErrDNSTTExport) {
 		t.Errorf("clash: %v", err)
+	}
+}
+
+func needDNSTT(t *testing.T) {
+	t.Helper()
+	if !DNSTTBuilt {
+		t.Skip("built without with_dnstt")
+	}
+}
+
+// Without the tunnel in the build, slipnet:// links are refused, not
+// imported as lines that never connect.
+func TestSlipNetNotBuilt(t *testing.T) {
+	if DNSTTBuilt {
+		t.Skip("built with with_dnstt")
+	}
+	link := slipnetLink(map[int]string{0: "18", 1: "dnstt", 3: "t.example.com", 11: testDNSTTKey}, 23, base64.StdEncoding)
+	if _, err := ParseURI(link); err == nil || !strings.Contains(err.Error(), "no DNS tunnel") {
+		t.Fatalf("import: %v", err)
 	}
 }

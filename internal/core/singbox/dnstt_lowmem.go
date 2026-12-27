@@ -1,4 +1,4 @@
-//go:build with_low_memory
+//go:build with_dnstt && with_low_memory
 
 package singbox
 

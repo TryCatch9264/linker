@@ -40,6 +40,9 @@ var errSlipNet = errors.New("slipnet link: not a SlipNet profile (base64 of fiel
 // line over the tunnel, dnstt_ssh an SSH line. Of several resolvers the
 // first is used.
 func parseSlipNet(raw string) (*Node, error) {
+	if !DNSTTBuilt {
+		return nil, errors.New("slipnet link: this build of Linker has no DNS tunnel (dnstt) support")
+	}
 	_, payload, _ := strings.Cut(raw, "://")
 	payload = strings.Join(strings.Fields(payload), "")
 	var data []byte
