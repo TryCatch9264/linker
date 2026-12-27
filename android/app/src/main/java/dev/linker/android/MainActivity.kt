@@ -42,6 +42,7 @@ import dev.linker.android.ui.Accent
 import dev.linker.android.ui.Appearance
 import dev.linker.android.ui.AddLines
 import dev.linker.android.ui.AddLinesDialogs
+import dev.linker.android.ui.chooseLine
 import dev.linker.android.ui.AppsScreen
 import dev.linker.android.ui.HomeScreen
 import dev.linker.android.ui.GroupScreen
@@ -234,7 +235,7 @@ private fun App(state: AppState, labels: AppLabels, mode: ThemeMode, onMode: (Th
                             testing = state.testing,
                             busy = state.busy,
                             onBack = { openGroup = null },
-                            onSelect = { g, m -> scope.launch { state.act { select(g, m) } } },
+                            onSelect = { g, m -> chooseLine(context, scope, state, g, m) },
                             onTest = { g -> scope.launch { state.testGroup(g) } },
                         ) else LinesScreen(
                             status = state.status,
@@ -243,7 +244,7 @@ private fun App(state: AppState, labels: AppLabels, mode: ThemeMode, onMode: (Th
                             sources = state.sources,
                             testing = state.testing,
                             busy = state.busy,
-                            onSelect = { g, m -> scope.launch { state.act { select(g, m) } } },
+                            onSelect = { g, m -> chooseLine(context, scope, state, g, m) },
                             onTest = { names -> scope.launch { state.test(names) } },
                             onAddAuto = {
                                 scope.launch {

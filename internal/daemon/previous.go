@@ -85,6 +85,17 @@ func (s *Service) settlePrevious() {
 	if s.home == "" || s.mobile() {
 		return
 	}
+	if s.shared != nil {
+		// The kept copy is the computer's (SharedInstall.Previous); this
+		// person keeps only the note with their backup from before.
+		if p, err := readPrevious(s.pendingPath()); err == nil {
+			os.Remove(s.pendingPath())
+			if p.Version != version.Version {
+				writePrevious(s.previousPath(), p)
+			}
+		}
+		return
+	}
 	dir := update.PreviousDir(s.updatesDir())
 	if p, err := readPrevious(s.pendingPath()); err == nil {
 		os.Remove(s.pendingPath())

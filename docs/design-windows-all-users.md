@@ -1,6 +1,6 @@
 # Design: a Windows install for all users
 
-Status: agreed (review on #525); being built.
+Status: agreed (review on #525). Install, uninstall, updates and going back are built; two people at once follows.
 
 Linker for Windows installs itself for one person: `Linker.exe` copies itself
 to `%LOCALAPPDATA%\Programs\Linker` on first start (`internal/wininstall`),
@@ -166,22 +166,26 @@ and apply updates without a prompt.
 
 ## Uninstalling
 
-"Apps & features" runs `Linker.exe --uninstall --all-users`, which asks for
-elevation.
+"Apps & features" runs `Linker.exe --uninstall`. Run from the all-users
+program, it does the person's own part first: their Linker quits, and
+their system proxy, login item and CLI shim go. Then it asks for elevation
+for the rest.
 
 - **Removed:**
-  - the program and the CLI copy in `C:\Program Files\Linker`, but not
-    the Helper's files;
+  - the program in `C:\Program Files\Linker`;
   - the common shortcut and the HKLM entry;
   - `%ProgramData%\Linker\App`;
-  - the login item of the person uninstalling.
-- **Kept:** everyone's data folder, as today.
-- **Other signed-in people:** if they still run Linker, the uninstall
-  stops and names them, and asks for Linker to be quit first. A clean quit
-  turns off that person's system proxy. A Linker that is simply ended
-  would leave their proxy pointing at a closed port.
+  - the app block's filters, as a per-user uninstall already removes them.
+- **Kept:** everyone's data folder, as today, and the Linker Helper's
+  service and files: another account's Linker may still use it.
+  `--uninstall-helper` removes it.
+- **Other signed-in people:** if they still run Linker (all-users, or a
+  per-user one that has not moved yet), the uninstall
+  stops and asks for Linker to be quit first. A clean quit turns off that
+  person's system proxy. A Linker that is simply ended would leave their
+  proxy pointing at a closed port.
 - **Other accounts' login items and CLI copies:** they stay. Windows skips
-  a login item whose program is gone, and the CLI copy works on its own.
+  a login item whose program is gone, and each person's CLI is their own.
 
 ## Moving from a per-user install
 
