@@ -715,7 +715,13 @@ func New(cfg Config) (*Service, error) {
 	s.gatewayOn.Store(p.GatewayOn())
 	s.rev = revision(p)
 	if b, err := os.ReadFile(s.statePath()); err == nil {
-		_ = json.Unmarshal(b, &s.st)
+		if err := json.Unmarshal(b, &s.st); err != nil {
+			// The next save would replace it: keep what is there.
+			log.Printf("read settings: %v; the file is kept as state.json.broken", err)
+			if err := replaceFile(s.statePath(), s.statePath()+".broken"); err != nil {
+				log.Printf("read settings: %v", err)
+			}
+		}
 		// A choice saved for a group that now picks by itself (Linker's
 		// Auto, once a speed-picked select group) is dropped.
 		if s.st.Selected != nil {
@@ -758,8 +764,9 @@ func (s *Service) saveState() {
 	if s.home == "" {
 		return
 	}
-	b, _ := json.MarshalIndent(s.st, "", "  ")
-	_ = os.WriteFile(s.statePath(), b, 0o600)
+	if err := s.writeStateLocked(); err != nil {
+		log.Printf("save settings: %v", err)
+	}
 }
 
 func (s *Service) loadSub(name string) *subCache {
@@ -796,7 +803,7 @@ func (s *Service) saveSub(name string, c *subCache) error {
 		return err
 	}
 	s.updateLogSecrets()
-	return os.WriteFile(s.subPath(name), b, 0o600)
+	return writeFileSynced(s.subPath(name), b)
 }
 
 func (s *Service) subNodes(name string) []node.Node { return s.loadSub(name).Nodes }

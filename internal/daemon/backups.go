@@ -7,7 +7,6 @@ import (
 	"encoding/json"
 	"errors"
 	"maps"
-	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -454,16 +453,9 @@ func (s *Service) writeStateLocked() error {
 	if err != nil {
 		return err
 	}
-	path := s.statePath()
-	temp := filepath.Join(s.home, ".restore-state-"+backup.ID())
-	if err = backup.WriteFile(temp, b); err != nil {
-		return err
-	}
-	if err = os.Rename(temp, path); err != nil {
-		os.Remove(temp)
-		return err
-	}
-	return nil
+	// Never in place: Linker may end at any moment, and a file cut short
+	// loses every setting at the next start.
+	return writeFileSynced(s.statePath(), b)
 }
 func (s *Service) RestoreBackup(req api.RestoreRequest) (result api.RestoreResult, retErr error) {
 	defer func() { result.WarningDetails = backupMessages(result.Warnings) }()
