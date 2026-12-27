@@ -107,8 +107,10 @@ jobs:
         shell: bash
         run: |
           make windows-app VERSION=v0.0.1
-          cp bin/linker bin/linker.exe # from the Build step
-          pwsh -NoProfile -File scripts/windows-allusers/e2e.ps1 -Exe bin/Linker.exe -Cli bin/linker.exe
+          # The CLI from the Build step, in a folder of its own: on Windows
+          # linker.exe and Linker.exe are the same name.
+          mkdir -p bin/cli && cp bin/linker bin/cli/linker.exe
+          pwsh -NoProfile -File scripts/windows-allusers/e2e.ps1 -Exe bin/Linker.exe -Cli bin/cli/linker.exe
 
   ui-smoke:
     # The built UI against a real daemon in Chromium: every page in light
