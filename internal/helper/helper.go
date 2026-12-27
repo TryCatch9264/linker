@@ -10,7 +10,9 @@
 //     cache file in the helper's own directory, the controller on loopback
 //     only, and any file the config names (rule sets, certificates, keys)
 //     must lie inside the owner's home folder, so the helper cannot be used
-//     to read or write other files as root.
+//     to read or write other files as root;
+//   - the system proxy (macOS) is only ever pointed at this computer, and
+//     only Linker's own setting is cleared (systemProxy).
 package helper
 
 import (
@@ -141,6 +143,9 @@ func Serve(ctx context.Context, o Options) error {
 		}))
 	}
 	mux.HandleFunc("POST /gateway-sleep", fc.gatewaySleep)
+	if core.HelperSetsSystemProxy {
+		mux.Handle("POST /system-proxy", newSystemProxy(o.Dir))
+	}
 	mux.HandleFunc("GET /kill-switch", fc.killSwitch)
 	mux.HandleFunc("POST /kill-switch", fc.killSwitch)
 	mux.Handle("/", remote.Handler(fc))
