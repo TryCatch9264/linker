@@ -68,7 +68,7 @@ class MainActivity : ComponentActivity() {
         // content (LinkerTheme sets the bars' icons for light or dark).
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
-        val state = AppState((application as LinkerApplication).manager)
+        val state = AppState((application as LinkerApplication).manager) { problemOf(this, it) }
         val labels = AppLabels(this)
         setContent {
             // The accent Linker keeps (GET /v1/status), as the desktop app and
@@ -126,11 +126,11 @@ private fun App(state: AppState, labels: AppLabels, mode: ThemeMode, onMode: (Th
         }
     }
 
-    fun connect() = scope.launch { state.act { start() } }
+    fun connect() = scope.launch { state.start() }
 
     // The system's VPN dialog, shown the first time (VpnService.prepare).
     val consent = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
-        if (it.resultCode == Activity.RESULT_OK) connect() else state.error = denied
+        if (it.resultCode == Activity.RESULT_OK) connect() else state.startError = Problem(denied)
     }
 
     /** Connect, asking for VPN permission the first time. */
@@ -139,11 +139,11 @@ private fun App(state: AppState, labels: AppLabels, mode: ThemeMode, onMode: (Th
         if (ask != null) consent.launch(ask) else connect()
     }
 
-    // A failed action says so in a toast; on Home, a failed start is in the
-    // status line instead.
+    // A failed action says so in a toast; a failed start is in Home's
+    // status card (and the guide) instead.
     val error = state.error
     LaunchedEffect(error) {
-        if (error != null && !(tab == Tab.Home && state.status?.running != true)) Toasts.fail(error)
+        if (error != null) Toasts.fail(error.text, error.hint)
     }
 
     // Back on another tab returns Home, as most Android apps do; on Home it
@@ -201,7 +201,11 @@ private fun App(state: AppState, labels: AppLabels, mode: ThemeMode, onMode: (Th
                         delays = state.delays,
                         regions = state.regions,
                         busy = state.busy,
-                        error = state.error,
+                        // A start here, else the last one Linker reports (a
+                        // widget, the tile, the phone starting).
+                        error = state.startError ?: state.status?.takeIf { !it.running }?.let { s ->
+                            s.lastError?.let { problemOf(context, it, s.lastErrorCode, s.lastErrorArgs) }
+                        },
                         onToggle = {
                             if (state.status?.running == true) {
                                 scope.launch { state.act { stop() } }
