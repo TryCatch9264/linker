@@ -263,7 +263,7 @@
     <string name="rules_src_list">Rule list</string>
     <string name="mod_title">Modules</string>
     <string name="mod_hint">Sets of rules you turn on and off as a whole, such as a Surge .sgmodule. They apply before your own rules, top first.</string>
-    <string name="mod_none">No modules. Add one from an address or paste its text.</string>
+    <string name="mod_none">No modules. Add them in Linker on your computer.</string>
     <string name="mod_never_run">Linker never runs scripts or decrypts HTTPS.</string>
     <string name="mod_pasted">pasted</string>
     <string name="mod_update_available">Update</string>

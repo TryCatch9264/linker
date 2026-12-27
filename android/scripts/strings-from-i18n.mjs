@@ -278,7 +278,7 @@ const KEYS = {
   "rules.src.list": "rules_src_list",
   "mod.title": "mod_title",
   "mod.hint": "mod_hint",
-  "mod.none": "mod_none",
+  "phone.modNone": "mod_none",
   "mod.neverRun": "mod_never_run",
   "mod.pasted": "mod_pasted",
   "mod.updateAvailable": "mod_update_available",
