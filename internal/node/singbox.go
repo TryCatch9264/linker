@@ -185,6 +185,9 @@ func fromSingBox(o sbObj, byTag map[string]sbObj, carried map[string]bool) (*Nod
 	if typ == "linker-mieru" { // Linker's mieru outbound; forks of sing-box call it mieru
 		typ = TypeMieru
 	}
+	if typ == TypeMieru && !MieruBuilt {
+		return nil, errNoMieru(fmt.Sprintf("outbound %q", sbName(o)))
+	}
 	n := &Node{Name: sbName(o), Type: typ, Server: o.str("server"), Port: o.int("server_port")}
 	switch typ {
 	case TypeShadowsocks:

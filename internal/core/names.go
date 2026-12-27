@@ -97,11 +97,11 @@ const FeatureXHTTP = "xhttp"
 // server's certificate.
 const FeatureCertificatePin = "certificate_sha256"
 
-// FeatureMieru: the Helper runs TypeMieru lines.
+// FeatureMieru: the Helper runs TypeMieru lines (built with with_mieru).
 const FeatureMieru = "mieru"
 
 // HelperFeatures are the features of this build's Helper.
-var HelperFeatures = append([]string{FeatureLimits, FeatureDeviceMAC, FeatureUnboundDial, FeatureSystemDNS, FeatureCertificatePin, FeatureMieru}, xhttpFeature...)
+var HelperFeatures = append([]string{FeatureLimits, FeatureDeviceMAC, FeatureUnboundDial, FeatureSystemDNS, FeatureCertificatePin}, append(xhttpFeature, mieruFeature...)...)
 
 // Limit is a listener's speed limit in bytes per second, each direction
 // shared by all its connections (TCP and UDP); 0 is none. Down is toward

@@ -114,7 +114,7 @@ proxies:
   - {name: SOCKS, type: socks, server: 10.0.0.1, port: 1080}
   - {name: HTTP, type: http, server: 10.0.0.2, port: 8080, username: u, password: p, tls: {enabled: true, sni: proxy.example.com}}
   - {name: REMOVED BY OVERRIDE, type: socks, server: 10.9.9.9, port: 1080}
-  - uri: "mierus://alice:secret@m.example.com?profile=MIERU&port=8964&protocol=TCP&port=2000-2010&protocol=TCP&multiplexing=MULTIPLEXING_HIGH&handshake-mode=HANDSHAKE_NO_WAIT"
+  - {name: MIERU, type: mieru, server: m.example.com, port: 8964, ports: ["2000-2010"], username: alice, password: secret, mieru: {transport: TCP, multiplexing: MULTIPLEXING_HIGH, handshake_mode: HANDSHAKE_NO_WAIT}}
   - {name: MIERU UDP, type: mieru, server: 9.9.9.9, port: 3000, ports: ["3001-3005"], username: bob, password: pw, mieru: {transport: UDP, mtu: 1300, traffic_pattern: "CAcaBAgBEAI="}}
 subscriptions:
   - {name: none yet, url: "https://example.com/sub"}

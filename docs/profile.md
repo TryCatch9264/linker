@@ -277,6 +277,7 @@ proxies:
 - All ports of a line use one transport: a server that listens on TCP and UDP gives two lines.
 - On iPhone and iPad a line over mieru's UDP transport refuses connections, with a warning: mieru remembers each UDP packet it receives for up to six minutes to refuse replays, and at a steady 15-20 Mbit/s that alone outgrows the Packet Tunnel's memory limit. Use the server's TCP port there. On computers and Android, after a long fast UDP download that memory (up to about 50 MB) is given back within six minutes.
 - In enhanced mode on macOS and Linux a mieru line needs an updated Linker Helper; until then it refuses connections, with a warning.
+- Mieru is built in through the `with_mieru` build tag (in `TAGS`, `IOS_TAGS` and `ANDROID_TAGS`), in its own files, so a build can leave it out. Without the tag nothing of mieru is linked: its links and Clash or sing-box mieru lines are refused at import, such lines already in a profile refuse connections, and the Helper does not offer it.
 
 ## Sharing and exporting nodes
 
