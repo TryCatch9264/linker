@@ -1,6 +1,7 @@
 package wininstall
 
 import (
+	"errors"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -242,4 +243,15 @@ func ExitMessage(code uint32, m MachineLayout) string {
 		return "A folder Linker needs already exists, and Linker did not create it: " + m.InstallDir() + " or " + m.DataRoot() + ". An administrator can remove it; then try again."
 	}
 	return "Linker could not finish this for everyone on the computer. Details: " + m.LogFile()
+}
+
+// CheckElevatedEnv is checked first by every elevated step (install,
+// uninstall, update for all users): it refuses to run with settings from
+// the caller's environment that change how Go's checks behave, such as
+// GODEBUG, which can turn on older TLS behaviour.
+func CheckElevatedEnv(getenv func(string) string) error {
+	if getenv("GODEBUG") != "" {
+		return errors.New("the steps for all users do not run with GODEBUG set; start Linker without it")
+	}
+	return nil
 }

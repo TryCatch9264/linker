@@ -136,3 +136,15 @@ func TestExitMessage(t *testing.T) {
 		}
 	}
 }
+
+func TestCheckElevatedEnv(t *testing.T) {
+	env := map[string]string{}
+	get := func(k string) string { return env[k] }
+	if err := CheckElevatedEnv(get); err != nil {
+		t.Errorf("a plain environment: %v", err)
+	}
+	env["GODEBUG"] = "tlsrsakex=1"
+	if err := CheckElevatedEnv(get); err == nil {
+		t.Error("GODEBUG set, but no error")
+	}
+}
