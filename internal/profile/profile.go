@@ -282,6 +282,14 @@ type Subscription struct {
 	// UpdateViaSystemProxy (through the operating system's proxy setting
 	// when it is not Linker itself; otherwise as UpdateViaAuto).
 	UpdateVia string `yaml:"update_via,omitempty" json:"update_via,omitempty"`
+	// RulesAndGroups: when the subscription serves a whole Clash/mihomo
+	// config, its rules, policy groups and rule lists are used too, as a
+	// module that follows each update (SubscriptionRouting). Off by
+	// default.
+	RulesAndGroups bool `yaml:"rules_and_groups,omitempty" json:"rules_and_groups,omitempty"`
+	// SkipGroups are the subscription's groups the person removed: they
+	// stay out across updates.
+	SkipGroups []string `yaml:"skip_groups,omitempty" json:"skip_groups,omitempty"`
 	// Unknown keeps keys this version does not know, so saving a profile
 	// written by a newer Linker does not drop them.
 	Unknown map[string]any `yaml:",inline" json:"-"`
@@ -506,6 +514,10 @@ type Resolved struct {
 	// Sources is where each node comes from: LinesFromProfile or
 	// "subscription:<name>".
 	Sources map[string]string
+	// SubLines are, by subscription, its lines' names as the provider
+	// wrote them -> as the profile uses them (after filter, rename, flag,
+	// overrides and the "sub/" prefix), for the lines kept.
+	SubLines map[string]map[string]string
 	// Chains is Profile.Via for the nodes that exist now, checked. A node
 	// whose hop is gone goes via REJECT (see Gone): it does not connect.
 	Chains map[string]string
@@ -885,6 +897,7 @@ func (p *Profile) ResolveWith(subs SubscriptionNodes, countryOf CountryOf) (*Res
 			continue
 		}
 		for _, n := range subs(s.Name) {
+			raw := n.Name
 			v := view.apply(n.Name, countryOf)
 			if !v.Kept {
 				continue
@@ -902,6 +915,15 @@ func (p *Profile) ResolveWith(subs SubscriptionNodes, countryOf CountryOf) (*Res
 				continue
 			}
 			claim(n.Name, "subscription "+s.Name)
+			if r.SubLines == nil {
+				r.SubLines = map[string]map[string]string{}
+			}
+			if r.SubLines[s.Name] == nil {
+				r.SubLines[s.Name] = map[string]string{}
+			}
+			if _, ok := r.SubLines[s.Name][raw]; !ok {
+				r.SubLines[s.Name][raw] = n.Name
+			}
 			if via != "" {
 				patchVia[n.Name] = via // under the final, possibly namespaced, name
 			}

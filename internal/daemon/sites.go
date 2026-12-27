@@ -464,7 +464,7 @@ func ruleListFile(base, format string) string {
 func (s *Service) ruleSetFiles(p *profile.Profile) map[string]compile.LocalRuleSet {
 	out := map[string]compile.LocalRuleSet{}
 	names := []string{}
-	for _, rs := range p.DownloadRuleSets() {
+	for _, rs := range s.downloadSets(p) {
 		names = append(names, rs.Name)
 	}
 	// The geo sets' copies too: the compiler uses those it needs.
@@ -588,7 +588,7 @@ func (s *Service) UpdateRuleLists(ctx context.Context, names []string) ([]api.Ru
 	defer s.updMu.Unlock()
 	s.mu.Lock()
 	var todo []profile.RuleSet
-	for _, rs := range s.prof.DownloadRuleSets() {
+	for _, rs := range s.downloadSets(s.prof) {
 		if len(names) == 0 || contains(names, rs.Name) {
 			todo = append(todo, rs)
 		}
@@ -666,7 +666,7 @@ func (s *Service) dueRuleLists() []string {
 	defer s.mu.Unlock()
 	var due []string
 	now := time.Now()
-	for _, rs := range s.prof.DownloadRuleSets() {
+	for _, rs := range s.downloadSets(s.prof) {
 		m := s.ruleListMeta(rs.Name)
 		every := RuleListEvery
 		if d, err := time.ParseDuration(rs.Interval); err == nil && d > 0 {

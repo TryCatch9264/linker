@@ -244,6 +244,9 @@ type subCache struct {
 	LastErrorCode string             `yaml:"last_error_code,omitempty"`
 	LastErrorArgs map[string]string  `yaml:"last_error_args,omitempty"`
 	Skipped       []node.SkippedItem `yaml:"skipped,omitempty"`
+	// Routing is the config's own groups, rules and rule lists, kept for
+	// rules_and_groups (subrouting.go).
+	Routing *node.ClashRouting `yaml:"routing,omitempty"`
 	// LastAttempt is the last fetch, successful or not; Failures counts
 	// failed fetches in a row, for backing off (subRetryAfter).
 	LastAttempt time.Time `yaml:"last_attempt,omitempty"`
@@ -425,6 +428,14 @@ type Service struct {
 	// build used it, modPreviews modules waiting to be added (modules.go).
 	mods    map[string]*profile.Module
 	modView map[string]modView
+	// subSets are the rule lists the subscriptions' rules and groups
+	// bring, as of the last build: copies are kept like the profile's.
+	subSets []profile.RuleSet
+	// subGroups are the subscriptions' groups and subDetached the
+	// person's groups that replace one (name -> subscription), as of the
+	// last build.
+	subGroups   []api.SubscriptionGroup
+	subDetached map[string]string
 	// fixedFor is layerKey when the last withLayers was layerFixupIfStale's
 	// fixup, else "".
 	fixedFor    string
@@ -2385,9 +2396,10 @@ func (s *Service) groupsFrom(running bool, live []core.GroupState, liveErr error
 				}
 			}
 		}
+		s.markSubGroups(live)
 		return live, nil
 	}
-	r, err := s.resolve(s.prof)
+	r, err := s.resolve(s.layered())
 	if err != nil {
 		return nil, err
 	}
@@ -2406,7 +2418,17 @@ func (s *Service) groupsFrom(running bool, live []core.GroupState, liveErr error
 		}
 		out = append(out, gs)
 	}
+	s.markSubGroups(out)
 	return out, nil
+}
+
+// markSubGroups notes on each group whether a subscription brings it, or
+// the person's copy replaces one. Callers hold s.mu.
+func (s *Service) markSubGroups(gs []core.GroupState) {
+	for i := range gs {
+		gs[i].Subscription = s.subGroupOf(gs[i].Name)
+		gs[i].Detached = s.subDetached[gs[i].Name]
+	}
 }
 
 func contains(list []string, v string) bool {
@@ -2438,7 +2460,7 @@ func (s *Service) Groups() ([]core.GroupState, error) {
 func (s *Service) Select(req api.SelectRequest) (api.Change, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	r, err := s.resolve(s.prof)
+	r, err := s.resolve(s.layered()) // a subscription's groups too
 	if err != nil {
 		return api.Change{}, errorf(api.CodeInvalid, "", "%v", err)
 	}
@@ -2764,6 +2786,9 @@ func (s *Service) Subscriptions(secrets bool) []api.SubscriptionInfo {
 			sub.URL = MaskURL(sub.URL)
 		}
 		info := api.SubscriptionInfo{Subscription: sub, Nodes: len(c.Nodes), LastError: c.LastError, LastErrorCode: c.LastErrorCode, LastErrorArgs: c.LastErrorArgs, Failures: c.Failures}
+		if r := c.Routing; r != nil {
+			info.Routing, info.RoutingGroups, info.RoutingRules = true, len(r.ProxyGroups), len(r.Rules)
+		}
 		if !c.UpdatedAt.IsZero() {
 			info.UpdatedAt = c.UpdatedAt.Format(time.RFC3339)
 		}
@@ -2995,7 +3020,7 @@ func (s *Service) fetch(ctx context.Context, sub profile.Subscription) (*subCach
 		return nil, &fetchError{"not a subscription: " + a.text, a.code, a.args}
 	}
 	now := time.Now().UTC()
-	c := &subCache{FoundUA: found, Nodes: node.Dedupe(parsed.Nodes, nil), Format: parsed.Format, UpdatedAt: now, LastAttempt: now, Skipped: parsed.Skipped,
+	c := &subCache{FoundUA: found, Nodes: node.Dedupe(parsed.Nodes, nil), Format: parsed.Format, UpdatedAt: now, LastAttempt: now, Skipped: parsed.Skipped, Routing: parsed.Routing,
 		Suggested: parseUpdateInterval(hdr.Get("Profile-Update-Interval")), ViaNote: note}
 	if u, ok := parseUserinfo(hdr.Get("Subscription-Userinfo")); ok {
 		c.Usage = &u

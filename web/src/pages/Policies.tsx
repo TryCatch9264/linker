@@ -1,6 +1,6 @@
 import { changeText } from "../errors";
 import { Fragment, useState } from "react";
-import { ArrowDownUp, ChevronDown, Download, Layers, Loader2, Pencil, Plus, ScanSearch, Share2, Square, Trash2, Zap } from "lucide-react";
+import { ArrowDownUp, ChevronDown, Download, Layers, Loader2, Pencil, Plus, RotateCcw, ScanSearch, Share2, Square, Trash2, Zap } from "lucide-react";
 import { api, type GroupState, type NodeInfo, type ProfileGroup } from "../api";
 import { useApp } from "../state";
 import { chain, dir, type T, useT } from "../i18n";
@@ -88,6 +88,8 @@ export default function Policies() {
   const groups = status?.groups ?? [];
   const nodeByName = new Map((nodes?.nodes ?? []).map((n) => [n.name, n]));
   const groupByName = new Map(groups.map((g) => [g.name, g]));
+  // A group a subscription brings (rules_and_groups), as it uses it now.
+  const subGroupOf = (name: string) => groupConfig?.subscription_groups?.find((x) => x.group.name === name);
 
   // pick chooses the last step's member, and has the groups above it use
   // the way to it: the innermost group first, so traffic never passes
@@ -214,7 +216,7 @@ export default function Policies() {
                   ? { u: unl, mine: unl.running && checking === g.name, lines: linesOf(g).length, onCheck: () => checkGroup(g) }
                   : undefined
               }
-              config={groupConfig?.groups.find((c) => c.name === g.name)}
+              config={groupConfig?.groups.find((c) => c.name === g.name) ?? subGroupOf(g.name)?.group}
               onEdit={setEditing}
               onDelete={() => setDeleting(g.name)}
             />
@@ -318,6 +320,7 @@ export default function Policies() {
           config={groupConfig}
           lines={(nodes?.nodes ?? []).map((n) => n.name)}
           groups={groups.map((g) => g.name)}
+          fromSub={editing === "new" ? undefined : subGroupOf(editing.name)?.subscription}
           onClose={() => setEditing(undefined)}
           onDone={() => {
             setEditing(undefined);
@@ -329,6 +332,8 @@ export default function Policies() {
       {deleting && (
         <DeleteGroup
           name={deleting}
+          sub={subGroupOf(deleting)?.subscription ?? groupConfig?.detached?.[deleting]}
+          reattach={!!groupConfig?.detached?.[deleting]}
           onClose={() => setDeleting(undefined)}
           onDone={() => {
             setDeleting(undefined);
@@ -632,6 +637,16 @@ function GroupCard({
               {g.type === "load-balance" && ` · ${t(g.strategy === "consistent-hashing" ? "group.consistent-hashing" : "group.round-robin")}`}
             </span>
             <span className="text-[12px] text-muted">{t("pol.members", { n: g.members.length })}</span>
+            {g.subscription && (
+              <span className="rounded bg-accent/15 px-1.5 py-px text-[10px] text-accent-ink" title={t("pol.fromSubHint", { name: g.subscription })} data-group-sub>
+                {t("pol.fromSub", { name: g.subscription })}
+              </span>
+            )}
+            {g.detached && (
+              <span className="rounded bg-fg/5 px-1.5 py-px text-[10px] text-muted" title={t("pol.detachedHint", { name: g.detached })} data-group-detached>
+                {t("pol.detached", { name: g.detached })}
+              </span>
+            )}
             {g.type === "fallback" && g.selected && g.members.length > 0 && g.selected !== g.members[0] && (
               <span className="group/backup relative" tabIndex={0} aria-label={`${t("pol.onBackup")}: ${fallbackWhy(g)}`}>
                 <span className="cursor-help rounded bg-warn/15 px-1.5 py-px text-[10px] font-medium text-warn">{t("pol.onBackup")}</span>
@@ -658,9 +673,15 @@ function GroupCard({
               <button className="btn-icon" aria-label={t("grp.editName", { name: g.name })} title={t("grp.edit")} onClick={() => onEdit(config)}>
                 <Pencil size={13} />
               </button>
-              <button className="btn-icon" aria-label={t("grp.deleteName", { name: g.name })} title={t("grp.delete")} onClick={onDelete}>
-                <Trash2 size={13} />
-              </button>
+              {g.detached ? (
+                <button className="btn-icon" aria-label={t("grp.reattachName", { name: g.name })} title={t("grp.reattach")} onClick={onDelete} data-group-reattach>
+                  <RotateCcw size={13} />
+                </button>
+              ) : (
+                <button className="btn-icon" aria-label={t("grp.deleteName", { name: g.name })} title={t("grp.delete")} onClick={onDelete}>
+                  <Trash2 size={13} />
+                </button>
+              )}
             </>
           )}
           <button className="btn-ghost ms-1" onClick={onTest}>

@@ -37,7 +37,10 @@ type layer struct {
 	// Lines are whole rules, each with its own policy (a module's); they
 	// follow Matches. DNSHosts and DNSPolicy are hosts entries and
 	// per-domain DNS servers: the profile's own entries win.
-	Lines     []string                     `json:"lines,omitempty"`
+	Lines []string `json:"lines,omitempty"`
+	// RuleSets are rule lists the lines name that the profile may not
+	// have (a subscription's); the profile's own win.
+	RuleSets  []profile.RuleSet            `json:"rule_sets,omitempty"`
 	DNSHosts  map[string]profile.HostValue `json:"dns_hosts,omitempty"`
 	DNSPolicy []profile.DNSPolicy          `json:"dns_policy,omitempty"`
 	// Hosts are domains whose fallback (where they go without this layer)
@@ -81,6 +84,11 @@ func layOver(p *profile.Profile, layers []layer, fb map[string]string) (out *pro
 			if !have[g.Name] {
 				cp.Groups = append(cp.Groups, g)
 				have[g.Name] = true
+			}
+		}
+		for _, rs := range l.RuleSets {
+			if !slices.ContainsFunc(cp.RuleSets, func(x profile.RuleSet) bool { return x.Name == rs.Name }) {
+				cp.RuleSets = append(cp.RuleSets, rs)
 			}
 		}
 		policy := l.Via
@@ -162,6 +170,10 @@ func (s *Service) withLayers(p *profile.Profile) *profile.Profile {
 		if len(s.st.Layers) != n {
 			s.saveState()
 		}
+	}
+	// A subscription's rules and groups are a module of the list.
+	if s.syncSubModules(p) {
+		s.saveState()
 	}
 	// Modules follow the temporary rules, in list order.
 	live := append(s.liveLayers(), s.moduleLayers(p)...)

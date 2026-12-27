@@ -4,7 +4,7 @@ import { api, LinkerError, type ImportResult, type ProfileImportResult, type Sta
 import { useApp } from "../state";
 import { useT } from "../i18n";
 import { skipText } from "../skip";
-import { Modal, useToast } from "./ui";
+import { Checkbox, Modal, useToast } from "./ui";
 import { ProfileImportPreview, takenByDefault } from "./ProfileImportPreview";
 import { isAutoGroup, mainGroup } from "../simple";
 
@@ -157,12 +157,14 @@ export function AddSubscriptionDialog({ onClose, onDone, initialURL = "" }: { on
   // Optional, folded: for a provider that answers only some clients.
   const [ua, setUA] = useState("");
   const [via, setVia] = useState("");
+  // Off by default: the provider's rules and groups too (a Clash config).
+  const [rg, setRG] = useState(false);
   const [more, setMore] = useState(false);
   const submit = async () => {
     setBusy(true);
     try {
       const n = name.trim() || fallback;
-      const ch = await api.addSubscription({ name: n, url: url.trim(), group, interval: "12h", user_agent: ua.trim() || undefined, update_via: via || undefined });
+      const ch = await api.addSubscription({ name: n, url: url.trim(), group, interval: "12h", user_agent: ua.trim() || undefined, update_via: via || undefined, rules_and_groups: rg || undefined });
       await refresh();
       toast.ok(ch.selected ? t("sub.addedSelected", { name: n, line: lineName(status, ch.selected.member, t("home.auto")) }) : t("sub.addedToast", { name: n }));
       onDone();
@@ -210,6 +212,13 @@ export function AddSubscriptionDialog({ onClose, onDone, initialURL = "" }: { on
               <option value="system_proxy">{t("subEdit.viaSystem")}</option>
             </select>
             <span className="mt-1 block text-[11px] text-muted">{t("subEdit.viaNote")}</span>
+          </label>
+          <label className="mt-3 flex items-start gap-2">
+            <Checkbox className="mt-0.5" checked={rg} data-sub-add-rg onChange={(e) => setRG(e.target.checked)} />
+            <span>
+              <span className="block">{t("subEdit.rgSwitch")}</span>
+              <span className="mt-0.5 block text-[11px] text-muted">{t("subEdit.rgNote")}</span>
+            </span>
           </label>
         </details>
       </div>

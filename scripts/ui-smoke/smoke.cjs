@@ -1499,6 +1499,82 @@ async function interactions(browser, base, api, shots) {
       }
     });
 
+    await step(page, problems, shots, "subscription rules and groups (#552)", async () => {
+      // A provider serving a whole Clash config: with rules_and_groups its
+      // groups show "from <sub>", an edited one "detached" with Re-attach,
+      // and its rules are one module entry that cannot be removed there.
+      let srv;
+      srv = http.createServer((req, res) => {
+        if (req.url === "/ads.txt") return res.end("ads.example\n");
+        const p = (n, port) => `  - {name: "${n}", type: ss, server: 127.0.0.1, port: ${port}, cipher: aes-128-gcm, password: smoke}`;
+        res.end([
+          "proxies:", p("Route HK", 26101), p("Route US", 26102),
+          "proxy-groups:",
+          "  - {name: Streaming, type: select, proxies: [Route US, Route HK]}",
+          "  - {name: Games, type: url-test, proxies: [Route HK, Route US]}",
+          "  - {name: Relay, type: relay, proxies: [Route HK, Route US]}",
+          "rule-providers:",
+          `  ads: {type: http, behavior: domain, url: "http://127.0.0.1:${srv.address().port}/ads.txt"}`,
+          "rules:",
+          "  - RULE-SET,ads,REJECT",
+          "  - DOMAIN-SUFFIX,stream.example,Streaming",
+          "  - DOMAIN-SUFFIX,games.example,Games",
+          "  - MATCH,Streaming",
+          "",
+        ].join("\n"));
+      });
+      await new Promise((r) => srv.listen(0, "127.0.0.1", r));
+      const name = "Smoke Routing";
+      try {
+        await api("POST", "/v1/subscriptions/add", { name, url: `http://127.0.0.1:${srv.address().port}/sub`, group: "Proxy", update: true, rules_and_groups: true });
+        const info = (await api("GET", "/v1/subscriptions")).find((x) => x.name === name);
+        if (!info?.rules_and_groups || info.routing_groups !== 3) throw new Error(`subscription ${JSON.stringify(info)}`);
+
+        await go("policies");
+        const card = page.locator('[data-group="Streaming"]');
+        await card.locator("[data-group-sub]").waitFor();
+        if ((await card.locator("[data-group-sub]").innerText()).trim() !== `from ${name}`) throw new Error("no 'from' badge");
+        await card.scrollIntoViewIfNeeded();
+        await page.screenshot({ path: path.join(shots, "sub-routing-policies.png") });
+
+        // Edited: the person's copy, detached; Re-attach goes back.
+        await card.getByRole("button", { name: "Edit group Streaming" }).click();
+        await page.locator("[data-group-sub-copy]").waitFor();
+        if (!(await page.locator("[data-group-name]").evaluate((e) => e.readOnly))) throw new Error("the name of a subscription's group can be changed");
+        await page.screenshot({ path: path.join(shots, "sub-routing-group-edit.png") });
+        await page.keyboard.press("Escape");
+        await api("POST", "/v1/groups/set", { group: { name: "Streaming", type: "select", proxies: ["Route HK"] } });
+        await go("policies");
+        await card.locator("[data-group-detached]").waitFor();
+        await card.scrollIntoViewIfNeeded();
+        await page.screenshot({ path: path.join(shots, "sub-routing-detached.png") });
+        await card.locator("[data-group-reattach]").click();
+        await page.getByRole("button", { name: "Re-attach", exact: true }).click();
+        await until(async () => (await card.locator("[data-group-detached]").count()) === 0 && (await card.locator("[data-group-sub]").count()) === 1, "re-attached");
+
+        await go("rules");
+        const row = page.locator("[data-mod-sub]", { hasText: name });
+        await row.waitFor();
+        const entry = page.locator("div.border-b", { has: row }).first();
+        if (await entry.getByRole("button", { name: /^Remove/ }).count()) throw new Error("a subscription's module can be removed");
+        await entry.locator("button[aria-expanded]").click();
+        await entry.scrollIntoViewIfNeeded();
+        await page.screenshot({ path: path.join(shots, "sub-routing-module.png") });
+
+        await go("subscriptions");
+        await page.getByRole("button", { name: `Edit ${name}` }).click();
+        const rg = page.locator("[data-sub-rg]");
+        await rg.waitFor();
+        if (!(await rg.innerText()).includes("3 policy groups")) throw new Error(`editor: ${await rg.innerText()}`);
+        await rg.scrollIntoViewIfNeeded();
+        await page.screenshot({ path: path.join(shots, "sub-routing-editor.png") });
+        await page.keyboard.press("Escape");
+      } finally {
+        srv.close();
+        if ((await api("GET", "/v1/subscriptions")).some((x) => x.name === name)) await api("POST", "/v1/subscriptions/remove", { names: [name] });
+      }
+    });
+
     await step(page, problems, shots, "sidebar: Advanced opens into labelled groups", async () => {
       await go("home");
       for (const label of ["Routing", "Monitoring", "Configuration"]) {

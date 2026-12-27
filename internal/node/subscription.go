@@ -20,6 +20,20 @@ type ImportResult struct {
 	Format  string        `json:"format"`
 	Nodes   []Node        `json:"nodes"`
 	Skipped []SkippedItem `json:"skipped,omitempty"`
+	// Routing is a Clash config's own groups, rules and rule providers,
+	// for a subscription that also takes them (rules_and_groups); nil for
+	// other formats and configs without them.
+	Routing *ClashRouting `json:"-"`
+}
+
+// ClashRouting is the part of a Clash / mihomo config a subscription can
+// bring besides its lines, as the provider wrote it. Group members name
+// the config's proxies by the provider's names, which are the cached
+// lines' names (Dedupe renames only the second of two of one name).
+type ClashRouting struct {
+	ProxyGroups   []map[string]any          `yaml:"proxy-groups,omitempty"`
+	Rules         []string                  `yaml:"rules,omitempty"`
+	RuleProviders map[string]map[string]any `yaml:"rule-providers,omitempty"`
 }
 
 // SkippedItem is an entry that could not be imported, with the reason.
@@ -152,6 +166,9 @@ func parseClashProxies(body []byte) (*ImportResult, error) {
 			continue
 		}
 		res.Nodes = append(res.Nodes, *n)
+	}
+	if len(c.ProxyGroups) > 0 || len(c.Rules) > 0 {
+		res.Routing = &ClashRouting{ProxyGroups: c.ProxyGroups, Rules: c.Rules, RuleProviders: c.RuleProviders}
 	}
 	return res, nil
 }

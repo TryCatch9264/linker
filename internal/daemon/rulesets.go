@@ -119,7 +119,7 @@ func (s *Service) geoTargets() []ruleSetTarget {
 // geo sets. Callers hold s.mu.
 func (s *Service) ruleSetTargets(p *profile.Profile) []ruleSetTarget {
 	var out []ruleSetTarget
-	for _, rs := range p.DownloadRuleSets() {
+	for _, rs := range s.downloadSets(p) {
 		t := ruleSetTarget{key: rs.Name, name: rs.Name, kind: "list", url: rs.URL, format: rs.Format, interval: rs.Interval}
 		if profile.IsASNRuleSet(rs.Name) {
 			t.name, t.kind = "AS"+strings.TrimPrefix(rs.Name, profile.ASNRuleSetPrefix), "asn"
