@@ -728,6 +728,10 @@
 "reason.core.not_running.hint" = "請先開啟 Linker。";
 "reason.core.port_busy" = "{addr} 被別的程式佔用了";
 "reason.core.port_busy.hint" = "結束佔用它的程式（常見是另一個代理軟體），或在「設定檔」頁把 listen 改成空閒連接埠。";
+"reason.core.vpn_denied" = "沒有允許 Linker 設定 VPN";
+"reason.core.vpn_denied.hint" = "再次開啟 Linker，在手機詢問時選擇允許。";
+"reason.core.vpn_timeout" = "VPN 沒有啟動";
+"reason.core.vpn_timeout.hint" = "先關掉其他 VPN 應用程式，再重新開啟 Linker。";
 "reason.delay.closed" = "伺服器斷開了連線";
 "reason.delay.dns" = "網域解析失敗";
 "reason.delay.failed" = "測試失敗";
@@ -781,6 +785,8 @@
 "reason.sysproxy.admin.hint" = "可以開啟「增強模式」，它不需要系統代理。也可以改用管理員帳號，或在「系統設定 › 隱私權與安全性 › 進階」裡關閉「需要管理者密碼才能存取整個系統的設定」。";
 "reason.sysproxy.na" = "這個系統不能自動設定系統代理";
 "reason.sysproxy.na.hint" = "請手動把 App 或瀏覽器的代理設為 Linker 的位址。";
+"reason.tun.other_account" = "這台電腦上的另一個帳戶正在使用增強模式。請先在那個帳戶裡關閉它。";
+"reason.tun.other_account.hint" = "同一時間只有一個帳戶能使用增強模式。在此之前，Linker 以普通模式運作。";
 "reason.update.checksum" = "檔案驗證沒通過";
 "reason.update.network" = "連不上下載伺服器";
 "reason.update.server" = "下載伺服器出錯";

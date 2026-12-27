@@ -80,6 +80,15 @@ Write-Output '== installing the same version again is fine'
 $code = Run $download @('--install-all-users', '--quiet')
 if ($code -ne 0) { Fail "second install exit $code" }
 
+Write-Output '== the installed version is read whole (CI builds v0.0.1)'
+# A version that is not newer is refused (7) before the file is read; a
+# newer one passes that check, and an unusable file is refused (6), with
+# no network needed.
+$code = Run $installed @('--apply-update', (Join-Path $work 'none.exe'), '--version', 'v0.0.1')
+if ($code -ne 7) { Fail "update to the installed version: exit $code, want 7" }
+$code = Run $installed @('--apply-update', (Join-Path $work 'none.exe'), '--version', 'v0.0.2')
+if ($code -ne 6) { Fail "update to a newer version with no file: exit $code, want 6 (is the installed version read whole?)" }
+
 Write-Output '== a folder Linker did not make stops the install'
 $code = Run $installed @('--uninstall', '--quiet')
 if ($code -ne 0) { Fail "uninstall exit $code" }

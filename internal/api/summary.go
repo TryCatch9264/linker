@@ -184,6 +184,7 @@ const (
 	ReasonAdminCancelled    = "admin.cancelled"            // the UAC prompt was dismissed
 	ReasonAdminRestarting   = "admin.restarting"           // an elevated Linker was launched
 	ReasonHelperApproval    = "helper.approval"            // macOS: allow the Linker Helper in System Settings (opened)
+	ReasonTUNOtherAccount   = "tun.other_account"          // Windows: enhanced mode runs for another account on this computer
 	ReasonGroupInUse        = "group.in_use"               // name, count; details list the references
 	ReasonGroupNotFound     = "group.not_found"            // name
 	ReasonGroupAutoExists   = "group.auto_exists"          // name, group
@@ -193,6 +194,8 @@ const (
 	ReasonRuleListFetch     = "rulelist.fetch"             //
 	ReasonRuleListExists    = "rulelist.exists"            // name
 	ReasonCoreNotRunning    = "core.not_running"           //
+	ReasonVPNDenied         = "core.vpn_denied"            // phones: the person or the system did not allow the VPN
+	ReasonVPNTimeout        = "core.vpn_timeout"           // phones: the VPN did not come up in time
 	ReasonProfileConflict   = "profile.conflict"           //
 	ReasonModuleFetch       = "module.fetch"               // the module's address could not be read
 	ReasonModuleInvalid     = "module.invalid"             // it is not a module Linker can use
@@ -246,10 +249,10 @@ const (
 // Reasons lists every reason code with the names of its values.
 var Reasons = map[string][]string{
 	ReasonSubHTTP: {"status"}, ReasonSubFormat: nil, ReasonSubFormatHTML: nil, ReasonSubFormatJSON: nil, ReasonSubFormatEmpty: nil, ReasonSubNetwork: nil, ReasonSubExists: {"name"},
-	ReasonPortBusy: {"addr"}, ReasonSysProxyNA: nil, ReasonSysProxyAdmin: nil, ReasonAdminCancelled: nil, ReasonAdminRestarting: nil, ReasonHelperApproval: nil,
+	ReasonPortBusy: {"addr"}, ReasonSysProxyNA: nil, ReasonSysProxyAdmin: nil, ReasonAdminCancelled: nil, ReasonAdminRestarting: nil, ReasonHelperApproval: nil, ReasonTUNOtherAccount: nil,
 	ReasonGroupInUse: {"name", "count"}, ReasonGroupNotFound: {"name"}, ReasonGroupAutoExists: {"name", "group"}, ReasonGroupFewLines: {"group", "count"}, ReasonNodeNotFound: {"name"},
 	ReasonViaCycle: nil, ReasonRuleListFetch: nil, ReasonRuleListExists: {"name"},
-	ReasonCoreNotRunning: nil, ReasonProfileConflict: nil, ReasonSecretPlaceholder: {"name"}, ReasonModuleFetch: nil, ReasonModuleInvalid: nil,
+	ReasonCoreNotRunning: nil, ReasonVPNDenied: nil, ReasonVPNTimeout: nil, ReasonProfileConflict: nil, ReasonSecretPlaceholder: {"name"}, ReasonModuleFetch: nil, ReasonModuleInvalid: nil,
 	ReasonDelayTimeout: nil, ReasonDelayRefused: nil, ReasonDelayDNS: nil, ReasonDelayTLS: nil, ReasonDelayClosed: nil, ReasonDelayFailed: nil,
 	ReasonConnTimeout: nil, ReasonConnRefused: nil, ReasonConnDNS: nil, ReasonConnTLS: nil, ReasonConnClosed: nil, ReasonConnUnreachable: nil, ReasonConnFailed: nil, ReasonConnIPv6Off: nil,
 	ReasonUpdateNetwork: nil, ReasonUpdateServer: nil, ReasonUpdateChecksum: nil,

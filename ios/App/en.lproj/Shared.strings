@@ -728,6 +728,10 @@
 "reason.core.not_running.hint" = "Turn Linker on first.";
 "reason.core.port_busy" = "Another program is already using {addr}";
 "reason.core.port_busy.hint" = "Quit the other program (often another proxy app), or pick a free port for listen on the Profile page.";
+"reason.core.vpn_denied" = "Linker was not allowed to set up a VPN";
+"reason.core.vpn_denied.hint" = "Turn Linker on again and allow the VPN when your phone asks.";
+"reason.core.vpn_timeout" = "The VPN did not start";
+"reason.core.vpn_timeout.hint" = "Turn off other VPN apps, then turn Linker on again.";
 "reason.delay.closed" = "The server closed the connection";
 "reason.delay.dns" = "Could not find the server (DNS)";
 "reason.delay.failed" = "The test failed";
@@ -781,6 +785,8 @@
 "reason.sysproxy.admin.hint" = "Turn on enhanced mode: it needs no system proxy. Or use an administrator account, or turn off “Require an administrator password to access system-wide settings” in System Settings › Privacy & Security › Advanced.";
 "reason.sysproxy.na" = "This system cannot set the system proxy automatically";
 "reason.sysproxy.na.hint" = "Set your apps or browser to use Linker's address yourself.";
+"reason.tun.other_account" = "Enhanced mode is on for another account on this computer. Turn it off there first.";
+"reason.tun.other_account.hint" = "Only one account at a time can use enhanced mode. Until then Linker works in normal mode.";
 "reason.update.checksum" = "The file failed its integrity check";
 "reason.update.network" = "Couldn't reach the download server";
 "reason.update.server" = "The download server returned an error";

@@ -728,6 +728,10 @@
 "reason.core.not_running.hint" = "请先开启 Linker。";
 "reason.core.port_busy" = "{addr} 被别的程序占用了";
 "reason.core.port_busy.hint" = "退出占用它的程序（常见是另一个代理软件），或在「配置文件」页把 listen 改成空闲端口。";
+"reason.core.vpn_denied" = "没有允许 Linker 设置 VPN";
+"reason.core.vpn_denied.hint" = "再次开启 Linker，在手机询问时选择允许。";
+"reason.core.vpn_timeout" = "VPN 没有启动";
+"reason.core.vpn_timeout.hint" = "先关掉其他 VPN 应用，再重新开启 Linker。";
 "reason.delay.closed" = "服务器断开了连接";
 "reason.delay.dns" = "域名解析失败";
 "reason.delay.failed" = "测试失败";
@@ -781,6 +785,8 @@
 "reason.sysproxy.admin.hint" = "可以打开「增强模式」，它不需要系统代理。也可以换用管理员账户，或在「系统设置 › 隐私与安全性 › 高级」里关掉「访问系统范围的设置需要管理员密码」。";
 "reason.sysproxy.na" = "这个系统不能自动设置系统代理";
 "reason.sysproxy.na.hint" = "请手动把 App 或浏览器的代理设为 Linker 的地址。";
+"reason.tun.other_account" = "这台电脑上的另一个账户正在使用增强模式。请先在那个账户里关闭它。";
+"reason.tun.other_account.hint" = "同一时间只有一个账户能使用增强模式。在此之前，Linker 以普通模式工作。";
 "reason.update.checksum" = "文件校验没通过";
 "reason.update.network" = "连不上下载服务器";
 "reason.update.server" = "下载服务器出错";
