@@ -22,18 +22,23 @@ import (
 //   - the address is one of this computer's and a port, so the system can
 //     only be pointed at a program on this computer;
 //   - the bypass list and the settings changed are the Helper's own;
-//   - turning it off clears only settings that point at that address, or
-//     at the one the Helper set last. Any other proxy stays.
+//   - turning it off clears only settings that point at the address the
+//     Helper set last. Any other proxy stays, also one at the address
+//     Linker names: someone else may have set it.
+//
+// macOS keeps these settings for the whole computer, so a proxy set here
+// is every account's.
 type systemProxy struct {
 	dir       string
 	enable    func(host string, port int) error
 	disableAt func(servers ...string) error
+	get       func() (sysproxy.Status, error)
 	local     func(netip.Addr) bool // an address of this computer
 	mu        sync.Mutex
 }
 
 func newSystemProxy(dir string) *systemProxy {
-	return &systemProxy{dir: dir, enable: sysproxy.Enable, disableAt: sysproxy.DisableAt, local: localAddr}
+	return &systemProxy{dir: dir, enable: sysproxy.Enable, disableAt: sysproxy.DisableAt, get: sysproxy.Get, local: localAddr}
 }
 
 // localAddr: a is loopback, or an address one of this computer's
@@ -85,7 +90,10 @@ func parseLocalServer(host string, port int) (netip.Addr, error) {
 	return a.Unmap(), nil
 }
 
-var errNotLocal = errors.New("the Linker Helper only points the system proxy at this computer")
+var (
+	errNotLocal = errors.New("the Linker Helper only points the system proxy at this computer")
+	errNotOurs  = errors.New("the Linker Helper did not set this system proxy, so it leaves it on")
+)
 
 func (p *systemProxy) set(host string, port int) error {
 	a, err := parseLocalServer(host, port)
@@ -113,6 +121,10 @@ func (p *systemProxy) set(host string, port int) error {
 	return nil
 }
 
+// clear turns off what the Helper set last, whichever address that was
+// (the port may have changed since). host and port are only what Linker
+// takes for its own: with nothing set here, a proxy that points there is
+// an error, not a success that leaves it on.
 func (p *systemProxy) clear(host string, port int) error {
 	a, err := parseLocalServer(host, port)
 	if err != nil {
@@ -121,15 +133,17 @@ func (p *systemProxy) clear(host string, port int) error {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	before := p.record()
-	server := net.JoinHostPort(a.String(), strconv.Itoa(port))
-	if server != before && !p.local(a) {
-		server = "" // not this computer's now, and not what was set here
+	if before == "" {
+		if !p.local(a) {
+			return errNotLocal
+		}
+		st, err := p.get()
+		if err == nil && st.Enabled && st.Server == net.JoinHostPort(a.String(), strconv.Itoa(port)) {
+			err = errNotOurs
+		}
+		return err
 	}
-	list := servers(server, before)
-	if len(list) == 0 {
-		return errNotLocal
-	}
-	if err := p.disableAt(list...); err != nil {
+	if err := p.disableAt(before); err != nil {
 		return err
 	}
 	if err := os.Remove(p.recordPath()); err != nil && !errors.Is(err, os.ErrNotExist) {

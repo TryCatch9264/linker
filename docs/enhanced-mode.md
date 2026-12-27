@@ -260,6 +260,10 @@ the Linker Helper runs, the Helper sets the system proxy, and later turns it
 off. This works in normal mode too, with no password. The Helper is installed
 the first time enhanced mode is turned on, which needs an administrator once.
 
+macOS keeps the proxy settings for the whole computer, not for one account.
+When Linker or its Helper sets the system proxy, it is set for every account on
+this Mac, and it is off for every account when it is turned off.
+
 Without the Helper, Linker says what to do: use enhanced mode, use an
 administrator account, or turn that setting off. A Helper too old for this
 needs an update first: turning enhanced mode on does it, and so does
@@ -271,7 +275,7 @@ needs an update first: turning enhanced mode on does it, and so does
 The helper runs as root, so it trusts nothing it is sent:
 
 - **Who may connect.** The socket belongs to the user who installed the helper (mode `0600`), and each connection's peer is checked by the kernel (`LOCAL_PEERCRED` on macOS, `SO_PEERCRED` on Linux): only that user and root are served.
-- **The system proxy (macOS).** The request holds only on or off and Linker's own address. The address must be an IP address of this computer, so the Helper cannot send the computer's traffic elsewhere; the bypass list and the settings it changes are fixed in the Helper. Turning it off clears only settings that point at that address or at the one the Helper set last (kept in `system-proxy.json` in its folder); another program's proxy stays. The tradeoff: the Helper cannot tell whether a local port is Linker's, so where macOS asks for an administrator, the owner's programs can still have it point the system proxy at any port of this computer without a password. That is the same trust as the rest of the Helper, which serves only that user and already changes the system's DNS for them.
+- **The system proxy (macOS).** The request holds only on or off and Linker's own address. The address must be an IP address of this computer, so the Helper cannot send the computer's traffic elsewhere; the bypass list and the settings it changes are fixed in the Helper. Turning it off clears only settings that point at the address the Helper set last (kept in `system-proxy.json` in its folder), whatever address the request names; another program's proxy stays, also one an administrator set. The settings are the whole computer's, so what the Helper sets applies to every account. The tradeoff: the Helper cannot tell whether a local port is Linker's, so where macOS asks for an administrator, the owner's programs can still have it point the system proxy at any port of this computer without a password. That is the same trust as the rest of the Helper, which serves only that user and already changes the system's DNS for them.
 - **What it runs.** Every config is filtered before the core sees it. Logs never go to a file. The cache file lives in the helper's own folder. The controller listens on loopback only. The checked file inputs (local rule sets and `*_path` fields such as certificates and keys) are restricted to the installed user's home, as described below.
 
 On macOS and Linux, file inputs checked by the helper (local rule sets and

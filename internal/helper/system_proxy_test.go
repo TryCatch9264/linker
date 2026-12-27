@@ -10,11 +10,14 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/chenhg5/linker/internal/sysproxy"
 )
 
 type proxySpy struct {
 	set, cleared []string
 	enableErr    error
+	now          sysproxy.Status
 }
 
 func testSystemProxy(t *testing.T, spy *proxySpy) *systemProxy {
@@ -25,6 +28,7 @@ func testSystemProxy(t *testing.T, spy *proxySpy) *systemProxy {
 			return spy.enableErr
 		},
 		disableAt: func(s ...string) error { spy.cleared = append(spy.cleared, strings.Join(s, "+")); return nil },
+		get:       func() (sysproxy.Status, error) { return spy.now, nil },
 		local:     func(a netip.Addr) bool { return a.IsLoopback() || a.String() == "192.168.1.5" },
 	}
 }
@@ -78,10 +82,10 @@ func TestSystemProxyTakesOnlyThisComputer(t *testing.T) {
 	}
 }
 
-// Off clears Linker's address and the one the Helper set last, also when
-// this computer no longer has it (another network); never one it was
-// merely told.
-func TestSystemProxyClearsOnlyLinkers(t *testing.T) {
+// Off clears only what the Helper set last, whatever address it is told:
+// also when the port changed since, or this computer no longer has the
+// address (another network).
+func TestSystemProxyClearsOnlyWhatItSet(t *testing.T) {
 	spy := &proxySpy{}
 	p := testSystemProxy(t, spy)
 	if err := p.set("192.168.1.5", 7890); err != nil {
@@ -91,20 +95,38 @@ func TestSystemProxyClearsOnlyLinkers(t *testing.T) {
 	if err := p.clear("10.0.0.9", 8080); err != nil {
 		t.Fatal(err)
 	}
-	if err := p.clear("10.0.0.9", 8080); err == nil {
-		t.Fatal("cleared an address of another computer")
-	}
 	if err := p.set("127.0.0.1", 7890); err != nil {
 		t.Fatal(err)
 	}
-	if err := p.clear("127.0.0.1", 7891); err != nil { // the port changed since
+	if err := p.clear("127.0.0.1", 7891); err != nil {
 		t.Fatal(err)
 	}
-	if want := []string{"192.168.1.5:7890", "127.0.0.1:7891+127.0.0.1:7890"}; !slices.Equal(spy.cleared, want) {
+	if want := []string{"192.168.1.5:7890", "127.0.0.1:7890"}; !slices.Equal(spy.cleared, want) {
 		t.Fatalf("cleared %v", spy.cleared)
 	}
 	if _, err := os.Stat(p.recordPath()); !os.IsNotExist(err) {
 		t.Fatalf("the record stays: %v", err)
+	}
+}
+
+// With nothing set by the Helper, off changes nothing: a proxy at the
+// address it is told, such as another tool's that an administrator set,
+// stays on and is reported. Off when nothing points there is fine.
+func TestSystemProxyLeavesOneItDidNotSet(t *testing.T) {
+	spy := &proxySpy{now: sysproxy.Status{Enabled: true, Server: "127.0.0.1:8888"}}
+	p := testSystemProxy(t, spy)
+	if err := p.clear("127.0.0.1", 8888); !errors.Is(err, errNotOurs) {
+		t.Fatalf("another tool's proxy: %v", err)
+	}
+	if err := p.clear("127.0.0.1", 7890); err != nil {
+		t.Fatalf("nothing of Linker's is on: %v", err)
+	}
+	spy.now = sysproxy.Status{}
+	if err := p.clear("127.0.0.1", 8888); err != nil {
+		t.Fatalf("no proxy at all: %v", err)
+	}
+	if len(spy.cleared) != 0 {
+		t.Fatalf("cleared %v", spy.cleared)
 	}
 }
 
