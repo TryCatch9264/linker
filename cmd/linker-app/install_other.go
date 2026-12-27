@@ -31,3 +31,6 @@ func installScope() string { return "" }
 
 // InstallForAllUsers is only available on Windows.
 func InstallForAllUsers() error { return elevation.ErrUnsupported }
+
+// dispatchUpdateStep is only used on Windows.
+func dispatchUpdateStep(args []string) (bool, int) { return false, 0 }

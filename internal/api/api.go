@@ -1679,6 +1679,12 @@ type UpdateInfo struct {
 	Downloaded bool `json:"downloaded,omitempty"`
 	// CanInstall: this Linker can install it itself (the desktop app).
 	CanInstall bool `json:"can_install,omitempty"`
+	// NeedsAdmin: installing asks for an administrator's approval (Windows,
+	// Linker installed for everyone on the computer).
+	NeedsAdmin bool `json:"needs_admin,omitempty"`
+	// Installed: another account has already updated the shared program to
+	// this newer version; restarting Linker starts it.
+	Installed string `json:"installed,omitempty"`
 	// Downloading: a download is under way; Progress says how far.
 	Downloading bool            `json:"downloading,omitempty"`
 	Progress    *UpdateProgress `json:"progress,omitempty"`
@@ -1708,6 +1714,9 @@ type UpdatePrevious struct {
 	Until time.Time `json:"until"`
 	// CanRollback: this Linker can install it itself (the desktop app).
 	CanRollback bool `json:"can_rollback"`
+	// NeedsAdmin: going back asks for an administrator's approval; the
+	// copy is kept until the next update (Until is then zero).
+	NeedsAdmin bool `json:"needs_admin,omitempty"`
 }
 
 // UpdateRollback is POST /v1/update/rollback: go back to the version the

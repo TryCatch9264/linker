@@ -1,0 +1,165 @@
+//go:build windows
+
+package wininstall
+
+import (
+	"crypto/sha256"
+	"encoding/hex"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"runtime"
+	"testing"
+
+	"github.com/chenhg5/linker/internal/update"
+)
+
+// releaseSums is a fake fetch of SHA256SUMS listing content as release
+// tag's Windows asset.
+func releaseSums(t *testing.T, tag, content string) sumsFetcher {
+	t.Helper()
+	sum := sha256.Sum256([]byte(content))
+	return func(version, proxy string) ([]byte, error) {
+		if version != tag {
+			return nil, fmt.Errorf("asked for %s, not %s", version, tag)
+		}
+		return []byte(hex.EncodeToString(sum[:]) + "  " + update.AssetName(tag, "windows", runtime.GOARCH) + "\n"), nil
+	}
+}
+
+// installedForAllUsers is testMachineLayout with Linker 0.8.0 installed.
+func installedForAllUsers(t *testing.T) Layout {
+	t.Helper()
+	l := testMachineLayout(t)
+	fakeVersions(&l, "0.8.0")
+	src := filepath.Join(t.TempDir(), "Linker.exe")
+	writeFile(t, src, "Linker 0.8.0")
+	if err := asInstaller(t, func() error { return installAllUsers(l, src) }); err != nil {
+		t.Fatalf("installAllUsers: %v", err)
+	}
+	return l
+}
+
+// download writes an update file as the person's Linker downloads it.
+func download(t *testing.T, tag, content string) string {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), "Linker_"+tag+"_windows_amd64.exe")
+	writeFile(t, path, content)
+	return path
+}
+
+// TestApplyUpdateAndGoBack: the elevated step installs an update only
+// when its own copy matches the release's SHA256SUMS and it is newer,
+// keeps the version it replaced, and goes back to that one (keeping the
+// newer in turn) only while it matches its recorded SHA-256.
+func TestApplyUpdateAndGoBack(t *testing.T) {
+	l := installedForAllUsers(t)
+	m := l.Machine
+	run := func(f func() error) error { return asInstaller(t, f) }
+
+	// A file that is not the release's: refused, nothing changes.
+	bad := download(t, "v0.9.0", "Linker 0.9.0 but changed")
+	err := run(func() error {
+		return applyUpdate(l, UpdateArgs{Step: StepApply, File: bad, Version: "v0.9.0"}, releaseSums(t, "v0.9.0", "Linker 0.9.0"))
+	})
+	if ExitCode(err) != ExitChecksum {
+		t.Fatalf("a file not matching SHA256SUMS: %v", err)
+	}
+	if got := readFile(t, m.InstallExe()); got != "Linker 0.8.0" {
+		t.Fatalf("program holds %q", got)
+	}
+	if _, err := os.Stat(m.StagingDir()); !os.IsNotExist(err) {
+		t.Errorf("staging left behind: %v", err)
+	}
+
+	// The release's file: installed, 0.8.0 kept.
+	good := download(t, "v0.9.0", "Linker 0.9.0")
+	if err := run(func() error {
+		return applyUpdate(l, UpdateArgs{Step: StepApply, File: good, Version: "v0.9.0"}, releaseSums(t, "v0.9.0", "Linker 0.9.0"))
+	}); err != nil {
+		t.Fatalf("applyUpdate: %v", err)
+	}
+	if got := readFile(t, m.InstallExe()); got != "Linker 0.9.0" {
+		t.Fatalf("program holds %q", got)
+	}
+	p, err := m.ReadPrevious()
+	if err != nil || p.Version != "0.8.0" || p.To != "v0.9.0" {
+		t.Fatalf("previous: %+v, %v", p, err)
+	}
+	if got := readFile(t, filepath.Join(m.PreviousDir(), ExeName)); got != "Linker 0.8.0" {
+		t.Errorf("kept copy holds %q", got)
+	}
+
+	// Not newer: refused.
+	same := download(t, "v0.9.0", "Linker 0.9.0")
+	err = run(func() error {
+		return applyUpdate(l, UpdateArgs{Step: StepApply, File: same, Version: "v0.9.0"}, releaseSums(t, "v0.9.0", "Linker 0.9.0"))
+	})
+	if ExitCode(err) != ExitNotNewer {
+		t.Fatalf("the same version again: %v", err)
+	}
+
+	// Going back: 0.8.0 returns, 0.9.0 is kept.
+	if err := run(func() error { return rollbackMachine(l) }); err != nil {
+		t.Fatalf("rollbackMachine: %v", err)
+	}
+	if got := readFile(t, m.InstallExe()); got != "Linker 0.8.0" {
+		t.Fatalf("after going back the program holds %q", got)
+	}
+	if p, err := m.ReadPrevious(); err != nil || p.Version != "0.9.0" {
+		t.Fatalf("previous after going back: %+v, %v", p, err)
+	}
+
+	// A kept copy that changed is not installed, and is forgotten.
+	writeFile(t, filepath.Join(m.PreviousDir(), ExeName), "Linker 0.9.0 but changed")
+	if err := run(func() error { return rollbackMachine(l) }); ExitCode(err) != ExitNoPrevious {
+		t.Fatalf("going back to a changed copy: %v", err)
+	}
+	if got := readFile(t, m.InstallExe()); got != "Linker 0.8.0" {
+		t.Errorf("program holds %q", got)
+	}
+	if _, err := m.ReadPrevious(); err == nil {
+		t.Error("the changed copy is still offered")
+	}
+}
+
+// TestForgetMachinePrevious removes the kept version and its note.
+func TestForgetMachinePrevious(t *testing.T) {
+	l := installedForAllUsers(t)
+	m := l.Machine
+	good := download(t, "v0.9.0", "Linker 0.9.0")
+	if err := asInstaller(t, func() error {
+		return applyUpdate(l, UpdateArgs{Step: StepApply, File: good, Version: "v0.9.0"}, releaseSums(t, "v0.9.0", "Linker 0.9.0"))
+	}); err != nil {
+		t.Fatalf("applyUpdate: %v", err)
+	}
+	if err := asInstaller(t, func() error { return forgetMachinePrevious(l) }); err != nil {
+		t.Fatalf("forgetMachinePrevious: %v", err)
+	}
+	if _, err := m.ReadPrevious(); err == nil {
+		t.Error("previous still there")
+	}
+	if err := asInstaller(t, func() error { return rollbackMachine(l) }); !errors.Is(err, errNoPrevious) {
+		t.Errorf("going back with nothing kept: %v", err)
+	}
+}
+
+// TestApplyUpdateRefusesUnsafeStaging: a staging folder someone else made
+// stops the update before anything is copied into it.
+func TestApplyUpdateRefusesUnsafeStaging(t *testing.T) {
+	l := installedForAllUsers(t)
+	m := l.Machine
+	makeDir(t, m.StagingDir(), "O:BAG:BAD:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICI;FA;;;BU)")
+	good := download(t, "v0.9.0", "Linker 0.9.0")
+	err := asInstaller(t, func() error {
+		return applyUpdate(l, UpdateArgs{Step: StepApply, File: good, Version: "v0.9.0"}, releaseSums(t, "v0.9.0", "Linker 0.9.0"))
+	})
+	if ExitCode(err) != ExitUnsafeFolder {
+		t.Fatalf("an unsafe staging folder: %v", err)
+	}
+	if got := readFile(t, m.InstallExe()); got != "Linker 0.8.0" {
+		t.Errorf("program holds %q", got)
+	}
+	_ = os.RemoveAll(m.StagingDir())
+}

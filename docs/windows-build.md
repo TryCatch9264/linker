@@ -168,10 +168,28 @@ are in [design-windows-all-users.md](design-windows-all-users.md).
     (the all-users one, or a per-user one not moved yet) still runs for
     another account, and asks for it to be quit first. A
     clean quit turns that person's system proxy off.
-- **Updates:** an all-users install is not yet updated from inside
-  Linker. The update says so, and an administrator can run the new
-  `Linker.exe --install-all-users`. Updating with an administrator
-  prompt comes next.
+- **Updates:** each person's Linker finds and downloads updates as
+  usual. **Restart to update** shows a shield: it asks for an
+  administrator's approval once.
+  - The installed `C:\Program Files\Linker\Linker.exe` then runs
+    elevated with `--apply-update`; the downloaded file never runs with
+    administrator rights.
+  - That step copies the update into its own admin-only
+    `%ProgramData%\Linker\App\staging`, checks that copy against the
+    release's `SHA256SUMS`, which it fetches itself (through the person's
+    Linker first, then directly), and installs only a newer version.
+  - It replaces the program while it runs and reports only an exit code
+    (6 checksum mismatch, 7 not newer); the person's Linker then restarts
+    from the new program.
+  - Other accounts keep running the old copy and see **Restart Linker**
+    to use the new version, without downloading it again.
+- **Going back:** the version an update replaced is kept for everyone in
+  `%ProgramData%\Linker\App\previous.noindex`, with its SHA-256 in
+  `previous.json`, until the next update. **Go back** (with a shield)
+  runs the installed program elevated with `--rollback`. It takes no file
+  from the caller, checks the kept copy against `previous.json` (8 when
+  nothing usable is kept), and keeps the version it replaces in turn.
+  Each person's profile choice when going back stays their own.
 
 ## Taskbar jump list
 
