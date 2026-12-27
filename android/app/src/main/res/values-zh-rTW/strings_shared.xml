@@ -100,6 +100,13 @@
     <string name="latency_ms">延遲 %1$s ms</string>
     <string name="all">全部</string>
     <string name="lines_subtitle">選擇從哪裡上網。一般離你越近越快。</string>
+    <string name="loc_switched">已切換到 %1$s</string>
+    <string name="loc_undone">已換回 %1$s</string>
+    <string name="loc_undo_stale">之後又換過線路，所以沒有復原</string>
+    <string name="undo">復原</string>
+    <string name="phone_sub_back">已加回訂閱 %1$s，它的線路會重新下載</string>
+    <string name="phone_sub_undo_failed">現在沒能加回這個訂閱：它的地址可能沒有回應。</string>
+    <string name="phone_undo_changed">之後設定檔又有變更，所以沒有復原。</string>
     <string name="lines_test">測速</string>
     <string name="lines_search">搜尋名稱、地區或 IP</string>
     <string name="lines_sort_default">預設</string>
@@ -191,6 +198,8 @@
     <string name="sub_add_title">新增訂閱</string>
     <string name="sub_name">名稱</string>
     <string name="sub_name_placeholder">比如：我的機場</string>
+    <string name="sub_name_optional">可不填：不填就用網址裡的網域命名。</string>
+    <string name="sub_default_name">訂閱</string>
     <string name="sub_url">訂閱連結</string>
     <string name="sub_add_update">新增並更新</string>
     <string name="sub_never">從未</string>
@@ -290,9 +299,9 @@
     <string name="mod_reason_host_value">寫法有誤</string>
     <string name="mod_reason_host_mapping">不支援 %1$s 的對應</string>
     <string name="mod_reason_dns_server">不支援 %1$s 的 DNS 伺服器</string>
-    <string name="ovr_link">覆寫</string>
-    <string name="ovr_all_title">所有訂閱的覆寫</string>
-    <string name="ovr_sub_title">%1$s 的覆寫</string>
+    <string name="ovr_link">我的修改</string>
+    <string name="ovr_all_title">我對所有訂閱的修改</string>
+    <string name="ovr_sub_title">我對 %1$s 的修改</string>
     <string name="ovr_scope_all">所有訂閱</string>
     <string name="ovr_has_warnings">有警告</string>
     <string name="ovr_on">開啟</string>

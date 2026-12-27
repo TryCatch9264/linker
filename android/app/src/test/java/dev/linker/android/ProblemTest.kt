@@ -38,4 +38,14 @@ class ProblemTest {
         assertEquals("sub.http", s.lastErrorCode)
         assertEquals(mapOf("status" to "403"), s.lastErrorArgs)
     }
+
+    @Test
+    fun aFailedCallKeepsItsReason() {
+        val e = apiError(503, """{"code":"unavailable","message":"core is not running","suggestion":"run it","reason_code":"core.not_running"}""")
+        assertEquals("core is not running", e.message)
+        assertEquals("core.not_running", e.reasonCode)
+        assertEquals("run it", e.suggestion)
+        // Not Linker's JSON: at least the status.
+        assertEquals("HTTP 502", apiError(502, "<html>").message)
+    }
 }

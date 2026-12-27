@@ -2,15 +2,16 @@ package sysproxy
 
 import (
 	"fmt"
-	"syscall"
 
+	"golang.org/x/sys/windows"
 	"golang.org/x/sys/windows/registry"
 )
 
 const internetSettings = `Software\Microsoft\Windows\CurrentVersion\Internet Settings`
 
 var (
-	wininet               = syscall.NewLazyDLL("wininet.dll")
+	// From system32 only, never the folder Linker runs from.
+	wininet               = windows.NewLazySystemDLL("wininet.dll")
 	procInternetSetOption = wininet.NewProc("InternetSetOptionW")
 )
 
