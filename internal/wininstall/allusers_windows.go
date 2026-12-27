@@ -91,6 +91,9 @@ func (l Layout) allUsersInstalled() bool {
 // (moving from a per-user install) happens when their Linker next starts
 // (ensureInstalled).
 func InstallAllUsers(src string) error {
+	if err := CheckElevatedEnv(os.Getenv); err != nil {
+		return err
+	}
 	l := Layout{Machine: DefaultMachineLayout()}
 	return installAllUsers(l, src)
 }
@@ -211,6 +214,9 @@ func removeMachineUninstallEntry(m MachineLayout) error {
 // the app removes the app block's filters there, as a per-user uninstall
 // does. The Linker Helper stays: another account's Linker may use it.
 func UninstallMachine(exe string, requester uint32, before func()) error {
+	if err := CheckElevatedEnv(os.Getenv); err != nil {
+		return err
+	}
 	l := Layout{Machine: DefaultMachineLayout()}
 	return uninstallMachine(l, exe, requester, listProcesses, before)
 }
