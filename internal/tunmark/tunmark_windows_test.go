@@ -206,6 +206,23 @@ func TestHoldAcrossReload(t *testing.T) {
 	release()
 }
 
+// TestHoldManyTimes: Hold, InUse and release over and over, so a fault in
+// the descriptor or handle handling shows on CI.
+func TestHoldManyTimes(t *testing.T) {
+	pfx := testPrefix()
+	for i := 0; i < 1000; i++ {
+		release, err := hold(pfx)
+		if err != nil {
+			t.Fatalf("round %d: %v", i, err)
+		}
+		inUse(pfx)
+		release()
+		if inUse(pfx) {
+			t.Fatalf("round %d: still in use after release", i)
+		}
+	}
+}
+
 // TestFailOpenWithoutNamespace: where the namespace cannot be opened (not
 // elevated), enhanced mode goes on without a mark rather than being
 // refused, and nothing counts as in use.

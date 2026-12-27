@@ -121,7 +121,9 @@ func namespace(pfx string, create bool) (windows.Handle, error) {
 	if bd == 0 {
 		return 0, fmt.Errorf("boundary: %w", e)
 	}
-	defer procDeleteBoundaryDescriptor.Call(bd)
+	// AddSIDToBoundaryDescriptor may move the descriptor: delete the one bd
+	// names at the end, not the one it named here.
+	defer func() { procDeleteBoundaryDescriptor.Call(bd) }()
 	admins, err := windows.CreateWellKnownSid(windows.WinBuiltinAdministratorsSid)
 	if err != nil {
 		return 0, err
