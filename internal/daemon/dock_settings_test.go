@@ -82,3 +82,42 @@ func TestHideDockIconSetting(t *testing.T) {
 		t.Fatal("not macOS: start without the icon")
 	}
 }
+
+// The two-line menu bar speed: only in the app on macOS, one line until
+// chosen, kept, and apart from the speed's own switch.
+func TestMenuBarSpeedTwoLinesSetting(t *testing.T) {
+	old := dockOS
+	t.Cleanup(func() { dockOS = old })
+	dockOS = true
+	home := t.TempDir()
+	open := func(app string) *Service {
+		s, err := New(Config{Home: home, Core: nopCore{}, SystemProxy: nopProxy{}, AppExe: app})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return s
+	}
+	const app = "/Applications/Linker.app/Contents/MacOS/linker-app"
+	s := open(app)
+	if v := s.Settings().MenuBarSpeedTwoLines; v == nil || *v || s.MenuBarSpeedTwoLines() {
+		t.Fatalf("default = %v, want one line", v)
+	}
+	on := true
+	if _, err := s.PatchSettings(api.SettingsPatch{MenuBarSpeedTwoLines: &on, DryRun: true}); err != nil || s.MenuBarSpeedTwoLines() {
+		t.Fatalf("dry run: %v, %v", err, s.MenuBarSpeedTwoLines())
+	}
+	if _, err := s.PatchSettings(api.SettingsPatch{MenuBarSpeedTwoLines: &on}); err != nil || !s.MenuBarSpeedTwoLines() || !s.MenuBarSpeed() {
+		t.Fatalf("on: %v, two lines %v, speed %v", err, s.MenuBarSpeedTwoLines(), s.MenuBarSpeed())
+	}
+	if !open(app).MenuBarSpeedTwoLines() {
+		t.Fatal("the choice did not stick")
+	}
+	if _, err := open("").PatchSettings(api.SettingsPatch{MenuBarSpeedTwoLines: &on}); err == nil || open("").Settings().MenuBarSpeedTwoLines != nil {
+		t.Fatal("outside the app: offered or accepted")
+	}
+	dockOS = false
+	s = open("/usr/lib/linker/linker-app")
+	if _, err := s.PatchSettings(api.SettingsPatch{MenuBarSpeedTwoLines: &on}); err == nil || s.Settings().MenuBarSpeedTwoLines != nil || s.MenuBarSpeedTwoLines() {
+		t.Fatal("not macOS: offered, accepted or used")
+	}
+}

@@ -388,6 +388,48 @@ func TestTitleKeepsItsLength(t *testing.T) {
 	}
 }
 
+// On two lines too: the image next to the icon keeps its width.
+func TestTwoLinesKeepTheirLength(t *testing.T) {
+	speeds := []int64{-1, 0, 980, 1000, 12 << 10, 1000 << 10, 1 << 20, 10<<20 - 1, 999 << 20, 25 << 30, 1<<63 - 1}
+	for _, down := range speeds {
+		for _, up := range speeds {
+			i := in(status())
+			i.TwoLines, i.GOOS, i.Traffic = true, "darwin", api.Traffic{DownBPS: down, UpBPS: up}
+			m := Build(i)
+			if m.Title != "" {
+				t.Fatalf("a title %q as well as two lines", m.Title)
+			}
+			for _, l := range m.Lines {
+				if utf8.RuneCountInString(l) != 5 {
+					t.Errorf("down %d up %d: %q, want 5 characters", down, up, l)
+				}
+			}
+		}
+	}
+}
+
+func TestTwoLines(t *testing.T) {
+	i := in(status())
+	i.TwoLines, i.GOOS, i.Traffic = true, "darwin", api.Traffic{DownBPS: 2 << 20, UpBPS: 80 << 10}
+	if got := Build(i).Lines; got != [2]string{"↑ 80K", "↓2.0M"} {
+		t.Fatalf("lines %q, want upload on top", got)
+	}
+	// Speed off, or Linker off: only the icon.
+	i.ShowSpeed = false
+	if m := Build(i); m.Title != "" || m.Lines != [2]string{} {
+		t.Fatalf("with the speed off: %q %q", m.Title, m.Lines)
+	}
+	i.ShowSpeed, i.Status.Running = true, false
+	if m := Build(i); m.Title != "" || m.Lines != [2]string{} {
+		t.Fatalf("stopped: %q %q", m.Title, m.Lines)
+	}
+	// Elsewhere there is no menu bar to be narrow in.
+	i.Status.Running, i.GOOS = true, "windows"
+	if m := Build(i); m.Title == "" || m.Lines != [2]string{} {
+		t.Fatalf("windows: %q %q", m.Title, m.Lines)
+	}
+}
+
 func TestCompact(t *testing.T) {
 	for bps, want := range map[int64]string{
 		0: "0", 980: "980", 1000: "1K", 12 << 10: "12K", 999<<10 + 1023: "999K", 1000 << 10: "0.9M", 1 << 20: "1.0M",

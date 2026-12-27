@@ -62,7 +62,8 @@ type tray struct {
 	// still finds its item). See releaseSubmenus.
 	subs, old []*application.Menu
 	title     string
-	steady    bool // the title has its fixed-width font (steadyTitle)
+	lines     [2]string // the speed on two lines (traymenu.Model.Lines)
+	steady    bool      // the title has its fixed-width font (steadyTitle)
 	tip       string
 
 	routesMu sync.Mutex // guards the cached lists below
@@ -119,7 +120,7 @@ func (t *tray) rebuildGap() time.Duration {
 func (t *tray) model() traymenu.Model {
 	st := t.svc.Status()
 	in := traymenu.Input{Status: st, Delays: t.svc.Delays().Delays, ShowSpeed: t.svc.MenuBarSpeed(),
-		GOOS: runtime.GOOS, Lang: appLang(), Name: appName()}
+		TwoLines: t.svc.MenuBarSpeedTwoLines(), GOOS: runtime.GOOS, Lang: appLang(), Name: appName()}
 	if st.Running {
 		in.Traffic = t.svc.Traffic()
 	}
@@ -246,6 +247,11 @@ func (t *tray) paint(m traymenu.Model, step traymenu.DrawStep) {
 		}
 		t.icon.SetLabel(m.Title)
 		t.title = m.Title
+	}
+	// Only a changed speed is drawn again. Without a status item yet the
+	// next draw tries again.
+	if m.Lines != t.lines && trayTwoLines(m.Lines) {
+		t.lines = m.Lines
 	}
 	if m.Tooltip != t.tip {
 		t.icon.SetTooltip(m.Tooltip)

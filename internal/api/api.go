@@ -1151,6 +1151,10 @@ type Settings struct {
 	// Windows it is in the tray icon's tooltip either way). Like
 	// LaunchAtLogin: nil when unchanged (PUT) or outside the app (GET).
 	MenuBarSpeed *bool `json:"menu_bar_speed,omitempty"`
+	// MenuBarSpeedTwoLines puts upload above download there, about half as
+	// wide (default false: one line). Only in the app on macOS: nil when
+	// unchanged (PUT) or elsewhere (GET).
+	MenuBarSpeedTwoLines *bool `json:"menu_bar_speed_two_lines,omitempty"`
 	// QuickLinksTrusted are the kinds of linker:// link (mode, select) that
 	// run without asking. App only, like MenuBarSpeed: nil when unchanged
 	// (PUT) or outside the app (GET).
@@ -1216,6 +1220,7 @@ type SettingsPatch struct {
 	DNSPolicy            *[]profile.DNSPolicy          `json:"dns_policy,omitempty"`
 	LaunchAtLogin        *bool                         `json:"launch_at_login,omitempty"`
 	MenuBarSpeed         *bool                         `json:"menu_bar_speed,omitempty"`
+	MenuBarSpeedTwoLines *bool                         `json:"menu_bar_speed_two_lines,omitempty"`
 	QuickLinksTrusted    *[]string                     `json:"quick_links_trusted,omitempty"`
 	LaunchSilently       *bool                         `json:"launch_silently,omitempty"`
 	LightweightWindow    *bool                         `json:"lightweight_window,omitempty"`

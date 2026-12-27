@@ -696,6 +696,44 @@ async function sweep(browser, base, theme, width, shots) {
       await page.getByRole("switch").first().waitFor();
       if (await page.getByRole("switch", { name: "Hide the Dock icon when the window is closed", exact: true }).count()) throw new Error("shown off macOS");
     });
+    current = "Menu bar speed on two lines (macOS app fixture)";
+    await step(page, problems, shots, `Settings › Menu bar speed on two lines (${theme}, ${width})`, async () => {
+      // Like the Dock icon: the macOS app's answer on top of the real one.
+      let app = { menu_bar_speed: true, menu_bar_speed_two_lines: false };
+      let sent;
+      const fixture = async (route) => {
+        if (route.request().method() === "PATCH") {
+          sent = route.request().postDataJSON();
+          app = { ...app, ...sent };
+          await route.fulfill({ json: { changed: true, summary: "settings changed", summary_code: "settings.changed" } });
+          return;
+        }
+        const real = await (await route.fetch()).json();
+        await route.fulfill({ json: { ...real, ...app } });
+      };
+      await page.route("**/v1/settings", fixture);
+      try {
+        await page.goto(`${base}/#settings`);
+        await page.reload();
+        const speed = page.getByRole("switch", { name: "Speed in the menu bar", exact: true });
+        const two = page.getByRole("switch", { name: "Menu bar speed on two lines", exact: true });
+        await two.waitFor();
+        if ((await two.getAttribute("aria-checked")) !== "false") throw new Error("two lines by default");
+        await two.click();
+        await until(async () => sent && sent.menu_bar_speed_two_lines === true, "the setting sent");
+        if ("menu_bar_speed" in sent) throw new Error("the speed's own switch sent along");
+        await until(async () => (await two.getAttribute("aria-checked")) === "true", "switch on");
+        await two.scrollIntoViewIfNeeded();
+        const sideways = await overflow(page);
+        if (sideways.length) throw new Error(sideways.join("; "));
+        await page.screenshot({ path: path.join(shots, `settings-menubar-${theme}-${width}.png`) });
+        // Without a speed there is nothing to lay out.
+        await speed.click();
+        await two.waitFor({ state: "detached" });
+      } finally {
+        await page.unroute("**/v1/settings", fixture);
+      }
+    });
     current = "Lines: add an automatic group";
     await step(page, problems, shots, `Lines › Automatic (fastest) › Add, for a main group without one (${theme}, ${width})`, async () => {
       // The fixture's Proxy has two lines and no automatic member, as an

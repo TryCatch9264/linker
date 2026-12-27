@@ -83,7 +83,10 @@ type Item struct {
 
 // Model is the whole menu, plus what the icon shows.
 type Model struct {
-	Title   string // next to the macOS menu-bar icon ("" for none)
+	Title string // next to the macOS menu-bar icon ("" for none)
+	// Lines are the speed on two lines instead of Title (Input.TwoLines):
+	// up, then down; both "" for none.
+	Lines   [2]string
 	Tooltip string // on hover (Windows has no title)
 	Items   []Item
 }
@@ -163,6 +166,7 @@ type Input struct {
 	Traffic   api.Traffic
 	Delays    map[string]api.NodeDelay
 	ShowSpeed bool   // speed next to the menu-bar icon
+	TwoLines  bool   // ... with upload above download (macOS)
 	GOOS      string // runtime.GOOS
 	Lang      i18n.Lang
 	Name      string // the app's name (Linker, Linker Preview)
@@ -259,7 +263,11 @@ func Build(in Input) Model {
 
 	if st.Running {
 		if in.ShowSpeed {
-			m.Title = barTitle(in.Traffic)
+			if in.TwoLines && in.GOOS == "darwin" {
+				m.Lines = barLines(in.Traffic)
+			} else {
+				m.Title = barTitle(in.Traffic)
+			}
 		}
 		m.Tooltip = in.Name + " · " + Speed(in.Traffic)
 	} else {
@@ -727,6 +735,12 @@ func rate(bps int64) string {
 // keeps its width, so the icon does not move as the numbers change.
 func barTitle(t api.Traffic) string {
 	return fmt.Sprintf("↓%*s ↑%*s", compactWidth, Compact(t.DownBPS), compactWidth, Compact(t.UpBPS))
+}
+
+// barLines is the speed on two lines, upload on top; like barTitle, always
+// the same number of characters.
+func barLines(t api.Traffic) [2]string {
+	return [2]string{fmt.Sprintf("↑%*s", compactWidth, Compact(t.UpBPS)), fmt.Sprintf("↓%*s", compactWidth, Compact(t.DownBPS))}
 }
 
 // compactWidth is the most characters Compact writes.

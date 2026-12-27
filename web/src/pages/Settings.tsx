@@ -504,6 +504,11 @@ export default function Settings() {
               <Switch label={t("set.menuSpeed")} on={s.menu_bar_speed} disabled={busy} onChange={(v) => save({ menu_bar_speed: v })} />
             </Row>
           )}
+          {s.menu_bar_speed && s.menu_bar_speed_two_lines !== undefined && !server && (
+            <Row find={words.menuSpeedLines} title={t("set.menuSpeedLines")} hint={t("set.menuSpeedLines.hint")}>
+              <Switch label={t("set.menuSpeedLines")} on={s.menu_bar_speed_two_lines} disabled={busy} onChange={(v) => save({ menu_bar_speed_two_lines: v })} />
+            </Row>
+          )}
           {clash?.supported && (
             <Row find={words.links} title={t("link.clash")} hint={t("link.clashHint")}>
               <Switch label={t("link.clash")} on={clash.on} disabled={clashBusy} onChange={setClash} />
