@@ -1,5 +1,31 @@
 # Changelog
 
+## v0.7.29
+
+**Downloads.**
+- **Windows:** [`Linker_v0.7.29_windows_amd64.exe`](https://github.com/chenhg5/linker/releases/download/v0.7.29/Linker_v0.7.29_windows_amd64.exe). Open it directly; there is nothing to unzip. The `linker_…_windows_….zip` files hold only the command-line tool, which has no window.
+- **Mac:** [`Linker_v0.7.29_macos.dmg`](https://github.com/chenhg5/linker/releases/download/v0.7.29/Linker_v0.7.29_macos.dmg)
+- **Android:** [`Linker_v0.7.29_android_arm64-v8a.apk`](https://github.com/chenhg5/linker/releases/download/v0.7.29/Linker_v0.7.29_android_arm64-v8a.apk)
+- **All files:** `Linker_v0.7.29_macos.dmg` is the Mac app for Apple silicon and Intel (also zipped as `_macos_universal.zip`, `_macos_arm64.zip` and `_macos_amd64.zip`). `Linker_v0.7.29_windows_amd64.exe` and `_windows_arm64.exe` are the Windows app. `Linker_v0.7.29_linux_amd64.deb` / `_arm64.deb`, `.rpm` and `.AppImage` are the Linux app (Ubuntu 24.04, Debian 13, Fedora 39 or newer). `linker_v0.7.29_openwrt_arm64.ipk`, `_armv7.ipk` and `_amd64.ipk` are Linker for OpenWrt 24.10 and older routers, and `linker_v0.7.29_openwrt_arm64.apk`, `_armv7.apk` and `_amd64.apk` are for OpenWrt 25.12 and later (pick your router's CPU). `Linker_v0.7.29_android_arm64-v8a.apk` is the Android app for phones (Android 8.0 or newer); `_android_universal.apk` runs on any device and `_android_x86_64.apk` on emulators. The `linker_v0.7.29_<os>_<arch>` archives hold the command-line tool alone; the Linux ones can also run Linker as a server. `SHA256SUMS` lists checksums.
+
+This release fixes the badge on the iPhone's Settings tab.
+
+- **iPhone, Settings badge:** the red badge on the Settings tab now goes away once you have opened Settings, and comes back only for a new problem with a subscription (a plan running out, or updates that keep failing). The orange count next to **Subscriptions** stays until the problem is solved. The app also rereads the subscriptions every 30 seconds, so a problem that solved itself no longer keeps the badge.
+- **Subscriptions:** an update cut short because Linker quit no longer counts as a failed update.
+
+**中文**
+
+**下载。**
+- **Windows：** [`Linker_v0.7.29_windows_amd64.exe`](https://github.com/chenhg5/linker/releases/download/v0.7.29/Linker_v0.7.29_windows_amd64.exe)，直接打开，不用解压。`linker_…_windows_….zip` 里只有命令行工具，没有界面。
+- **Mac：** [`Linker_v0.7.29_macos.dmg`](https://github.com/chenhg5/linker/releases/download/v0.7.29/Linker_v0.7.29_macos.dmg)
+- **安卓：** [`Linker_v0.7.29_android_arm64-v8a.apk`](https://github.com/chenhg5/linker/releases/download/v0.7.29/Linker_v0.7.29_android_arm64-v8a.apk)
+- **全部文件：** `Linker_v0.7.29_macos.dmg` 是 Mac 版，Apple 芯片和 Intel 都能用（也有 `_macos_universal.zip`、`_macos_arm64.zip`、`_macos_amd64.zip`）。`Linker_v0.7.29_windows_amd64.exe` 和 `_windows_arm64.exe` 是 Windows 版。`Linker_v0.7.29_linux_amd64.deb` / `_arm64.deb`、`.rpm` 和 `.AppImage` 是 Linux 版（Ubuntu 24.04、Debian 13、Fedora 39 及更新的版本）。`linker_v0.7.29_openwrt_arm64.ipk`、`_armv7.ipk`、`_amd64.ipk` 是 OpenWrt 24.10 及更早版本的路由器版，`linker_v0.7.29_openwrt_arm64.apk`、`_armv7.apk`、`_amd64.apk` 用于 OpenWrt 25.12 及以后（按路由器的 CPU 选）。`Linker_v0.7.29_android_arm64-v8a.apk` 是安卓手机版（Android 8.0 及以上）；`_android_universal.apk` 所有设备都能装，`_android_x86_64.apk` 用于模拟器。`linker_v0.7.29_<系统>_<架构>` 压缩包里只有命令行工具，Linux 的也可以把 Linker 装成服务器。`SHA256SUMS` 是校验和。
+
+这一版修复 iPhone「设置」标签上的红点。
+
+- **iPhone，设置红点：** 打开过「设置」后，「设置」标签上的红点就会消失，只有订阅出现新问题（套餐快到期或流量快用完，或者更新一直失败）时才会再出现。**订阅**旁边的橙色数字会保留到问题解决为止。App 也会每 30 秒重新读取订阅，已经自己恢复的问题不会再让红点一直挂着。
+- **订阅：** Linker 退出导致更新中断，不再算作一次更新失败。
+
 ## v0.7.28
 
 **Downloads.**

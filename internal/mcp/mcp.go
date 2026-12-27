@@ -372,7 +372,7 @@ var tools = []tool{
 		InputSchema: schema(map[string]any{"max_age": map[string]any{"type": "integer", "minimum": 0, "description": "seconds; default 600, 0 for all"}}), Annotations: readOnly, call: query("/v1/delays")},
 	{Name: "list_regions", Description: "Where each node's traffic exits (country, city), as measured earlier through the node; does not measure. Use locate_nodes to measure nodes missing here.",
 		InputSchema: schema(map[string]any{}), Annotations: readOnly, call: get("/v1/regions")},
-	{Name: "set_system_proxy", Description: "Point the operating system's proxy at Linker (enabled=true) or restore it (false). Apps that follow the system proxy (browsers) then go through Linker; enhanced mode covers the rest.",
+	{Name: "set_system_proxy", Description: "Point the operating system's proxy at Linker (enabled=true) or restore it (false). Apps that follow the system proxy (browsers) then go through Linker; on macOS the setting applies to every account on the computer; enhanced mode covers the rest.",
 		InputSchema: schema(map[string]any{"enabled": boolean("on or off"), "dry_run": boolean("validate only")}, "enabled"), Annotations: changes, call: post("/v1/system-proxy")},
 	{Name: "add_subscription", Description: "Add a provider's subscription (its URL is a secret: never repeat it back). update=true fetches it now (recommended); group adds its nodes to that group (created as select if missing). Interval defaults to the provider's suggestion or 24h. Then use list_subscriptions for the plan and set_subscription to filter or rename nodes.",
 		InputSchema: schema(map[string]any{
