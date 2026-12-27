@@ -52,6 +52,15 @@ func ensureInstalled(l Layout, exe string) (string, bool, error) {
 	if !l.Valid() || exe == "" {
 		return "", false, nil
 	}
+	// Installed for all users (docs/design-windows-all-users.md): that
+	// program is everyone's, and never copied into the person's folder.
+	switch chooseStartStep(placement(l, exe), l.allUsersInstalled()) {
+	case startAllUsersHere:
+		settleAllUsers(l, exe)
+		return "", false, nil
+	case startMoveToAllUsers:
+		return moveToAllUsers(l, exe), false, nil
+	}
 	if err := os.MkdirAll(l.InstallDir(), 0o755); err != nil {
 		return "", false, fmt.Errorf("create install folder: %w", err)
 	}

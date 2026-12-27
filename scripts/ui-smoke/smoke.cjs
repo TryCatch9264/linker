@@ -4131,6 +4131,54 @@ async function interactions(browser, base, api, shots) {
       }
     });
 
+    await step(page, problems, shots, "Settings › Install for everyone (Windows): asks first, sends the request, and says so when installed", async () => {
+      // The app's answers are given here: nothing is installed.
+      let scope = "user";
+      let posted = 0;
+      const app = (r) => {
+        const what = new URL(r.request().url()).pathname;
+        if (what === "/v1/app/install-all-users") {
+          posted++;
+          return r.fulfill({ json: { restarting: true } });
+        }
+        // Only the install field: with app false the page asks for no other
+        // app-only things, which this daemon does not serve.
+        if (what === "/v1/app") return r.fulfill({ json: { app: false, restart: false, install: scope } });
+        return r.fallback();
+      };
+      await page.route("**/v1/app**", app);
+      const open = async () => {
+        await page.goto(`${base}/#settings`);
+        await page.reload();
+        await page.locator("main [data-update]").waitFor();
+      };
+      const dlg = page.locator("[role=dialog][aria-modal=true]");
+      try {
+        await open();
+        const btn = page.locator("main [data-install-all-users]");
+        await btn.waitFor();
+        await btn.click();
+        await dlg.getByText("Install Linker for everyone?").waitFor();
+        if (posted) throw new Error("installed before the person confirmed");
+        await dlg.locator("[data-install-all-users-confirm]").click();
+        await until(async () => posted === 1, "the install request");
+        await page.getByText("Installed for everyone. Restarting Linker…").waitFor();
+
+        scope = "all-users";
+        await open();
+        await page.getByText("Installed for everyone on this computer").waitFor();
+        if (await btn.count()) throw new Error("the install button shows on an all-users install");
+
+        // Not an installed Windows app (the web UI, macOS, Linux): no row.
+        scope = "";
+        await open();
+        await sleep(300);
+        if ((await btn.count()) || (await page.getByText("Installed for everyone on this computer").count())) throw new Error("an install row outside Windows");
+      } finally {
+        await page.unroute("**/v1/app**", app);
+      }
+    });
+
     await step(page, problems, shots, "Settings › Version: manifest fallback, check error kinds and unknown download size", async () => {
       const rel = { current: "v0.6.3", latest: "v9.0.0", newer: true, notes: "", url: "https://example.invalid/release", asset: "Linker_v9.0.0_macos.dmg", can_install: true };
       let cur = { ...rel };
