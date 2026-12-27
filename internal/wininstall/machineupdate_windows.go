@@ -27,7 +27,6 @@ import (
 
 // The update steps' failures that have exit codes of their own.
 var (
-	errNotNewer   = errors.New("the update is not newer than the installed Linker")
 	errNoPrevious = errors.New("no previous version is kept")
 )
 
@@ -109,8 +108,9 @@ func applyUpdate(l Layout, a UpdateArgs, sums sumsFetcher) error {
 		if have == "" {
 			return errors.New("Linker is not installed for all users")
 		}
-		if !update.Newer(have, a.Version) {
-			return fmt.Errorf("%w (%s is installed)", errNotNewer, have)
+		// The versions first: it needs neither the file nor the network.
+		if err := updateVersions(have, a.Version); err != nil {
+			return err
 		}
 		in, err := openUpdateFile(a.File)
 		if err != nil {
