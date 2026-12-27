@@ -26,7 +26,7 @@ final class Screenshots: XCTestCase {
     }
 
     private enum Fixture {
-        case connected, untested, off, alert, noLines, direct, global, switched, noAuto, longNames
+        case connected, untested, off, alert, noLines, direct, global, switched, noAuto, longNames, testing
     }
 
     private func model(_ f: Fixture, tab: AppTab = .home) -> AppModel {
@@ -37,6 +37,12 @@ final class Screenshots: XCTestCase {
                          regions: Fixtures.regions, nodes: Fixtures.nodes, subscriptions: Fixtures.subscriptions, requests: Fixtures.requests,
                          sites: Fixtures.sites, rules: Fixtures.rules, modules: [], usage: Fixtures.usage,
                          usageSeries: Fixtures.usageSeries, tab: tab)
+        // A speed test under way: the first lines and the Auto group are
+        // being measured (a spinner in place of their old results).
+        case .testing:
+            m.useFixture(status: Fixtures.status(running: true), traffic: Fixtures.traffic(running: true), delays: Fixtures.delays,
+                         regions: Fixtures.regions, nodes: Fixtures.nodes, tab: tab,
+                         testing: Set(Fixtures.lines.prefix(3)).union(["Auto"]))
         case .untested:
             m.useFixture(status: Fixtures.status(running: true), traffic: Fixtures.traffic(running: true), regions: Fixtures.regions,
                          nodes: Fixtures.nodes, tab: tab)
@@ -125,6 +131,8 @@ final class Screenshots: XCTestCase {
         try await shoot("05-home-direct", { _ in ContentView() }, model: { self.model(.direct) })
         try await shoot("06-home-no-lines", guide: "", { _ in ContentView() }, model: { self.model(.noLines) })
         try await shoot("07-lines", { _ in ContentView() }, model: { self.model(.connected, tab: .lines) })
+        try await shoot("07-lines-testing", { _ in ContentView() }, model: { self.model(.testing, tab: .lines) })
+        try await shoot("13-group-testing", { _ in NavigationStack { GroupView(name: "Auto") } }, model: { self.model(.testing) })
         try await shoot("07-lines-add-auto", { _ in ContentView() }, model: { self.model(.noAuto, tab: .lines) })
         try await shoot("08-sites", { _ in ContentView() }, model: { self.model(.connected, tab: .sites) })
         try await shoot("09-settings", { _ in ContentView() }, model: { self.model(.connected, tab: .settings) })
