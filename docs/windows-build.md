@@ -159,8 +159,11 @@ are in [design-windows-all-users.md](design-windows-all-users.md).
   - **The person's own part:** their Linker quits, their system proxy
     and login item go, and their CLI shim goes.
   - **With administrator rights:** the program, the shortcut, the
-    HKLM entry, `%ProgramData%\Linker\App`, the Linker Helper service and
-    the app block's filters are removed. Everyone's data folders stay.
+    HKLM entry, `%ProgramData%\Linker\App` and the app block's filters
+    are removed. Everyone's data folders stay, and so does the Linker
+    Helper service, which another account's Linker may still use;
+    `"…\Linker.exe" --uninstall-helper` in an administrator terminal
+    removes it.
   - **Others still running Linker:** the uninstall stops while Linker
     (the all-users one, or a per-user one not moved yet) still runs for
     another account, and asks for it to be quit first. A

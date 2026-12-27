@@ -110,6 +110,9 @@ func installAllUsers(l Layout, src string) error {
 		case stepNewer:
 			return fmt.Errorf("%w (%s, this is %s)", ErrNewerThere, have, running)
 		case stepCopy:
+			// TODO(signed builds): copy from a handle opened when this
+			// process starts and checked to be its own running image,
+			// not from the path, once Windows builds are code-signed.
 			if have != "" {
 				procs, err := listProcesses()
 				if err != nil {
@@ -194,12 +197,13 @@ func removeMachineUninstallEntry(m MachineLayout) error {
 // the person's own part (their running Linker quit, their proxy, their
 // login item). requester is the Linker that asked for it. It stops when
 // another person's Linker still runs the program. It removes the common
-// shortcut, the HKLM entry, %ProgramData%\Linker\App and the program, but not the Linker Helper's files, nor anyone's data folder.
-// The folders go when they are left empty.
+// shortcut, the HKLM entry, %ProgramData%\Linker\App and the program,
+// but neither the Linker Helper's service and files nor anyone's data
+// folder. The folders go when they are left empty.
 //
 // before runs once nobody else runs Linker, before anything is removed:
-// the app removes the Linker Helper service and the app block's filters
-// there, as a per-user uninstall does.
+// the app removes the app block's filters there, as a per-user uninstall
+// does. The Linker Helper stays: another account's Linker may use it.
 func UninstallMachine(exe string, requester uint32, before func()) error {
 	l := Layout{Machine: DefaultMachineLayout()}
 	return uninstallMachine(l, exe, requester, listProcesses, before)

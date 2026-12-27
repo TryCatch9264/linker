@@ -175,11 +175,12 @@ for the rest.
   - the program in `C:\Program Files\Linker`;
   - the common shortcut and the HKLM entry;
   - `%ProgramData%\Linker\App`;
-  - the Linker Helper service and the app block's filters, as a per-user
-    uninstall already removes them.
-- **Kept:** everyone's data folder, as today.
+  - the app block's filters, as a per-user uninstall already removes them.
+- **Kept:** everyone's data folder, as today, and the Linker Helper's
+  service and files: another account's Linker may still use it.
+  `--uninstall-helper` removes it.
 - **Other signed-in people:** if they still run Linker (all-users, or a
-  per-user one that has not moved yet and may use the Helper), the uninstall
+  per-user one that has not moved yet), the uninstall
   stops and asks for Linker to be quit first. A clean quit turns off that
   person's system proxy. A Linker that is simply ended would leave their
   proxy pointing at a closed port.

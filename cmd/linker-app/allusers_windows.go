@@ -131,11 +131,11 @@ func dispatchMachineUninstall(args []string) (bool, int) {
 }
 
 // machineUninstall removes the all-users install (elevated), and with it
-// the Linker Helper service and the app block's filters, as a per-user
-// uninstall does.
+// the app block's filters, as a per-user uninstall does. The Linker
+// Helper stays (docs/design-windows-all-users.md): another account's
+// per-user Linker may use it; `--uninstall-helper` removes it.
 func machineUninstall(exe string, requester uint32) error {
 	return wininstall.UninstallMachine(exe, requester, func() {
-		removeHelper(exe)
 		clearAppBlock(exe)
 	})
 }
