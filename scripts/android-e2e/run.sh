@@ -451,6 +451,15 @@ if python3 "$HERE/ui.py" tap Settings && sleep 2 && python3 "$HERE/ui.py" tap "A
 	shot 7-sub-failed
 	adb shell input keyevent BACK
 	sleep 1
+	# Removing says so and can be undone.
+	if python3 "$HERE/ui.py" tap Remove && sleep 2 && python3 "$HERE/ui.py" tap Remove && wait_has "Subscriptions removed: Test" 6; then
+		shot 7-sub-removed
+		python3 "$HERE/ui.py" tap Undo && wait_has "Test is back, and its lines download again" 10 &&
+			ok "Settings: removing a subscription can be undone" || bad "Settings: undoing a removed subscription"
+	else
+		bad "Settings: removing a subscription says nothing"
+		shot 7-sub-removed
+	fi
 	# Per-app VPN: "Only these" with nothing chosen opens the picker;
 	# choose Chrome and save. It is under the subscriptions: scroll until
 	# it shows.
