@@ -1104,6 +1104,7 @@ if wait_has Settings 20 && python3 "$HERE/ui.py" tap Settings && wait_has "New v
 		python3 "$HERE/ui.py" has "Check for new versions automatically" && break
 		adb shell input swipe 540 1600 540 900 300; sleep 1
 	done
+	python3 "$HERE/ui.py" has "Linker v$(adb shell dumpsys package $PKG | sed -n 's/.*versionName=//p' | head -n 1 | tr -d '\r')" && ok "about: the app's own version" || bad "about: the app's own version is missing"
 	shot 21-update-about
 	night_shot 21-update-about-dark
 	asked=$(grep -c matching-refs "$T/http.log")

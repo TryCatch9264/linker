@@ -49,6 +49,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.linker.android.AppLabels
 import dev.linker.android.AppState
+import dev.linker.android.BuildConfig
 import dev.linker.android.R
 import dev.linker.android.SCOPE_ALL
 import dev.linker.android.SCOPE_SUB
@@ -212,7 +213,17 @@ fun SettingsScreen(
                     Box(Modifier.size(28.dp).background(c.fg, RoundedCornerShape(8.dp)), contentAlignment = Alignment.Center) {
                         Icon(painterResource(R.drawable.ic_logo_mark), contentDescription = null, tint = c.bg, modifier = Modifier.size(15.dp))
                     }
-                    Text("Linker ${state.status?.version.orEmpty()}", style = MaterialTheme.typography.titleSmall.merge(Numeric))
+                    // The app's own version, and the Linker core's inside it (docs/versioning.md).
+                    Column {
+                        Text("Linker v${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.titleSmall.merge(Numeric))
+                        state.status?.version?.takeIf { it.isNotEmpty() }?.let { core ->
+                            Text(
+                                "${stringResource(R.string.about_core_version)} $core",
+                                style = MaterialTheme.typography.bodySmall.merge(Numeric),
+                                color = c.muted,
+                            )
+                        }
+                    }
                 }
                 Text(stringResource(R.string.about_license), style = MaterialTheme.typography.bodySmall, color = c.muted)
             }

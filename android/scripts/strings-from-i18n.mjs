@@ -241,6 +241,7 @@ const KEYS = {
   "route.cancel": "cancel",
   "common.close": "close",
   "upd.title": "version",
+  "phone.coreVersion": "about_core_version",
   "upd.newVersion": "upd_new_version",
   "upd.upToDate": "upd_up_to_date",
   "upd.check": "upd_check",

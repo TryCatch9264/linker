@@ -225,6 +225,7 @@
     <string name="cancel">取消</string>
     <string name="close">關閉</string>
     <string name="version">版本</string>
+    <string name="about_core_version">Linker 核心</string>
     <string name="upd_new_version">有新版本 %1$s</string>
     <string name="upd_up_to_date">已是最新</string>
     <string name="upd_check">檢查更新</string>
