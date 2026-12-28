@@ -197,7 +197,7 @@ A Clash Verge Rev override file (rules/proxies/proxy-groups sequence or Merge): 
 | Read the whole profile YAML (secrets hidden); validate an edited copy without saving | `linker profile get` / `profile check --file p.yaml` | `get_profile` / `check_profile` |
 | Replace the whole profile with an edited YAML (check it first; `--revision` from `profile get` refuses a stale edit) | `linker profile set --file p.yaml --revision R --dry-run` | — |
 | The sing-box config the profile compiles to (contains secrets: never print it) | `linker profile compile` | — |
-| Print or install this skill | `linker skill show` / `skill install` | — |
+| Print or install this skill (`--agent universal`: `~/.agents/skills`) | `linker skill show` / `skill install` | — |
 | Password of the LAN web UI on a router (a person chooses it; pipe it in, never on the command line) | `linker web password` | — |
 | One-time sign-in link for the LAN web UI (works once within 60 s, without the password; it is a credential: give it only to the person, never paste it anywhere else) | `linker web login-link` | — |
 | Install, upgrade or remove Linker as a systemd service on a Linux server without a desktop, managed from a browser (needs root; plan it first with `--dry-run`) | `linker server install --password-stdin` · `linker server uninstall` · `linker server status` | — |
