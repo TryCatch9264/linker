@@ -157,6 +157,9 @@
 "chg.assistant.key_removed" = "API-ключ удалён";
 "chg.assistant.key_set" = "API-ключ сохранён";
 "chg.assistant.saved" = "Настройки ассистента сохранены";
+"chg.chain.added" = "Добавлена цепочка {name}: {entry} → {exit}";
+"chg.chain.changed" = "Цепочка {name} теперь {entry} → {exit}";
+"chg.chain.removed" = "Цепочка {name} удалена";
 "chg.conn.closed" = "Соединение закрыто";
 "chg.conn.closed_all" = "Все соединения закрыты";
 "chg.core.started" = "Linker включён, адрес: {listen}";
@@ -685,6 +688,7 @@
 "pol.shown" = "{n} из {total, plural, one {# участника} few {# участников} many {# участников} other {# участника}}";
 "pol.siteMoves" = "За последний час {n, plural, one {# сайт переведён} few {# сайта переведены} many {# сайтов переведено} other {# сайта переведено}} на более быстрый для них сервер";
 "pol.sort" = "Сначала быстрые";
+"pol.src.chain" = "Цепочка";
 "pol.src.profile" = "Добавлено вами";
 "pol.src.sub" = "Подписка {name}";
 "pol.src.subAny" = "Подписка";
@@ -745,6 +749,9 @@
 "reason.backup.passphrase" = "Неверная парольная фраза";
 "reason.backup.passphrase.hint" = "Нужна парольная фраза, заданная при создании копии.";
 "reason.backup.passphrase_short" = "Минимальная длина парольной фразы в символах: {min}";
+"reason.chain.exists" = "Цепочка {name} уже есть";
+"reason.chain.in_use" = "Цепочка {name} ещё используется ({count, plural, one {в # месте} few {в # местах} many {в # местах} other {в # места}})";
+"reason.chain.not_found" = "Цепочки {name} нет";
 "reason.conn.closed" = "Соединение было закрыто";
 "reason.conn.dns" = "Не удалось найти сервер (DNS)";
 "reason.conn.failed" = "Не удалось установить соединение";
@@ -773,10 +780,13 @@
 "reason.group.in_use.hint" = "Сначала измените или удалите то, что её использует.";
 "reason.group.not_found" = "Группы прокси {name} нет";
 "reason.helper.approval" = "Разрешите Linker Helper в «Системные настройки › Основные › Объекты входа и расширения» (уже открыто), затем снова включите расширенный режим.";
+"reason.import.linker_backup" = "Это резервная копия Linker";
+"reason.import.linker_backup.hint" = "Восстановите её в Linker на компьютере, в разделе резервных копий.";
 "reason.module.fetch" = "Не удалось прочитать модуль";
 "reason.module.fetch.hint" = "Проверьте адрес (он должен начинаться с https://) или повторите попытку позже.";
 "reason.module.invalid" = "Linker не может использовать такой модуль";
 "reason.module.invalid.hint" = "Модуль — это файл Surge .sgmodule или YAML в формате Linker, не больше 1 МБ и 5000 правил.";
+"reason.node.is_chain" = "{name} — цепочка, а не сервер: поделитесь её выходным узлом";
 "reason.node.not_found" = "Узла {name} нет";
 "reason.node.via_cycle" = "Эти узлы и группы подключались бы друг через друга по кругу";
 "reason.node.via_cycle.hint" = "Выберите узел или группу, которые не ведут обратно сюда.";

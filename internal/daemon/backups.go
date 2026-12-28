@@ -605,3 +605,12 @@ func (s *Service) fetchPreviewSubscriptionsLocked(ctx context.Context, p *profil
 	}
 	return fetched, issues, nil
 }
+
+// notBackup refuses a Linker backup given to an import, which would only
+// say that it cannot read the file: a backup is restored.
+func notBackup(text string) error {
+	if !backup.IsBackup([]byte(text)) {
+		return nil
+	}
+	return reason(errorf(api.CodeInvalid, "restore it: linker profile restore --file <backup file>, or Backup & restore in the app", "this is a Linker backup, not a configuration to import"), api.ReasonImportBackup)
+}

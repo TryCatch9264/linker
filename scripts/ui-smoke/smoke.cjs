@@ -554,6 +554,27 @@ async function sweep(browser, base, theme, width, shots) {
       // Any file can be chosen: a filter greys out, on macOS, a .json
       // configuration or a subscription saved without an extension.
       if ((await dialog.locator("input[type=file]").getAttribute("accept")) !== null) throw new Error("the configuration file button filters files by extension");
+      // A Linker backup, whatever its name: said plainly, its content (which
+      // can hold credentials) not shown, with the way to its own page.
+      const note = dialog.locator("[data-linker-backup]");
+      for (const format of ["linker-backup-encrypted", "linker-backup"]) {
+        await dialog.locator("input[type=file]").setInputFiles({ name: "my.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify({ format, version: 1 })) });
+        await note.getByText("This is a Linker backup", { exact: true }).waitFor();
+        if (await dialog.locator("textarea").inputValue()) throw new Error("a backup's content fills the box");
+        if (await dialog.getByRole("button", { name: "Import", exact: true }).isEnabled()) throw new Error("a backup can be imported as lines");
+        await dialog.locator("textarea").fill("");
+        await dialog.locator("textarea").fill("trojan://secret@127.0.0.1:18443#A");
+        await until(async () => !(await note.count()), "the note goes when something else is typed");
+      }
+      await dialog.locator("textarea").fill('{"format":"linker-backup","version":1}');
+      await note.waitFor();
+      await page.screenshot({ path: path.join(shots, `import-backup-${theme}-${width}.png`) });
+      await note.getByRole("button", { name: "Manage backups", exact: true }).click();
+      await page.getByRole("heading", { name: "Backup & restore", exact: true }).first().waitFor();
+      if (await dialog.count()) throw new Error("the import dialog stays over the backups page");
+      await page.goto(`${base}/#locations`);
+      await page.reload();
+      await page.getByRole("button", { name: "Add", exact: true }).click();
       await dialog.locator("input[type=file]").setInputFiles({ name: "subscribe", mimeType: "application/octet-stream", buffer: Buffer.from("trojan://secret@127.0.0.1:18443#No Extension") });
       // The file is read asynchronously: wait for the box to fill.
       await until(async () => (await dialog.locator("textarea").inputValue()) === "trojan://secret@127.0.0.1:18443#No Extension", "a file without an extension filled the box");
@@ -2673,6 +2694,77 @@ async function interactions(browser, base, api, shots) {
       } finally {
         await api("POST", "/v1/nodes/remove", { names });
         await page.evaluate(() => Object.keys(localStorage).filter((k) => /^linker\.(pol|req)\./.test(k)).forEach((k) => localStorage.removeItem(k)));
+      }
+    });
+
+    await step(page, problems, shots, "chained lines: create, edit, unavailable, remove (#438)", async () => {
+      // A subscription line a chain uses can go: then the chain is
+      // unavailable, and the profile still loads.
+      let body = lines(["Chain Exit"], 26200);
+      const srv = http.createServer((_, res) => res.end(body));
+      await new Promise((r) => srv.listen(0, "127.0.0.1", r));
+      const was = await page.evaluate(() => document.documentElement.getAttribute("data-theme"));
+      const theme = (v) => page.evaluate((x) => (x ? document.documentElement.setAttribute("data-theme", x) : document.documentElement.removeAttribute("data-theme")), v);
+      const shoot = async (name) => {
+        for (const v of ["light", "dark"]) {
+          await theme(v);
+          await sleep(200);
+          await page.screenshot({ path: path.join(shots, `${name}-${v}.png`) });
+        }
+        await theme(was);
+      };
+      const card = page.locator("main [data-chains]");
+      const row = (n) => card.locator(`[data-chain="${n}"]`);
+      try {
+        await api("POST", "/v1/subscriptions/add", { name: "Smoke Chain", url: `http://127.0.0.1:${srv.address().port}/sub`, group: "Proxy", update: true });
+        await go("policies");
+        await card.waitFor();
+        if (!(await card.innerText()).includes("No chained lines")) throw new Error("no empty hint");
+        // New chain: entry, exit, and a default name shown as the placeholder.
+        await card.locator("[data-chain-new]").click();
+        const ed = page.locator("[data-chain-editor]");
+        await ed.waitFor();
+        if (!(await page.locator("[data-chain-save]").isDisabled())) throw new Error("save without hops");
+        await ed.locator("[data-chain-entry]").selectOption("Tokyo 01");
+        if (await ed.locator('[data-chain-exit] option[value="Tokyo 01"]').count()) throw new Error("the entry is offered as the exit");
+        await ed.locator("[data-chain-exit]").selectOption("US West");
+        if ((await ed.locator("[data-chain-name]").getAttribute("placeholder")) !== "Tokyo 01 → US West") throw new Error("default name");
+        await shoot("chains-editor");
+        await page.locator("[data-chain-save]").click();
+        await row("Tokyo 01 → US West").waitFor();
+        // It is a line: in the lines table as a Chain, without a share button
+        // or a via menu, and in the group editor's lines.
+        const line = page.locator("main [data-all-nodes] tr", { hasText: "Tokyo 01 → US West" });
+        await line.locator("[data-chain-via]").waitFor();
+        if (!(await line.innerText()).includes("Chain")) throw new Error("no Chain source");
+        if (await line.locator('button[aria-label^="Share"]').count()) throw new Error("a chain can be shared");
+        // A second chain, through a subscription line that then goes away.
+        await api("POST", "/v1/chains/set", { name: "Home via Tokyo", entry: "Tokyo 01", exit: "Chain Exit" });
+        body = lines(["Another Line"], 26210);
+        await api("POST", "/v1/subscriptions/update", { names: ["Smoke Chain"] });
+        await go("policies");
+        await row("Home via Tokyo").locator("[data-chain-missing]").waitFor();
+        if (await row("Tokyo 01 → US West").locator("[data-chain-missing]").count()) throw new Error("the other chain is marked unavailable");
+        await card.scrollIntoViewIfNeeded();
+        await shoot("chains-card");
+        // Rename it: the name shows, with the hops under it.
+        await row("Tokyo 01 → US West").hover();
+        await row("Tokyo 01 → US West").locator("[data-chain-edit]").click();
+        await page.locator("[data-chain-name]").fill("US via Tokyo");
+        await page.locator("[data-chain-name]").press("Enter");
+        await row("US via Tokyo").waitFor();
+        if (!(await row("US via Tokyo").innerText()).includes("Tokyo 01 → US West")) throw new Error("no hops under a named chain");
+        // Remove it from its row.
+        await row("US via Tokyo").hover();
+        await row("US via Tokyo").locator("[data-chain-delete-button]").click();
+        await page.locator('[data-chain-delete="ok"]').waitFor();
+        await page.locator("[data-chain-remove]").click();
+        await until(async () => (await row("US via Tokyo").count()) === 0, "the chain removed");
+      } finally {
+        await theme(was).catch(() => {});
+        for (const c of (await api("GET", "/v1/chains")).chains) await api("POST", "/v1/chains/remove", { name: c.name }).catch(() => {});
+        srv.close();
+        if ((await api("GET", "/v1/subscriptions")).some((x) => x.name === "Smoke Chain")) await api("POST", "/v1/subscriptions/remove", { names: ["Smoke Chain"] });
       }
     });
 

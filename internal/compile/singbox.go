@@ -81,6 +81,9 @@ const TypeAmneziaWG = core.TypeAmneziaWG
 // TypeAnyTLS is an AnyTLS line that pins its server's certificate.
 const TypeAnyTLS = core.TypeAnyTLS
 
+// TypeDNSTT is Linker's DNS tunnel outbound (core/singbox dnstt.go).
+const TypeDNSTT = core.TypeDNSTT
+
 // TypeTailscaleDNS queries an external Tailscale client's Quad100 resolver
 // through a verified interface. Only Linker's embedded core implements it.
 const TypeTailscaleDNS = core.TypeTailscaleDNS
@@ -250,10 +253,17 @@ type Options struct {
 	// warning), for a core that does not run them (a Linker Helper built
 	// without them, or too old to know them).
 	NoXHTTP bool
+	// NoDNSTT does the same for lines over a DNS tunnel (a Helper
+	// without core.FeatureDNSTT).
+	NoDNSTT bool
 	// NoCertificatePin compiles AnyTLS lines that pin their server's
 	// certificate as plain AnyTLS lines (with a warning), for a core that
 	// does not know TypeAnyTLS (an older Linker Helper).
 	NoCertificatePin bool
+	// NoRejectNoDrop compiles the refusals of IPv6 off without no_drop,
+	// for an older Linker Helper that does not take it: as before, they
+	// turn to silent drops past 50 in 30 s (#573).
+	NoRejectNoDrop bool
 	// NoMieru turns mieru lines into lines that refuse connections (with
 	// a warning), for a core that does not run them (an older Linker
 	// Helper).
@@ -351,6 +361,9 @@ type compiler struct {
 	r   *profile.Resolved
 	opt Options
 	res *Result
+	// dnsttResolvers are the DNS servers the lines' DNS tunnels send
+	// their queries to (dns() adds them).
+	dnsttResolvers []dnsttResolver
 	// ruleOrigin maps route rule indexes to the profile rule they
 	// route for (Result.RuleOrigin).
 	ruleOrigin map[int]int
@@ -491,6 +504,14 @@ func (c *compiler) run() (*Result, error) {
 		if c.opt.NoXHTTP && xhttp(n) {
 			c.warn("node %q: the Linker Helper does not run XHTTP lines (update it); the line refuses connections until then", n.Name)
 			nc, blocked = &NodeObjects{Outbounds: []obj{{"type": "block", "tag": n.Name}}}, true
+		} else if n.DNSTT != nil && !n.MissingCredentials && c.opt.NoDNSTT {
+			c.warn("node %q: the Linker Helper does not run lines over a DNS tunnel (update it); the line refuses connections until then", n.Name)
+			nc, blocked = &NodeObjects{Outbounds: []obj{{"type": "block", "tag": n.Name}}}, true
+		} else if n.DNSTT != nil && !n.MissingCredentials && r.Chains[n.Name] != "" {
+			// The tunnel's queries go to its resolver from here, never
+			// through another line: refuse rather than leave the chain out.
+			c.warn("node %q: a line over a DNS tunnel can't go through another line (via %s); it refuses connections", n.Name, r.Chains[n.Name])
+			nc, blocked = &NodeObjects{Outbounds: []obj{{"type": "block", "tag": n.Name}}}, true
 		} else if c.opt.NoMieru && n.Type == node.TypeMieru {
 			c.warn("node %q: the Linker Helper does not run mieru lines (update it); the line refuses connections until then", n.Name)
 			nc, blocked = &NodeObjects{Outbounds: []obj{{"type": "block", "tag": n.Name}}}, true
@@ -513,6 +534,9 @@ func (c *compiler) run() (*Result, error) {
 			}
 			if c.opt.Platform == PlatformAndroid {
 				unbatchedWireGuard(nc.Endpoint)
+			}
+			if d := n.DNSTT; d != nil && !n.MissingCredentials {
+				c.dnsttResolvers = append(c.dnsttResolvers, dnsttResolver{tag: DNSTTResolverTag(n.Name), addr: d.ResolverOrSystem()})
 			}
 			if c.opt.NoCertificatePin && len(nc.Outbounds) > 0 && nc.Outbounds[0]["type"] == TypeAnyTLS {
 				o := nc.Outbounds[0]
@@ -1704,6 +1728,25 @@ func (c *compiler) dns() (obj, error) {
 		}
 		final = TagDNSRemote
 	}
+	for _, t := range c.dnsttResolvers {
+		// A tunnel's resolver: asked from here, never through a proxy
+		// (no detour) and never through the tunnel. "system" is the
+		// network's own resolver, as for the direct resolver; a name is
+		// resolved by the direct resolver (dnsServer).
+		if t.addr == "system" || t.addr == "local" {
+			if (r.TUN || r.GatewayOn()) && !c.mobile() {
+				servers = append(servers, c.systemResolver(t.tag)...)
+			} else {
+				servers = append(servers, obj{"type": "local", "tag": t.tag})
+			}
+			continue
+		}
+		s, err := c.dnsServer(t.tag, t.addr)
+		if err != nil {
+			return nil, err
+		}
+		servers = append(servers, s)
+	}
 	fake := r.UsesFakeIP()
 	if fake {
 		fs := obj{"type": "fakeip", "tag": TagDNSFake, "inet4_range": FakeIPv4}
@@ -1860,6 +1903,16 @@ type NodeObjects struct {
 // ShadowTLSTag is the tag of the ShadowTLS layer of a shadowsocks node.
 func ShadowTLSTag(node string) string { return node + "/shadow-tls" }
 
+// DNSTTTag is the tag of the DNS tunnel a node's line runs over.
+func DNSTTTag(node string) string { return node + "/dnstt" }
+
+// DNSTTResolverTag is the tag of the DNS server a node's tunnel sends its
+// queries to.
+func DNSTTResolverTag(node string) string { return node + "/dnstt-resolver" }
+
+// dnsttResolver is the DNS server of one tunnel: tag and address.
+type dnsttResolver struct{ tag, addr string }
+
 // NodeConfig converts one node into sing-box outbounds or an endpoint.
 func NodeConfig(n node.Node) (*NodeObjects, error) {
 	res := &NodeObjects{}
@@ -1920,6 +1973,20 @@ func NodeConfig(n node.Node) (*NodeObjects, error) {
 		res.Outbounds = append(res.Outbounds, obj{
 			"type": "shadowtls", "tag": ShadowTLSTag(n.Name), "server": n.Server, "server_port": n.Port,
 			"version": st.Version, "password": st.Password, "tls": t,
+		})
+	}
+	if d := n.DNSTT; d != nil {
+		// The line dials through the tunnel, whose server forwards every
+		// connection to one address: the line's server is never dialed
+		// from here. A name would be resolved first (a query outside the
+		// tunnel), so it goes as an address.
+		o["detour"] = DNSTTTag(n.Name)
+		if _, err := netip.ParseAddr(n.Server); err != nil {
+			o["server"] = "127.0.0.1"
+		}
+		res.Outbounds = append(res.Outbounds, obj{
+			"type": TypeDNSTT, "tag": DNSTTTag(n.Name), "domain": strings.TrimSpace(d.Domain),
+			"public_key": strings.ToLower(d.PublicKey), "resolver": DNSTTResolverTag(n.Name),
 		})
 	}
 	if xhttp(n) {
@@ -2602,7 +2669,16 @@ func (c *compiler) ipv6Reject(extra ...obj) obj {
 	if c.r.GatewayOn() && len(c.r.Gateway.ExcludeMAC) > 0 {
 		sub = append(sub, obj{"source_mac_address": c.r.Gateway.ExcludeMAC, "invert": true})
 	}
-	return obj{"type": "logical", "mode": "and", "rules": sub, "action": "reject"}
+	rule := obj{"type": "logical", "mode": "and", "rules": sub, "action": "reject"}
+	if !c.opt.NoRejectNoDrop {
+		// sing-box otherwise drops, without a word, from the 51st
+		// refusal in 30 s (all apps together), and an app then waits for
+		// its own timeout before it falls back to IPv4: on a network
+		// without IPv6, a stall of seconds on every IPv6 attempt (#573).
+		// A refusal here costs one local reset or ICMP message.
+		rule["no_drop"] = true
+	}
+	return rule
 }
 
 // ipv6Off: IPv6 is turned off here. The phone apps have no IPv6 switch,

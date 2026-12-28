@@ -157,6 +157,9 @@
 "chg.assistant.key_removed" = "API 金鑰已刪除";
 "chg.assistant.key_set" = "API 金鑰已儲存";
 "chg.assistant.saved" = "助手設定已儲存";
+"chg.chain.added" = "已新增鏈式線路 {name}：{entry} → {exit}";
+"chg.chain.changed" = "鏈式線路 {name} 改為 {entry} → {exit}";
+"chg.chain.removed" = "已刪除鏈式線路 {name}";
 "chg.conn.closed" = "已關閉連線";
 "chg.conn.closed_all" = "已關閉全部連線";
 "chg.core.started" = "Linker 已開啟，位址 {listen}";
@@ -685,6 +688,7 @@
 "pol.shown" = "顯示 {n} / {total} 個";
 "pol.siteMoves" = "最近一小時有 {n} 個網站換到了對它們更快的線路";
 "pol.sort" = "按延遲排序";
+"pol.src.chain" = "鏈式線路";
 "pol.src.profile" = "手動新增";
 "pol.src.sub" = "訂閱 {name}";
 "pol.src.subAny" = "訂閱";
@@ -745,6 +749,9 @@
 "reason.backup.passphrase" = "密語不正確";
 "reason.backup.passphrase.hint" = "請使用製作這份備份時設定的密語。";
 "reason.backup.passphrase_short" = "密語至少需要 {min} 個字元";
+"reason.chain.exists" = "已有名為 {name} 的鏈式線路";
+"reason.chain.in_use" = "鏈式線路 {name} 仍在使用中（{count} 處）";
+"reason.chain.not_found" = "沒有名為 {name} 的鏈式線路";
 "reason.conn.closed" = "連線被中斷";
 "reason.conn.dns" = "網域解析失敗";
 "reason.conn.failed" = "連線失敗";
@@ -773,10 +780,13 @@
 "reason.group.in_use.hint" = "先修改或刪除用到它的地方。";
 "reason.group.not_found" = "沒有名為 {name} 的策略群組";
 "reason.helper.approval" = "請在 系統設定 › 一般 › 登入項目與延伸功能 裡允許 Linker Helper（已為你打開），然後再開啟增強模式。";
+"reason.import.linker_backup" = "這是一份 Linker 備份";
+"reason.import.linker_backup.hint" = "請在電腦版 Linker 的「設定備份」頁還原它。";
 "reason.module.fetch" = "讀取模組失敗";
 "reason.module.fetch.hint" = "檢查網址（須以 https:// 開頭），或稍後再試。";
 "reason.module.invalid" = "這不是 Linker 能用的模組";
 "reason.module.invalid.hint" = "模組是 Surge .sgmodule 或 Linker 的 YAML，最大 1 MB、5000 條規則。";
+"reason.node.is_chain" = "{name} 是鏈式線路，不是伺服器：請分享它的出口線路";
 "reason.node.not_found" = "沒有名為 {name} 的節點";
 "reason.node.via_cycle" = "這些節點和策略群組會互相經由對方連線，形成迴圈";
 "reason.node.via_cycle.hint" = "請選一個不會繞回來的節點或策略群組。";

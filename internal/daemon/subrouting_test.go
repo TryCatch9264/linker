@@ -291,3 +291,77 @@ func TestSubscriptionRoutingOff(t *testing.T) {
 		t.Fatal("turned on: no groups")
 	}
 }
+
+// Chained lines and a subscription's groups together: a chain can enter
+// by a subscription's group and exit by its line, and the person's copy
+// of a subscription's group can use a chained line.
+func TestSubscriptionGroupsAndChains(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Write([]byte(providerV1))
+	}))
+	defer srv.Close()
+	s := newGroupService(t)
+	ctx := context.Background()
+	var add api.SubscriptionAdd
+	add.Name, add.URL, add.Update, add.RulesAndGroups = "air", srv.URL+"/sub", true, true
+	if _, err := s.AddSubscription(ctx, add); err != nil {
+		t.Fatal(err)
+	}
+	// Exit by the subscription's line, enter by its group.
+	if _, err := s.SetChain(api.ChainSet{Name: "JP then US", Entry: "jp", Exit: "US 1"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.SetChain(api.ChainSet{Name: "Stream then HK", Entry: "Streaming", Exit: "hk"}); err != nil {
+		t.Fatal(err)
+	}
+	// The person's copy of Streaming uses a chained line.
+	mine := profile.Group{Name: "Streaming", Type: profile.GroupSelect, Proxies: []string{"US 1", "JP then US"}}
+	if _, err := s.SetGroup(api.GroupSet{Group: mine}); err != nil {
+		t.Fatal(err)
+	}
+	s.mu.Lock()
+	r, err := s.resolve(s.layered())
+	s.mu.Unlock()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range r.ChainStates {
+		if c.Missing != "" {
+			t.Errorf("chain %s misses %s", c.Line, c.Missing)
+		}
+	}
+	if r.Chains["Stream then HK"] != "Streaming" || r.Chains["JP then US"] != "jp" {
+		t.Fatalf("chains %v", r.Chains)
+	}
+	if len(r.Gone) != 0 {
+		t.Fatalf("gone %+v", r.Gone)
+	}
+	if g, _ := layeredGroup(s, "Streaming"); !slices.Equal(g.Proxies, []string{"US 1", "JP then US"}) {
+		t.Fatalf("Streaming %+v", g)
+	}
+	// The subscription's rule for netflix still goes to Streaming.
+	if !slices.Contains(layeredRules(s), "DOMAIN-SUFFIX,netflix.com,Streaming") {
+		t.Fatalf("rules %q", layeredRules(s))
+	}
+	// A chain named like a subscription's group: the person's name wins,
+	// as with the person's groups (Proxy).
+	if _, err := s.SetChain(api.ChainSet{Name: "Games", Entry: "jp", Exit: "hk"}); err != nil {
+		t.Fatal(err)
+	}
+	m, _ := subModule(t, s, "air")
+	if !slices.ContainsFunc(m.Skipped, func(sk profile.ModuleSkip) bool { return sk.Code == "group_name_taken" && sk.Key == "Games" }) {
+		t.Fatalf("skipped %+v", m.Skipped)
+	}
+	if _, ok := layeredGroup(s, "Games"); ok {
+		t.Fatal("the subscription's Games is still a group")
+	}
+	if !slices.Contains(layeredRules(s), "DOMAIN,games.example,Games") {
+		t.Fatalf("rules %q", layeredRules(s))
+	}
+	s.mu.Lock()
+	r, err = s.resolve(s.layered())
+	s.mu.Unlock()
+	if err != nil || r.Chains["Games"] != "jp" {
+		t.Fatalf("chain Games: %v %v", r.Chains, err)
+	}
+}

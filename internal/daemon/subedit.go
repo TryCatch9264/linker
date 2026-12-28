@@ -185,6 +185,7 @@ func nodeRefs(p *profile.Profile, n string) []string {
 	if v, ok := p.Via[n]; ok && v != "" {
 		where = append(where, "via "+v)
 	}
+	where = append(where, chainRefs(p, n)...)
 	for _, k := range slices.Sorted(maps.Keys(p.Via)) {
 		if p.Via[k] == n {
 			where = append(where, "via of "+k)
@@ -195,9 +196,12 @@ func nodeRefs(p *profile.Profile, n string) []string {
 
 // renameRefs points p's references to renamed nodes at their new names:
 // group members, rule policies (sub-rule tables' too), listeners'
-// policies, the global policy, nicknames, network policies, and chains
-// (via) on either side.
+// policies, the global policy, nicknames, network policies, via on either
+// side, and chained lines' entries and exits. An unnamed chain is named
+// after its hops: renamed gets its new name too, and its references
+// follow.
 func renameRefs(p *profile.Profile, renamed map[string]string) {
+	renameChainHops(p, renamed)
 	for i := range p.Groups {
 		for j, m := range p.Groups[i].Proxies {
 			if n, ok := renamed[m]; ok {
@@ -396,26 +400,7 @@ func (s *Service) SetSubscription(req api.SubscriptionSet) (api.Change, error) {
 		delete(s.subs, req.Name)
 	}
 	if !req.DryRun {
-		// Selections are the person's picks: they follow the new names
-		// too. The reload captured them under the old names, so move them
-		// now, live, without another reload.
-		moved := false
-		for g, m := range s.st.Selected {
-			n, ok := renamed[m]
-			if !ok {
-				continue
-			}
-			s.st.Selected[g], moved = n, true
-			if s.core.Running() {
-				_ = s.core.Select(g, n)
-			}
-			if s.wantSel != nil {
-				s.wantSel[g] = n
-			}
-		}
-		if moved {
-			s.saveState()
-		}
+		s.renameSelections(renamed)
 	}
 	ch.Warnings = append(ch.Warnings, lost...)
 	if after.RulesAndGroups && !before.RulesAndGroups {
@@ -435,6 +420,30 @@ func cleanNames(names []string) []string {
 		}
 	}
 	return out
+}
+
+// renameSelections moves selections of renamed lines to their new names.
+// Selections are the person's picks: they follow the new names too. The
+// reload captured them under the old names, so move them now, live,
+// without another reload. Callers hold s.mu.
+func (s *Service) renameSelections(renamed map[string]string) {
+	moved := false
+	for g, m := range s.st.Selected {
+		n, ok := renamed[m]
+		if !ok {
+			continue
+		}
+		s.st.Selected[g], moved = n, true
+		if s.core.Running() {
+			_ = s.core.Select(g, n)
+		}
+		if s.wantSel != nil {
+			s.wantSel[g] = n
+		}
+	}
+	if moved {
+		s.saveState()
+	}
 }
 
 // checkSubName: name can be a subscription's new name in p.

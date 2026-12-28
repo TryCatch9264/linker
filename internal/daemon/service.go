@@ -126,6 +126,10 @@ type Config struct {
 	// Server: the daemon runs as a service on a server without a desktop
 	// (`linker server install`); the web UI hides what needs one.
 	Server bool
+	// AppVersion is the Android app's own version, such as 1.0.0, when it
+	// comes from GitHub: Linker then looks for newer Android releases.
+	// Empty (a store installs it) or a development build's: it does not.
+	AppVersion string
 	// UpdateAPI overrides update.DefaultAPI (tests).
 	UpdateAPI string
 	// UpdateSums overrides the release-manifest fallback (tests/staging).
@@ -331,7 +335,8 @@ type Service struct {
 	// connections from LAN addresses are devices (like router mode).
 	lanGatewayOn atomic.Bool
 	noUpdates    string
-	server       bool // runs as a server's service (Config.Server)
+	appVersion   string // the Android app's, for its own releases
+	server       bool   // runs as a server's service (Config.Server)
 	// webLinks are the one-time sign-in codes for the LAN web UI (web.go).
 	webLinks webLinks
 	// webServing is where the web UI is served now (web.go).
@@ -458,6 +463,10 @@ type Service struct {
 	// buildRefused: the last buildOnce failed because the compiler or the
 	// core refused the configuration, not the profile.
 	buildRefused bool
+	// goneRenames are the names the change being applied renames: a
+	// reference to something missing that it renames is not new
+	// (newlyGone).
+	goneRenames map[string]string
 	// fixedFor is layerKey when the last withLayers was layerFixupIfStale's
 	// fixup, else "".
 	fixedFor    string
@@ -650,6 +659,12 @@ func New(cfg Config) (*Service, error) {
 		}
 		if s.noUpdates == "" {
 			s.noUpdates = "Linker on phones is updated by the app store"
+			if s.platform == PlatformAndroid && cfg.AppVersion != "" {
+				s.noUpdates = "a development build"
+				if n, ok := update.Parse(cfg.AppVersion); ok && n != [3]int{} {
+					s.noUpdates, s.appVersion = "", "v"+strings.TrimPrefix(cfg.AppVersion, "v")
+				}
+			}
 		}
 		if cfg.MigrationSources == nil {
 			cfg.MigrationSources = migration.New(migration.Options{Platform: cfg.Platform})
@@ -1055,8 +1070,12 @@ func (s *Service) buildOnce(p *profile.Profile) (*profile.Resolved, *compile.Res
 		NoXHTTP: !s.mobile() && s.wantRemote(p) && !s.helperHas(core.FeatureXHTTP),
 		// Nor AnyTLS lines that pin a certificate.
 		NoCertificatePin: !s.mobile() && s.wantRemote(p) && !s.helperHas(core.FeatureCertificatePin),
+		// Nor lines over a DNS tunnel.
+		NoDNSTT: !s.mobile() && s.wantRemote(p) && !s.helperHas(core.FeatureDNSTT),
 		// Nor mieru lines.
-		NoMieru: !s.mobile() && s.wantRemote(p) && !s.helperHas(core.FeatureMieru)})
+		NoMieru: !s.mobile() && s.wantRemote(p) && !s.helperHas(core.FeatureMieru),
+		// An older Helper refuses no_drop on the refusals of IPv6 off.
+		NoRejectNoDrop: !s.mobile() && s.wantRemote(p) && !s.helperHas(core.FeatureRejectNoDrop)})
 	if err != nil {
 		s.buildRefused = true
 		return nil, nil, nil, errorf(api.CodeInvalid, "", "compile: %v", err)
@@ -2064,6 +2083,11 @@ func (s *Service) PutProfile(req api.Profile) (api.Change, error) {
 	if err := s.keepSecrets(p, kept); err != nil {
 		return api.Change{}, err
 	}
+	// A chain the save adds or renames cannot take a line's or group's
+	// name (a restore keeps what the backup had: it is not checked).
+	if err := s.chainNamesFree(p); err != nil {
+		return api.Change{}, err
+	}
 	return s.applyConfig(p, req.DryRun, sum(api.SumProfileReplaced, "profile replaced"), "before profile replacement")
 }
 
@@ -2082,6 +2106,9 @@ func (s *Service) CheckProfile(yamlText string) (api.Change, error) {
 			return api.Change{}, err
 		}
 		if err := s.keepSecrets(p, kept); err != nil {
+			return api.Change{}, err
+		}
+		if err := s.chainNamesFree(p); err != nil {
 			return api.Change{}, err
 		}
 	}
@@ -2111,6 +2138,9 @@ func (s *Service) Compiled() (json.RawMessage, error) {
 // converted Clash config, keeping subscriptions and the settings of this
 // computer (profile.ImportLocal) unless req.Override names them.
 func (s *Service) ImportClash(req api.ClashImport) (api.ClashImportResult, error) {
+	if err := notBackup(req.YAML); err != nil {
+		return api.ClashImportResult{}, err
+	}
 	if err := profile.CheckLocalKeys(req.Override); err != nil {
 		return api.ClashImportResult{}, errorf(api.CodeBadRequest, "override takes "+strings.Join(profile.LocalKeys, ", "), "%v", err)
 	}
@@ -2349,7 +2379,13 @@ func (s *Service) Nodes(secrets bool) (api.NodeList, error) {
 		}
 		mark := r.NodeMarks[n.Name]
 		d := twin[n.Name]
-		out.Nodes = append(out.Nodes, api.NodeInfo{Node: n, Source: src, Via: r.Chains[n.Name], AddedBy: mark.Added, ChangedBy: mark.Changed, SameAs: d.twin, SameAsSubscription: d.sub})
+		info := api.NodeInfo{Node: n, Source: src, Via: r.Chains[n.Name], AddedBy: mark.Added, ChangedBy: mark.Changed, SameAs: d.twin, SameAsSubscription: d.sub}
+		if src == profile.LinesFromChain {
+			if i := r.ChainIndex(n.Name); i >= 0 {
+				info.Chain = &api.ChainHops{Entry: r.ChainedLines[i].Entry, Exit: r.ChainedLines[i].Exit}
+			}
+		}
+		out.Nodes = append(out.Nodes, info)
 	}
 	return out, nil
 }
@@ -2357,6 +2393,9 @@ func (s *Service) Nodes(secrets bool) (api.NodeList, error) {
 // ImportNodes adds nodes from share links, base64, Clash YAML or sing-box JSON to the
 // profile and to the first select group.
 func (s *Service) ImportNodes(req api.ImportRequest) (api.ImportResult, error) {
+	if err := notBackup(req.Text); err != nil {
+		return api.ImportResult{}, err
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	parsed, err := node.ParseSubscription([]byte(req.Text))

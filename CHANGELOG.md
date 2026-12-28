@@ -1,5 +1,35 @@
 # Changelog
 
+## android-v1.0.0
+
+**Downloads.**
+- **Android phones and tablets (8.0 or newer):** [`Linker_v1.0.0_android_arm64-v8a.apk`](https://github.com/chenhg5/linker/releases/download/android-v1.0.0/Linker_v1.0.0_android_arm64-v8a.apk). Open it on the phone to install it. It installs over the version you have and keeps your lines and settings.
+- **All files:** `_arm64-v8a.apk` fits almost every phone. `_x86_64.apk` is for emulators and Intel devices, and `_universal.apk` holds both. `SHA256SUMS` has their checksums.
+
+The Android app now has its own versions, apart from the desktop's, and tells you when a new one is out.
+
+- **Own versions:** Linker for Android starts at 1.0.0 and has its own releases. It holds a Linker core newer than v0.7.30. Settings > About shows the app's version and the core's.
+- **New versions:** the app asks GitHub once a day whether a newer Android version is out. If there is one, a row at the top of Settings opens its download page. You can also check by hand in Settings > About, or turn the daily check off there.
+- **Requests by app:** Requests has a **By app** view with each app's connections, data and current speed. Tap an app to see only its requests.
+- **Mieru lines:** lines with the mieru protocol work, from share links and subscriptions.
+- **Lines over a DNS tunnel (DNSTT):** for networks where little but DNS gets through. Add one from a SlipNet (`slipnet://`) link. They are slow.
+- **32-bit phones:** the universal APK no longer installs on 32-bit phones, where it could not run.
+
+**中文**
+
+**下载。**
+- **安卓手机和平板（Android 8.0 及以上）：** [`Linker_v1.0.0_android_arm64-v8a.apk`](https://github.com/chenhg5/linker/releases/download/android-v1.0.0/Linker_v1.0.0_android_arm64-v8a.apk)，在手机上打开即可安装。可以直接覆盖安装，线路和设置都会保留。
+- **全部文件：** `_arm64-v8a.apk` 适合几乎所有手机；`_x86_64.apk` 用于模拟器和 Intel 设备；`_universal.apk` 两种都能装。校验和在 `SHA256SUMS` 里。
+
+安卓版从这一版起有了自己的版本号，和电脑版分开发布，有新版本时会提醒你。
+
+- **独立版本：** Linker 安卓版从 1.0.0 开始，单独发布。内置的 Linker 核心比 v0.7.30 更新。「设置 → 关于」里能看到 App 版本和核心版本。
+- **新版本提醒：** App 每天向 GitHub 查询一次有没有新的安卓版。有的话，设置页顶部会出现一行，点开就是下载页。也可以在「设置 → 关于」里手动检查，或者关掉每天的检查。
+- **按应用看请求：** 「请求」页新增「按应用」视图，列出每个应用的连接数、流量和实时速度。点一个应用，就只看它的请求。
+- **Mieru 线路：** 支持 mieru 协议的线路，可以来自分享链接或订阅。
+- **DNS 隧道线路（DNSTT）：** 用于几乎只有 DNS 能通的网络。可以用 SlipNet 的 `slipnet://` 链接添加，速度较慢。
+- **32 位手机：** 通用安装包不再能装到 32 位手机上，以前装上也无法运行。
+
 ## v0.7.30
 
 **Downloads.**

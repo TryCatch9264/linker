@@ -52,6 +52,9 @@ const (
 	SumNicknameCleared    = "node.nickname_clear"  // name
 	SumViaSet             = "node.via"             // name, via
 	SumViaDirect          = "node.via_direct"      // name
+	SumChainAdded         = "chain.added"          // name, entry, exit
+	SumChainChanged       = "chain.changed"        // name, entry, exit
+	SumChainRemoved       = "chain.removed"        // name
 	SumProfileReplaced    = "profile.replaced"     //
 	SumProfileValid       = "profile.valid"        //
 	SumProfileClash       = "profile.clash"        //
@@ -137,6 +140,7 @@ var Summaries = map[string][]string{
 	SumNodesImported: {"count"}, SumNodesRemoved: {"count"}, SumNodesLocated: nil,
 	SumNickname: {"name", "nickname"}, SumNicknameCleared: {"name"},
 	SumViaSet: {"name", "via"}, SumViaDirect: {"name"},
+	SumChainAdded: {"name", "entry", "exit"}, SumChainChanged: {"name", "entry", "exit"}, SumChainRemoved: {"name"},
 	SumProfileReplaced: nil, SumProfileValid: nil, SumProfileClash: nil, SumProfileSurge: nil,
 	SumRestoreValid: nil, SumRestoreUnchanged: nil, SumRestored: nil,
 	SumRuleAdded: {"rule", "pos"}, SumRuleAddedReplacing: {"rule", "pos", "replaced"},
@@ -192,6 +196,10 @@ const (
 	ReasonGroupAutoExists   = "group.auto_exists"          // name, group
 	ReasonGroupFewLines     = "group.few_lines"            // group, count
 	ReasonNodeNotFound      = "node.not_found"             // name
+	ReasonChainNotFound     = "chain.not_found"            // name
+	ReasonChainExists       = "chain.exists"               // name
+	ReasonChainInUse        = "chain.in_use"               // name, count; details list the references
+	ReasonNodeIsChain       = "node.is_chain"              // name
 	ReasonViaCycle          = "node.via_cycle"             //
 	ReasonRuleListFetch     = "rulelist.fetch"             //
 	ReasonRuleListExists    = "rulelist.exists"            // name
@@ -236,6 +244,7 @@ const (
 	ReasonFakeIPFilterEntry   = "settings.fake_ip_filter_entry"    // entry
 	ReasonFakeIPFilterRuleSet = "settings.fake_ip_filter_rule_set" // entry, name
 	// Encrypted backups.
+	ReasonImportBackup          = "import.linker_backup"    // the file to import is a Linker backup: restore it instead
 	ReasonBackupEncrypted       = "backup.encrypted"        // the backup is encrypted: give its passphrase
 	ReasonBackupPassphrase      = "backup.passphrase"       // the passphrase does not open it
 	ReasonBackupDamaged         = "backup.damaged"          // not an intact encrypted backup
@@ -252,7 +261,7 @@ const (
 var Reasons = map[string][]string{
 	ReasonSubHTTP: {"status"}, ReasonSubFormat: nil, ReasonSubFormatHTML: nil, ReasonSubFormatJSON: nil, ReasonSubFormatEmpty: nil, ReasonSubNetwork: nil, ReasonSubExists: {"name"},
 	ReasonPortBusy: {"addr"}, ReasonSysProxyNA: nil, ReasonSysProxyAdmin: nil, ReasonSysProxyHelperOld: nil, ReasonAdminCancelled: nil, ReasonAdminRestarting: nil, ReasonHelperApproval: nil, ReasonTUNOtherAccount: nil,
-	ReasonGroupInUse: {"name", "count"}, ReasonGroupNotFound: {"name"}, ReasonGroupAutoExists: {"name", "group"}, ReasonGroupFewLines: {"group", "count"}, ReasonNodeNotFound: {"name"},
+	ReasonGroupInUse: {"name", "count"}, ReasonGroupNotFound: {"name"}, ReasonGroupAutoExists: {"name", "group"}, ReasonGroupFewLines: {"group", "count"}, ReasonNodeNotFound: {"name"}, ReasonChainNotFound: {"name"}, ReasonChainExists: {"name"}, ReasonChainInUse: {"name", "count"}, ReasonNodeIsChain: {"name"},
 	ReasonViaCycle: nil, ReasonRuleListFetch: nil, ReasonRuleListExists: {"name"},
 	ReasonCoreNotRunning: nil, ReasonVPNDenied: nil, ReasonVPNTimeout: nil, ReasonProfileConflict: nil, ReasonSecretPlaceholder: {"name"}, ReasonModuleFetch: nil, ReasonModuleInvalid: nil,
 	ReasonDelayTimeout: nil, ReasonDelayRefused: nil, ReasonDelayDNS: nil, ReasonDelayTLS: nil, ReasonDelayClosed: nil, ReasonDelayFailed: nil,
@@ -261,7 +270,7 @@ var Reasons = map[string][]string{
 	ReasonListenInvalid: {"setting", "addr"}, ReasonListenConflict: {"setting", "other", "port"}, ReasonListenNotLocal: {"setting", "addr"}, ReasonLANAuth: nil,
 	ReasonTUNStack: {"value"}, ReasonTUNMTU: {"value", "min", "max"},
 	ReasonFakeIPFilterTooMany: {"count", "max"}, ReasonFakeIPFilterEntry: {"entry"}, ReasonFakeIPFilterRuleSet: {"entry", "name"},
-	ReasonBackupEncrypted: nil, ReasonBackupPassphrase: nil, ReasonBackupDamaged: nil, ReasonBackupPassphraseShort: {"min"}, ReasonBackupNoPassphrase: nil,
+	ReasonImportBackup: nil, ReasonBackupEncrypted: nil, ReasonBackupPassphrase: nil, ReasonBackupDamaged: nil, ReasonBackupPassphraseShort: {"min"}, ReasonBackupNoPassphrase: nil,
 	ReasonWebDAVUnauthorized: nil, ReasonWebDAVForbidden: nil,
 	ReasonAssistantNotSetup: nil, ReasonAssistantDisabled: nil, ReasonAssistantLANOff: nil, ReasonAssistantKeyInvalid: {"status"},
 	ReasonAssistantProvider: {"status"}, ReasonAssistantNetwork: nil, ReasonAssistantBudget: {"budget"}, ReasonAssistantLimit: {"limit"},

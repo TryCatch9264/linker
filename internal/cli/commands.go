@@ -596,7 +596,7 @@ func init() {
 		{
 			Noun: "node", Verb: "list", Summary: "list nodes (secrets masked unless --secrets); --source, --q and --limit narrow a long list, and total counts the matches",
 			Flags: []FlagSpec{
-				{Name: "source", Kind: KindString, Usage: "only lines from here: manual (added by hand) or a subscription name"},
+				{Name: "source", Kind: KindString, Usage: "only lines from here: manual (added by hand), chain (chained lines) or a subscription name"},
 				{Name: "q", Kind: KindString, Usage: "only lines whose name contains this (any case)"},
 				{Name: "limit", Kind: KindInt, Usage: "at most this many lines (0: all); truncated says some were left out"},
 				{Name: "secrets", Kind: KindBool, Usage: "include passwords and UUIDs"},
@@ -1382,6 +1382,78 @@ func init() {
 			Example: "linker node via --name \"US Home\" --via HK",
 			Run: func(ctx context.Context, e *Env) (any, error) {
 				return do[api.Change](ctx, e, http.MethodPost, "/v1/nodes/via", api.Via{Name: e.Str("name"), Via: e.Str("via"), DryRun: dry(e)})
+			},
+			Human: humanChange,
+		},
+		{
+			Noun: "chain", Verb: "list",
+			Summary: "list chained lines (entry → exit): lines of their own that groups, rules and selections use; an unavailable one says which member is gone",
+			Run: func(ctx context.Context, e *Env) (any, error) {
+				return do[api.ChainList](ctx, e, http.MethodGet, "/v1/chains", nil)
+			},
+			Human: humanChains,
+		},
+		{
+			Noun: "chain", Verb: "add", DryRun: true,
+			Summary: "add a chained line: traffic goes to --entry first and leaves through --exit, so the exit's server sees the entry's address, not yours. It is a line named \"<entry> → <exit>\" (or --name) for groups, rules and selections",
+			Flags: []FlagSpec{
+				{Name: "entry", Kind: KindString, Required: true, Usage: "first hop: a line, a group or another chain"},
+				{Name: "exit", Kind: KindString, Required: true, Usage: "last hop: a line (not a group or chain)"},
+				{Name: "name", Kind: KindString, Usage: "the line's name; default \"<entry> → <exit>\""},
+			},
+			Example: "linker chain add --entry HK --exit \"US Home\" --name \"US via HK\"",
+			Run: func(ctx context.Context, e *Env) (any, error) {
+				return do[api.Change](ctx, e, http.MethodPost, "/v1/chains/set", api.ChainSet{Name: e.Str("name"), Entry: e.Str("entry"), Exit: e.Str("exit"), DryRun: dry(e)})
+			},
+			Human: humanChange,
+		},
+		{
+			Noun: "chain", Verb: "set", DryRun: true,
+			Summary: "change a chained line's entry, exit or name; groups, rules and selections follow a new name",
+			Flags: []FlagSpec{
+				{Name: "name", Kind: KindString, Required: true, Usage: "the chain's line name (`linker chain list`)"},
+				{Name: "entry", Kind: KindString, Usage: "new first hop: a line, a group or another chain (default: unchanged)"},
+				{Name: "exit", Kind: KindString, Usage: "new last hop: a line (default: unchanged)"},
+				{Name: "rename", Kind: KindString, Usage: "new name; \"-\" goes back to \"<entry> → <exit>\""},
+			},
+			Example: "linker chain set --name \"US via HK\" --entry JP",
+			Run: func(ctx context.Context, e *Env) (any, error) {
+				var list api.ChainList
+				if err := call(ctx, e, http.MethodGet, "/v1/chains", nil, &list); err != nil {
+					return nil, err
+				}
+				i := slices.IndexFunc(list.Chains, func(c api.Chain) bool { return c.Name == e.Str("name") })
+				if i < 0 {
+					return nil, &api.Error{Code: api.CodeNotFound, Message: fmt.Sprintf("no chain %q", e.Str("name")), Suggestion: "`linker chain list` shows chains"}
+				}
+				c := list.Chains[i]
+				req := api.ChainSet{Old: c.Name, Entry: c.Entry, Exit: c.Exit, DryRun: dry(e)}
+				if c.Named {
+					req.Name = c.Name
+				}
+				if v := e.Str("entry"); v != "" {
+					req.Entry = v
+				}
+				if v := e.Str("exit"); v != "" {
+					req.Exit = v
+				}
+				switch v := e.Str("rename"); v {
+				case "":
+				case "-":
+					req.Name = ""
+				default:
+					req.Name = v
+				}
+				return do[api.Change](ctx, e, http.MethodPost, "/v1/chains/set", req)
+			},
+			Human: humanChange,
+		},
+		{
+			Noun: "chain", Verb: "remove", DryRun: true,
+			Summary: "remove a chained line; groups that list it lose it, and it is refused, listing them, while rules, listeners, the global policy, via or other chains still use it",
+			Flags:   []FlagSpec{{Name: "name", Kind: KindString, Required: true, Usage: "the chain's line name"}},
+			Run: func(ctx context.Context, e *Env) (any, error) {
+				return do[api.Change](ctx, e, http.MethodPost, "/v1/chains/remove", api.ChainRemove{Name: e.Str("name"), DryRun: dry(e)})
 			},
 			Human: humanChange,
 		},
@@ -3399,6 +3471,8 @@ func nodeSource(v string) string {
 	switch {
 	case v == "" || v == "all":
 		return ""
+	case v == "chain":
+		return "chain" // chained lines; a subscription named chain is subscription:chain
 	case v == "manual" || v == "profile" || strings.HasPrefix(v, "subscription:"):
 		if v == "manual" {
 			return "profile"
@@ -3755,6 +3829,20 @@ func humanSubRules(w io.Writer, v any) {
 		if n := len(t.Rules); n == 0 || !strings.HasPrefix(strings.ToUpper(t.Rules[n-1]), "MATCH,") {
 			fmt.Fprintln(w, "      (no MATCH: falls back to the main rules)")
 		}
+	}
+}
+
+func humanChains(w io.Writer, v any) {
+	l := v.(api.ChainList)
+	if len(l.Chains) == 0 {
+		fmt.Fprintln(w, "no chained lines")
+	}
+	for _, c := range l.Chains {
+		state := ""
+		if c.Missing != "" {
+			state = fmt.Sprintf("  unavailable: %q is gone", c.Missing)
+		}
+		fmt.Fprintf(w, "%-28s %s → %s%s\n", c.Name, c.Entry, c.Exit, state)
 	}
 }
 

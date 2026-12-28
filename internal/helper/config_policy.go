@@ -157,6 +157,9 @@ func helperConfigShape() *configShape {
 		"server_ports transport username password multiplexing handshake_mode traffic_pattern mtu", nil)
 	outbounds[core.TypeXHTTP] = outbound("uuid")
 	outbounds[core.TypeXHTTP].fields["transport"] = xhttpTransport
+	// A DNS tunnel dials nothing itself: its queries go to a DNS server of
+	// the same config, named by tag.
+	outbounds[core.TypeDNSTT] = configObject("type tag domain public_key resolver", nil)
 	for _, typ := range strings.Fields("selector urltest linker-fallback linker-load-balance linker-smart") {
 		outbounds[typ] = configObject("type tag outbounds default url interval idle_timeout tolerance timeout strategy interrupt_exist_connections", nil)
 	}
@@ -172,7 +175,7 @@ func helperConfigShape() *configShape {
 	})
 	// Rules have recursive logical conditions; no arbitrary options object is a
 	// leaf, even when it occurs in an array or a future rule action.
-	rule := configObject("type mode invert inbound ip_version network protocol domain domain_suffix domain_keyword domain_regex ip_cidr ip_is_private source_ip_cidr source_ip_is_private source_mac_address port port_range source_port source_port_range process_name process_path process_path_regex package_name auth_user rule_set rule_set_ip_cidr_match_source action outbound override_address override_port server strategy query_type rewrite_ttl answer authority additional rcode match_response disable_cache disable_optimistic_cache", nil)
+	rule := configObject("type mode invert inbound ip_version network protocol domain domain_suffix domain_keyword domain_regex ip_cidr ip_is_private source_ip_cidr source_ip_is_private source_mac_address port port_range source_port source_port_range process_name process_path process_path_regex package_name auth_user rule_set rule_set_ip_cidr_match_source action no_drop outbound override_address override_port server strategy query_type rewrite_ttl answer authority additional rcode match_response disable_cache disable_optimistic_cache", nil)
 	rule.fields["rules"] = configList(rule)
 	ruleSets := configVariants(map[string]*configShape{
 		"":       configObject("type tag rules", map[string]*configShape{"rules": configList(rule)}),

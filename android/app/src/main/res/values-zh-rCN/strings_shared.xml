@@ -144,6 +144,7 @@
     <string name="onb_reopen_hint">重新走一遍导入线路、选线路和开启。</string>
     <string name="onb_reopen_button">重新打开</string>
     <string name="lines_manual">手动添加</string>
+    <string name="pol_src_chain">链式线路</string>
     <string name="lines_current">当前</string>
     <string name="lines_auto_using">自动正在用</string>
     <string name="lines_exit_now">当前出口</string>
@@ -225,6 +226,17 @@
     <string name="cancel">取消</string>
     <string name="close">关闭</string>
     <string name="version">版本</string>
+    <string name="about_core_version">Linker 核心</string>
+    <string name="upd_new_version">有新版本 %1$s</string>
+    <string name="upd_up_to_date">已是最新</string>
+    <string name="upd_check">检查更新</string>
+    <string name="upd_checking">正在检查…</string>
+    <string name="upd_unreachable">连不上 GitHub</string>
+    <string name="upd_rate_limited">GitHub 限流，稍后再试</string>
+    <string name="upd_check_failed">检查更新失败</string>
+    <string name="set_update_reminders">自动检查并提醒新版本</string>
+    <string name="upd_page">打开 GitHub 上的下载页面</string>
+    <string name="upd_hint">Linker 每天向 GitHub 查询一次 Android 版的最新版本。关掉后，只在你点「检查更新」时查询。</string>
     <string name="save">保存</string>
     <string name="pol_title">策略组</string>
     <string name="pol_test">测速</string>
@@ -507,6 +519,9 @@
     <string name="chg_node_nickname_clear">%1$s 显示原名</string>
     <string name="chg_node_via">%1$s 改为经由 %2$s 连接</string>
     <string name="chg_node_via_direct">%1$s 改为直接连接</string>
+    <string name="chg_chain_added">已添加链式线路 %1$s：%2$s → %3$s</string>
+    <string name="chg_chain_changed">链式线路 %1$s 改为 %2$s → %3$s</string>
+    <string name="chg_chain_removed">已删除链式线路 %1$s</string>
     <string name="chg_profile_replaced">已替换配置</string>
     <string name="chg_profile_valid">配置有效</string>
     <string name="chg_profile_clash">已用 Clash 配置替换</string>
@@ -572,6 +587,7 @@
     <string name="reason_group_not_found">没有名为 %1$s 的策略组</string>
     <string name="reason_group_auto_exists">%1$s 已经有自动组 %2$s</string>
     <string name="reason_node_not_found">没有名为 %1$s 的节点</string>
+    <string name="reason_node_is_chain">%1$s 是链式线路，不是服务器：请分享它的出口线路</string>
     <string name="reason_node_via_cycle">这些节点和策略组会互相经由对方连接，形成循环</string>
     <string name="reason_node_via_cycle_hint">请选一个不会绕回来的节点或策略组。</string>
     <string name="reason_rulelist_fetch">无法下载规则列表</string>
