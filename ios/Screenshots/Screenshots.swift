@@ -123,6 +123,11 @@ final class Screenshots: XCTestCase {
         }
     }
 
+    func testAppVersion() {
+        XCTAssertEqual(AppVersion.text(["CFBundleShortVersionString": "0.2.0", "CFBundleVersion": "202612280300"]), "0.2.0 (202612280300)")
+        XCTAssertEqual(AppVersion.text(["CFBundleShortVersionString": "0.2.0"]), "0.2.0")
+    }
+
     /// Russian counts take one of three forms, and place names are Russian.
     func testRussian() {
         Words.useLanguage("ru")
@@ -155,6 +160,8 @@ final class Screenshots: XCTestCase {
         try await shoot("07-lines-add-auto", { _ in ContentView() }, model: { self.model(.noAuto, tab: .lines) })
         try await shoot("08-sites", { _ in ContentView() }, model: { self.model(.connected, tab: .sites) })
         try await shoot("09-settings", { _ in ContentView() }, model: { self.model(.connected, tab: .settings) })
+        // The whole page, down to About.
+        try await shoot("09-settings-about", size: CGSize(width: 393, height: 1700), { _ in ContentView() }, model: { self.model(.connected, tab: .settings) })
         try await shoot("10-subscriptions", { _ in NavigationStack { SubscriptionsView() } }, model: { self.model(.connected) })
         try await shoot("11-requests", { _ in NavigationStack { RequestsView() } }, model: { self.model(.connected) })
         // By site, in place of the desktop's By app.

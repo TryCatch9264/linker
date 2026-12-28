@@ -588,6 +588,7 @@
 "phone.addCopied" = "Add what you copied";
 "phone.addCopiedBody" = "A subscription address, share links or a config you copied.";
 "phone.addLinesHint" = "Add lines on the Lines page.";
+"phone.appVersion" = "App version";
 "phone.autoAdded" = "Added. Tap it to use the fastest line";
 "phone.bySite" = "By site";
 "phone.cameraOff" = "Camera access is off";
@@ -597,6 +598,7 @@
 "phone.clearSites" = "Clear site history";
 "phone.clearSitesBody" = "Forget which sites used data, on every day? The totals and the data by line stay.";
 "phone.clipboardEmpty" = "The clipboard has no text.";
+"phone.coreVersion" = "Linker core";
 "phone.filter" = "Filter";
 "phone.killSwitch" = "Kill switch";
 "phone.killSwitch.error" = "Couldn't change the kill switch: {err}";

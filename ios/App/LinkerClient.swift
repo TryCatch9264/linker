@@ -154,6 +154,8 @@ struct Change: Decodable {
 }
 
 struct Status: Decodable {
+    /// The version of the Linker inside the app, such as v0.8.0.
+    var version: String?
     var running: Bool
     var mode: String
     var nodes: Int?

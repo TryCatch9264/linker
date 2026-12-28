@@ -123,6 +123,12 @@ struct SettingsView: View {
                 .panelRows()
 
                 Section {
+                    // The app has its own version; the Linker core inside it
+                    // is versioned with the desktop's.
+                    LabeledContent(Words.ui("phone.appVersion"), value: AppVersion.text)
+                    if let v = model.status?.version, !v.isEmpty {
+                        LabeledContent(Words.ui("phone.coreVersion"), value: v)
+                    }
                     LabeledContent(Words.ui("phone.lineCount"), value: "\(model.status?.nodes ?? 0)")
                     #if targetEnvironment(simulator)
                     LabeledContent("Simulator", value: "proxy on 127.0.0.1:\(Shared.simulatorProxyPort)")
@@ -138,6 +144,17 @@ struct SettingsView: View {
             .navigationTitle(Words.ui("nav.settings"))
             .navigationBarTitleDisplayMode(.inline)
         }
+    }
+}
+
+/// The app's own version and build, as TestFlight shows them: "0.2.0 (12)".
+enum AppVersion {
+    static var text: String { text(Bundle.main.infoDictionary ?? [:]) }
+
+    static func text(_ info: [String: Any]) -> String {
+        let version = info["CFBundleShortVersionString"] as? String ?? ""
+        guard let build = info["CFBundleVersion"] as? String, !build.isEmpty else { return version }
+        return "\(version) (\(build))"
     }
 }
 

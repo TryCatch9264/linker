@@ -81,6 +81,33 @@ func ParseSubscription(body []byte) (*ImportResult, error) {
 			continue
 		}
 		entry++
+		if len(line) > 8 && strings.EqualFold(line[:8], "mieru://") {
+			// mieru's full link: a configuration of several lines.
+			ns, err := ParseMieruConfig(line)
+			if err != nil {
+				res.Skipped = append(res.Skipped, SkippedItem{Item: lineLabel(line, entry), Reason: err.Error(), Code: skipCode(err)})
+				continue
+			}
+			res.Nodes = append(res.Nodes, ns...)
+			continue
+		}
+		if len(line) > 9 && strings.EqualFold(line[:9], "mierus://") {
+			// mieru's simple link: a line for each transport.
+			ns, err := ParseMierus(line)
+			if err == nil {
+				for i := range ns {
+					if err = ns[i].Validate(); err != nil {
+						break
+					}
+				}
+			}
+			if err != nil {
+				res.Skipped = append(res.Skipped, SkippedItem{Item: lineLabel(line, entry), Reason: err.Error(), Code: skipCode(err)})
+				continue
+			}
+			res.Nodes = append(res.Nodes, ns...)
+			continue
+		}
 		n, err := ParseURI(line)
 		if err != nil {
 			// Never the link itself: the rest of it is a password or a UUID.

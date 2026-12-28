@@ -588,6 +588,7 @@
 "phone.addCopied" = "新增已複製的內容";
 "phone.addCopiedBody" = "你複製的訂閱位址、分享連結或設定。";
 "phone.addLinesHint" = "請在線路頁新增線路。";
+"phone.appVersion" = "App 版本";
 "phone.autoAdded" = "已新增，點它即可使用最快的線路";
 "phone.bySite" = "按網站";
 "phone.cameraOff" = "相機權限已關閉";
@@ -597,6 +598,7 @@
 "phone.clearSites" = "清除網站記錄";
 "phone.clearSitesBody" = "要清除每一天的網站流量記錄嗎？總流量和按線路的統計會保留。";
 "phone.clipboardEmpty" = "剪貼簿裡沒有文字。";
+"phone.coreVersion" = "Linker 核心";
 "phone.filter" = "篩選";
 "phone.killSwitch" = "斷網保護";
 "phone.killSwitch.error" = "無法變更斷網保護：{err}";
