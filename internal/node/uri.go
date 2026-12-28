@@ -77,6 +77,10 @@ func ParseSavedURI(raw string) (*Node, error) {
 		}
 	case "vpn":
 		return nil, unsupported(SkipAmneziaKey, "this is an Amnezia app key (vpn://), which Linker can't read; in the Amnezia app, share the connection as an AmneziaWG configuration file (.conf) and import that")
+	case "slipnet":
+		n, err = parseSlipNet(raw)
+	case "slipnet-enc", "slipnet-bundle-enc":
+		return nil, fmt.Errorf("this is an encrypted SlipNet profile (%s://), which only SlipNet opens; ask for the profile as a slipnet:// link", strings.ToLower(scheme))
 	case "naive+https", "naive+quic", "naive":
 		return nil, fmt.Errorf("naive links are not supported yet")
 	case "tuic":

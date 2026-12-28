@@ -52,6 +52,10 @@ const (
 	// sing-box lacks: the embedded core runs it through Xray in the same
 	// process (core/singbox xhttp.go), in builds with the with_xhttp tag.
 	TypeXHTTP = "linker-xhttp"
+	// TypeDNSTT is a DNSTT tunnel, carried in DNS queries through one of
+	// the config's DNS servers (core/singbox dnstt.go). Another line dials
+	// through it.
+	TypeDNSTT = "linker-dnstt"
 	// TypeMieru is a mieru line, which sing-box lacks: the embedded core
 	// runs mieru's client in the same process (core/singbox mieru.go).
 	TypeMieru = "linker-mieru"
@@ -102,6 +106,9 @@ const FeatureCertificatePin = "certificate_sha256"
 // FeatureMieru: the Helper runs TypeMieru lines (built with with_mieru).
 const FeatureMieru = "mieru"
 
+// FeatureDNSTT: the Helper runs TypeDNSTT lines (built with with_dnstt).
+const FeatureDNSTT = "dnstt"
+
 // FeatureSystemProxy: the Helper sets and clears the system proxy when the
 // user may not (SystemProxySetter). macOS only.
 const FeatureSystemProxy = "system_proxy"
@@ -116,6 +123,7 @@ func helperFeatures() []string {
 	f := []string{FeatureLimits, FeatureDeviceMAC, FeatureUnboundDial, FeatureSystemDNS, FeatureCertificatePin}
 	f = append(f, xhttpFeature...)
 	f = append(f, mieruFeature...)
+	f = append(f, dnsttFeature...)
 	if HelperSetsSystemProxy {
 		f = append(f, FeatureSystemProxy)
 	}
