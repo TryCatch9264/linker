@@ -447,6 +447,11 @@ type Service struct {
 	// next build, which tries them again. subOutNoted says it once.
 	subOut      map[string]string
 	subOutNoted map[string]string
+	// subRefused remembers, by module, the content (the subscription's
+	// cached routing) the core refused and why: the next build leaves it
+	// out first, rather than build once with it and again per module.
+	// A new download is tried again.
+	subRefused map[string]subRefusal
 	// trial: the build under way tries a profile that may not be kept (a
 	// dry run, a check, a change that may fail): it saves no state.
 	trial bool
@@ -855,9 +860,22 @@ func actFirst(e *api.Error) *api.Error {
 // build resolves, compiles and checks p, with the network policy's
 // overlay (mode, lines) on top.
 func (s *Service) build(p *profile.Profile) (*profile.Resolved, *compile.Result, []byte, error) {
+	// Content the core refused before is left out first: one build while
+	// it stays refused.
+	if known := s.knownRefused(); len(known) > 0 {
+		s.subOut = known
+		r, res, cfg, err := s.buildOnce(p)
+		if err == nil {
+			s.noteSubOut(res, slices.Sorted(maps.Keys(known)), known)
+			return r, res, cfg, nil
+		}
+	}
 	s.subOut = nil
 	r, res, cfg, err := s.buildOnce(p)
 	if err == nil || !s.buildRefused {
+		if err == nil {
+			s.noteSubOut(res, nil, nil)
+		}
 		return r, res, cfg, err
 	}
 	// The core (or the compiler) refused the configuration. A
@@ -897,14 +915,52 @@ func (s *Service) build(p *profile.Profile) (*profile.Resolved, *compile.Result,
 	if err != nil {
 		return r, res, cfg, err
 	}
+	s.noteSubOut(res, subs, out)
+	return r, res, cfg, nil
+}
+
+// subRefusal is content of a subscription module the core refused.
+type subRefusal struct {
+	routing *node.ClashRouting // the cached routing refused (a download replaces it)
+	why     string
+}
+
+// knownRefused are the enabled subscription modules whose content now is
+// what the core refused, with why.
+func (s *Service) knownRefused() map[string]string {
+	out := map[string]string{}
+	for _, m := range s.st.Modules {
+		if k, ok := s.subRefused[m.Name]; ok && m.Sub != "" && m.Enabled && s.loadSub(m.Sub).Routing == k.routing {
+			out[m.Name] = k.why
+		}
+	}
+	return out
+}
+
+// noteSubOut records which of the subscription modules tried (subs) the
+// core refused (out, with why), warns about them in res and says each
+// once in the event log. With subs nil every module was taken: the
+// refusals remembered are cleared.
+func (s *Service) noteSubOut(res *compile.Result, subs []string, out map[string]string) {
+	if subs == nil {
+		s.subRefused, s.subOutNoted = nil, nil
+		return
+	}
 	if s.subOutNoted == nil {
 		s.subOutNoted = map[string]string{}
+	}
+	if s.subRefused == nil {
+		s.subRefused = map[string]subRefusal{}
 	}
 	for _, m := range subs {
 		why, left := out[m]
 		if !left {
 			delete(s.subOutNoted, m)
+			delete(s.subRefused, m)
 			continue
+		}
+		if i := slices.IndexFunc(s.st.Modules, func(x moduleMeta) bool { return x.Name == m }); i >= 0 {
+			s.subRefused[m] = subRefusal{routing: s.loadSub(s.st.Modules[i].Sub).Routing, why: why}
 		}
 		res.Warnings = append(res.Warnings, fmt.Sprintf("module %q: the core refused its subscription's rules and groups; they are left out until the next update (%s)", m, why))
 		if s.subOutNoted[m] != why {
@@ -912,7 +968,6 @@ func (s *Service) build(p *profile.Profile) (*profile.Resolved, *compile.Result,
 			s.event("rules", "module %s: the core refused its subscription's rules and groups; left out (%s)", m, why)
 		}
 	}
-	return r, res, cfg, nil
 }
 
 // buildOnce is build without its retry: the profile with its overlay and

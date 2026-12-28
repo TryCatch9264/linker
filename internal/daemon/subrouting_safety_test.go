@@ -22,24 +22,32 @@ import (
 // option it does not take.
 type refuseCore struct {
 	fakeCore
-	word string
+	word   string
+	checks *atomic.Int32 // counted when set
 }
 
 func (c refuseCore) Check(cfg []byte) error {
+	if c.checks != nil {
+		c.checks.Add(1)
+	}
 	if bytes.Contains(cfg, []byte(c.word)) {
 		return errors.New("refused " + c.word)
 	}
 	return nil
 }
 
-func newRefusingService(t *testing.T, word string) *Service {
+func newRefusingService(t *testing.T, word string, checks ...*atomic.Int32) *Service {
 	t.Helper()
 	home := t.TempDir()
 	if err := os.WriteFile(filepath.Join(home, "profile.yaml"), []byte(groupProfile), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	off := false
-	s, err := New(Config{Home: home, Core: refuseCore{fakeCore: fakeCore{on: &off}, word: word}, SystemProxy: nopProxy{}})
+	c := refuseCore{fakeCore: fakeCore{on: &off}, word: word}
+	if len(checks) > 0 {
+		c.checks = checks[0]
+	}
+	s, err := New(Config{Home: home, Core: c, SystemProxy: nopProxy{}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -85,7 +93,8 @@ proxy-groups:
 rules:
   - DOMAIN,music.example,Music
 `
-	s := newRefusingService(t, `"Refused"`)
+	var checks atomic.Int32
+	s := newRefusingService(t, `"Refused"`, &checks)
 	badSrv, badBody := servedConfig(t, bad)
 	goodSrv, _ := servedConfig(t, good)
 	addRouted(t, s, "air", badSrv.URL+"/sub")
@@ -101,8 +110,17 @@ rules:
 	if !strings.Contains(m.LastError, "refused") {
 		t.Fatalf("module %+v", m)
 	}
+	// While it stays refused a change costs a check per build, not a
+	// round of them: the refused content is left out first.
+	before := checks.Load()
 	if _, err := s.SetGroup(api.GroupSet{Group: profile.Group{Name: "Two", Type: profile.GroupSelect, Proxies: []string{"hk"}}}); err != nil {
 		t.Fatalf("a change after the refusal: %v", err)
+	}
+	if n := checks.Load() - before; n > 2 {
+		t.Errorf("a change took %d core checks", n)
+	}
+	if _, ok := layeredGroup(s, "Refused"); ok {
+		t.Fatal("refused group laid over after a change")
 	}
 	if _, err := s.UpdateSubscriptions(context.Background(), nil); err != nil {
 		t.Fatalf("update: %v", err)
