@@ -926,7 +926,9 @@ func (s *Service) build(p *profile.Profile) (*profile.Resolved, *compile.Result,
 		// Nor lines over a DNS tunnel.
 		NoDNSTT: !s.mobile() && s.wantRemote(p) && !s.helperHas(core.FeatureDNSTT),
 		// Nor mieru lines.
-		NoMieru: !s.mobile() && s.wantRemote(p) && !s.helperHas(core.FeatureMieru)})
+		NoMieru: !s.mobile() && s.wantRemote(p) && !s.helperHas(core.FeatureMieru),
+		// An older Helper refuses no_drop on the refusals of IPv6 off.
+		NoRejectNoDrop: !s.mobile() && s.wantRemote(p) && !s.helperHas(core.FeatureRejectNoDrop)})
 	if err != nil {
 		return nil, nil, nil, errorf(api.CodeInvalid, "", "compile: %v", err)
 	}
@@ -1968,6 +1970,9 @@ func (s *Service) Compiled() (json.RawMessage, error) {
 // converted Clash config, keeping subscriptions and the settings of this
 // computer (profile.ImportLocal) unless req.Override names them.
 func (s *Service) ImportClash(req api.ClashImport) (api.ClashImportResult, error) {
+	if err := notBackup(req.YAML); err != nil {
+		return api.ClashImportResult{}, err
+	}
 	if err := profile.CheckLocalKeys(req.Override); err != nil {
 		return api.ClashImportResult{}, errorf(api.CodeBadRequest, "override takes "+strings.Join(profile.LocalKeys, ", "), "%v", err)
 	}
@@ -2214,6 +2219,9 @@ func (s *Service) Nodes(secrets bool) (api.NodeList, error) {
 // ImportNodes adds nodes from share links, base64, Clash YAML or sing-box JSON to the
 // profile and to the first select group.
 func (s *Service) ImportNodes(req api.ImportRequest) (api.ImportResult, error) {
+	if err := notBackup(req.Text); err != nil {
+		return api.ImportResult{}, err
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	parsed, err := node.ParseSubscription([]byte(req.Text))
