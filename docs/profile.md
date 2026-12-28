@@ -114,6 +114,7 @@ A sing-box JSON config, as the official sing-box apps take as a subscription, or
 | `hysteria` | `hysteria://` | `hysteria` | Hysteria v1 over UDP (`faketcp` is not supported); `password` is the auth string, `obfs_password` the obfs key, `up_mbps`/`down_mbps` are required |
 | `tuic` | `tuic://` | `tuic` | TUIC v5 (`uuid` + `password`); `zero_rtt`, `heartbeat`; TUIC v4 (token) is not supported |
 | `anytls` | `anytls://` | `anytls` | idle-session settings |
+| `mieru` | `mierus://`, `mieru://` | `mieru` | TCP or UDP transport, port ranges, multiplexing, handshake mode, traffic pattern, MTU (below) |
 | `wireguard` | `wireguard://`, `wg://` (v2rayN) | `wireguard` | several peers, `reserved` (e.g. Cloudflare WARP); AmneziaWG 1.0, 2.0 and 3.x (`amnezia`, below; Clash `amnezia-wg-option`); a wg-quick or AmneziaWG `.conf` file too (below) |
 | `ssh` | `ssh://user:pass@host:port` | `ssh` | password or private key, `host_key` pinning |
 | `snell` | — | `snell` | versions 4, 5 and 6; v5 connects with the v4 protocol (v5 servers accept it); `obfs: http`/`tls` with `obfs_host` (v4/v5) |
@@ -274,13 +275,42 @@ DNS tunnels are in builds with the `with_dnstt` tag (every build `make` produces
 
 **SlipNet** (Android and desktop) shares DNSTT profiles as `slipnet://` links, which Linker imports: a `dnstt` profile becomes a SOCKS5 line over the tunnel, a `dnstt_ssh` profile an SSH line (its SSH host, port, user and password). The resolver is the profile's DoH URL, or the first of its resolvers over UDP, TCP or TLS; SlipNet's own settings (local port, congestion control and so on) are left out. Other SlipNet profile types (NoizDNS, VayDNS, plain SSH or SOCKS, VLESS) and encrypted profiles (`slipnet-enc://`) are not imported. A line over a DNS tunnel has no share link or export (no other client Linker writes for reads it), and backups without credentials leave out its `public_key`.
 
+**Mieru** (`mieru`, by enfein; common in Russia) runs on Linker's own outbound, built on mieru's client library, on every platform. A line takes mieru's username and password and the server's port, over TCP (the default) or UDP:
+
+```yaml
+proxies:
+  - name: Mieru
+    type: mieru
+    server: m.example.com
+    port: 8964
+    ports: ["2000-2010"]             # optional: more ports or ranges, as mieru's port_range
+    username: alice
+    password: "..."
+    mieru:
+      transport: TCP                 # TCP (default) or UDP
+      multiplexing: MULTIPLEXING_LOW # MULTIPLEXING_OFF, _LOW, _MIDDLE, _HIGH
+      handshake_mode: HANDSHAKE_NO_WAIT   # optional; HANDSHAKE_STANDARD is the default
+      traffic_pattern: "CAcaBAgBEAI="     # optional: mieru's base64 traffic pattern
+      mtu: 1400                      # UDP only, 1280-1500
+```
+
+- Share links: mieru's own. `mierus://user:pass@host?profile=Name&port=8964&protocol=TCP&port=2000-2010&protocol=TCP&multiplexing=...&handshake-mode=...&traffic-pattern=...&mtu=...` is one profile with one server; ports over TCP and over UDP in one link (mieru's own example has both) give a line for each transport, named `<profile> TCP` and `<profile> UDP`, and where one link is expected, the TCP line. Linker writes this form (`profile` is the line's name), which mieru (`mieru apply config`) and mihomo-based apps read. `mieru://<base64>` is a whole mieru client configuration (`mieru export config`): importing it gives a line for each profile, server and transport; given where one link is expected, its first line. A configuration that keeps only the password's hash cannot connect and is refused.
+- Clash / mihomo: `type: mieru` with `port` or `port-range`, `transport`, `username`, `password`, `multiplexing`, `handshake-mode` and `traffic-pattern`. Linker writes `port-range` alone when a range covers the port, as mihomo takes one or the other.
+- sing-box JSON: Linker's own `linker-mieru` outbound, and the `mieru` outbound of sing-box forks (`server_ports`, `transport`, `username`, `password`, `multiplexing`).
+- A traffic pattern changes only how your own traffic looks; it is not a key, and a client without the server's pattern still connects.
+- All ports of a line use one transport: a server that listens on TCP and UDP gives two lines. mieru has no other transport: a Clash proxy's `network` (ws, grpc ...) is ignored, and a line with one is refused.
+- The server is an IP address or a domain name; an internationalized name (`сервер.рф`) goes to mieru in its punycode form. Anything else (`1.2.3.4.5`, an address with a zone such as `fe80::1%en0`) is refused, and a line that has one in a profile refuses connections with a warning rather than stopping the others.
+- On iPhone and iPad a line over mieru's UDP transport refuses connections, with a warning: mieru remembers each UDP packet it receives for up to six minutes to refuse replays, and at a steady 15-20 Mbit/s that alone outgrows the Packet Tunnel's memory limit. Use the server's TCP port there. On computers and Android, after a long fast UDP download that memory (up to about 50 MB) is given back within six minutes.
+- In enhanced mode on macOS and Linux a mieru line needs an updated Linker Helper; until then it refuses connections, with a warning.
+- Mieru is built in through the `with_mieru` build tag (in `TAGS`, `IOS_TAGS` and `ANDROID_TAGS`), in its own files, so a build can leave it out. Without the tag nothing of mieru is linked: its links and Clash or sing-box mieru lines are refused at import, such lines already in a profile refuse connections, and the Helper does not offer it.
+
 ## Sharing and exporting nodes
 
 A node's share link (`linker node share --name <node>`, the share button on the Policies page, MCP `share_node`) is written the way the importer reads it, so importing the link gives the same node. Whole exports (`linker node export`, the Export button, MCP `export_nodes`) come as Clash YAML, sing-box outbounds (plus `endpoints` for WireGuard) or a base64 list of share links.
 
 - **Secrets** (passwords, UUIDs, private and pre-shared keys) are placeholders such as `YOUR_PASSWORD` unless asked for (`--secrets`; in the app, "Include secrets" and a second confirmation). The result keeps its shape and still imports, ready to fill in. Files written with secrets get mode 0600. QR codes appear only with secrets, since a link with placeholders cannot be used.
 - **Subscription nodes** are marked (a comment in Clash, a note in the app and the CLI): better to give the other person the subscription itself. Subscription URLs are never exported.
-- **What a format cannot hold** is reported: Snell has no share-link format (export it as Clash); Clash has no Trojan without TLS; a WireGuard link holds one peer; AmneziaWG has no share link or sing-box form, and its 3.x settings have no Clash form; a line over a DNS tunnel has no export at all; custom WebSocket headers, early data, VMess padding options, TUIC heartbeat and AnyTLS idle settings have no link form and are left out with a note.
+- **What a format cannot hold** is reported: Snell has no share-link format (export it as Clash); Clash has no Trojan without TLS; a WireGuard link holds one peer; AmneziaWG has no share link or sing-box form, and its 3.x settings have no Clash form; a line over a DNS tunnel has no export at all; custom WebSocket headers, early data, VMess padding options, TUIC heartbeat and AnyTLS idle settings have no link form; a mieru link holds one transport and are left out with a note.
 
 ## DNS
 

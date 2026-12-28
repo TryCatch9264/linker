@@ -12,7 +12,7 @@ import (
 
 // ParseURI parses one share link: ss://, vmess://, vless://, trojan://,
 // hysteria2:// (hy2://), hysteria://, tuic://, anytls://, wireguard://
-// (wg://), ssh://, socks5://, http(s)://.
+// (wg://), ssh://, mierus:// and mieru://, socks5://, http(s)://.
 //
 // It is for links coming in: one that parses but can never connect is
 // refused, with the reason. A profile's own links go through
@@ -67,6 +67,14 @@ func ParseSavedURI(raw string) (*Node, error) {
 		n, err = parseStdURI(raw, TypeWireGuard)
 	case "ssh":
 		n, err = parseStdURI(raw, TypeSSH)
+	case "mierus":
+		n, err = parseMierus(raw)
+	case "mieru":
+		// Its first line; a subscription takes every line (ParseMieruConfig).
+		var ns []Node
+		if ns, err = ParseMieruConfig(raw); err == nil {
+			n = &ns[0]
+		}
 	case "vpn":
 		return nil, unsupported(SkipAmneziaKey, "this is an Amnezia app key (vpn://), which Linker can't read; in the Amnezia app, share the connection as an AmneziaWG configuration file (.conf) and import that")
 	case "slipnet":

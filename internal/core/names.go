@@ -1,5 +1,7 @@
 package core
 
+import "runtime"
+
 // Names the compiler (internal/compile) writes into sing-box configs and
 // the embedded core and the Linker Helper read back. They live here, not
 // in internal/compile, so the Helper does not depend on the compiler: the
@@ -54,6 +56,9 @@ const (
 	// the config's DNS servers (core/singbox dnstt.go). Another line dials
 	// through it.
 	TypeDNSTT = "linker-dnstt"
+	// TypeMieru is a mieru line, which sing-box lacks: the embedded core
+	// runs mieru's client in the same process (core/singbox mieru.go).
+	TypeMieru = "linker-mieru"
 
 	// Deferred DIRECT resolves only after the route matcher has chosen
 	// DIRECT.
@@ -98,11 +103,32 @@ const FeatureXHTTP = "xhttp"
 // server's certificate.
 const FeatureCertificatePin = "certificate_sha256"
 
+// FeatureMieru: the Helper runs TypeMieru lines (built with with_mieru).
+const FeatureMieru = "mieru"
+
 // FeatureDNSTT: the Helper runs TypeDNSTT lines (built with with_dnstt).
 const FeatureDNSTT = "dnstt"
 
+// FeatureSystemProxy: the Helper sets and clears the system proxy when the
+// user may not (SystemProxySetter). macOS only.
+const FeatureSystemProxy = "system_proxy"
+
+// HelperSetsSystemProxy: this platform's Helper has FeatureSystemProxy.
+const HelperSetsSystemProxy = runtime.GOOS == "darwin"
+
 // HelperFeatures are the features of this build's Helper.
-var HelperFeatures = append([]string{FeatureLimits, FeatureDeviceMAC, FeatureUnboundDial, FeatureSystemDNS, FeatureCertificatePin}, append(xhttpFeature, dnsttFeature...)...)
+var HelperFeatures = helperFeatures()
+
+func helperFeatures() []string {
+	f := []string{FeatureLimits, FeatureDeviceMAC, FeatureUnboundDial, FeatureSystemDNS, FeatureCertificatePin}
+	f = append(f, xhttpFeature...)
+	f = append(f, mieruFeature...)
+	f = append(f, dnsttFeature...)
+	if HelperSetsSystemProxy {
+		f = append(f, FeatureSystemProxy)
+	}
+	return f
+}
 
 // Limit is a listener's speed limit in bytes per second, each direction
 // shared by all its connections (TCP and UDP); 0 is none. Down is toward

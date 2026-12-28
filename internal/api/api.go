@@ -948,13 +948,18 @@ type ClashReplaced struct {
 
 // Traffic is GET /v1/traffic.
 type Traffic struct {
-	Running     bool           `json:"running"`
-	UpBPS       int64          `json:"up_bps"`
-	DownBPS     int64          `json:"down_bps"`
-	UpTotal     int64          `json:"up_total"`
-	DownTotal   int64          `json:"down_total"`
-	Connections int            `json:"connections"`
-	History     []TrafficPoint `json:"history"` // one point a second, oldest first
+	Running bool  `json:"running"`
+	UpBPS   int64 `json:"up_bps"`
+	DownBPS int64 `json:"down_bps"`
+	// ProxiedUpBPS and ProxiedDownBPS are the part of the speed that goes
+	// through a line (not DIRECT, not refused), measured over the two
+	// seconds between the daemon's looks at the open connections.
+	ProxiedUpBPS   int64          `json:"proxied_up_bps"`
+	ProxiedDownBPS int64          `json:"proxied_down_bps"`
+	UpTotal        int64          `json:"up_total"`
+	DownTotal      int64          `json:"down_total"`
+	Connections    int            `json:"connections"`
+	History        []TrafficPoint `json:"history"` // one point a second, oldest first
 }
 
 // TrafficPoint is one second of traffic.
@@ -974,6 +979,9 @@ type Request struct {
 	core.Connection
 	// App is the display name of Process, e.g. "Google Chrome".
 	App string `json:"app,omitempty"`
+	// Site is the registrable domain of Host (public suffix list), e.g.
+	// "youtube.com" for "www.youtube.com"; empty for an address.
+	Site string `json:"site,omitempty"`
 	// Via is where the connection went: direct, proxy or reject (from the
 	// last hop of Chain).
 	Via    string `json:"via,omitempty"`
@@ -1060,12 +1068,12 @@ type UsageDay struct {
 	Devices []UsageItem `json:"devices"`
 }
 
-// UsageSeries is GET /v1/stats/series: data used over time by app, line
-// or device, for today (hourly), the last 7 or 30 days (daily). Items are
+// UsageSeries is GET /v1/stats/series: data used over time by app, line,
+// device or (iPhone) site, for today (hourly), the last 7 or 30 days (daily). Items are
 // the largest first, each with its own curve; the rest are one item
 // "Other" (Other true), always last.
 type UsageSeries struct {
-	By    string `json:"by"`    // app, line or device
+	By    string `json:"by"`    // app, line, device or site
 	Range string `json:"range"` // today, 7d or 30d
 	// Buckets are local hours (2006-01-02T15) for today, dates otherwise.
 	Buckets []string          `json:"buckets"`
@@ -1075,13 +1083,19 @@ type UsageSeries struct {
 	Items   []UsageSeriesItem `json:"items"`
 }
 
+// ClearSites is POST /v1/stats/sites/clear: forget the sites in the data
+// usage (only Linker for iPhone keeps any).
+type ClearSites struct {
+	DryRun bool `json:"dry_run,omitempty"`
+}
+
 // UsagePoint is the bytes of one bucket.
 type UsagePoint struct {
 	Up   int64 `json:"up"`
 	Down int64 `json:"down"`
 }
 
-// UsageSeriesItem is one app, line or device: its total and its curve
+// UsageSeriesItem is one app, line, device or site: its total and its curve
 // (one point per bucket). Label is a device's name as the Devices page
 // shows it.
 type UsageSeriesItem struct {
@@ -1091,6 +1105,10 @@ type UsageSeriesItem struct {
 	Down   int64        `json:"down"`
 	Series []UsagePoint `json:"series"`
 	Other  bool         `json:"other,omitempty"`
+	// Lines is, by site only, the same bytes by the line that carried them
+	// (a node name or DIRECT), largest first. A site named "" is the
+	// connections to an address without a name.
+	Lines []UsageItem `json:"lines,omitempty"`
 }
 
 // UsageItem is the bytes one app or line moved.
@@ -1194,6 +1212,11 @@ type Settings struct {
 	// a PUT with them is refused.
 	MenuBarStyle      *string `json:"menu_bar_style,omitempty"`
 	MenuBarSpeedLines *int    `json:"menu_bar_speed_lines,omitempty"`
+	// MenuBarSpeedTraffic is what the speed in the menu bar (Windows, Linux:
+	// in the tray) counts, one of MenuBarTraffics: everything that goes
+	// through Linker (the default) or only what goes through a line. App
+	// only, like MenuBarSpeed.
+	MenuBarSpeedTraffic *string `json:"menu_bar_speed_traffic,omitempty"`
 	// QuickLinksTrusted are the kinds of linker:// link (mode, select) that
 	// run without asking. App only, like MenuBarSpeed: nil when unchanged
 	// (PUT) or outside the app (GET).
@@ -1241,7 +1264,16 @@ const (
 	MenuBarSpeedOnly = "speed"
 )
 
-// MenuBarStyles lists them.
+// What the speed there counts (Settings.MenuBarSpeedTraffic).
+const (
+	MenuBarTrafficAll     = "all"
+	MenuBarTrafficProxied = "proxied"
+)
+
+// MenuBarTraffics lists them.
+var MenuBarTraffics = []string{MenuBarTrafficAll, MenuBarTrafficProxied}
+
+// MenuBarStyles lists the styles.
 var MenuBarStyles = []string{MenuBarIcon, MenuBarIconSpeed, MenuBarSpeedOnly}
 
 // SettingsPatch is PATCH /v1/settings: only the fields given change, so
@@ -1273,6 +1305,7 @@ type SettingsPatch struct {
 	MenuBarSpeed         *bool                         `json:"menu_bar_speed,omitempty"`
 	MenuBarStyle         *string                       `json:"menu_bar_style,omitempty"`
 	MenuBarSpeedLines    *int                          `json:"menu_bar_speed_lines,omitempty"`
+	MenuBarSpeedTraffic  *string                       `json:"menu_bar_speed_traffic,omitempty"`
 	QuickLinksTrusted    *[]string                     `json:"quick_links_trusted,omitempty"`
 	LaunchSilently       *bool                         `json:"launch_silently,omitempty"`
 	LightweightWindow    *bool                         `json:"lightweight_window,omitempty"`

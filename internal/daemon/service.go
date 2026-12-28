@@ -185,6 +185,9 @@ type state struct {
 	MenuBarSpeedOnly bool `json:"menu_bar_speed_only,omitempty"`
 	// MenuBarSpeedOneLine: on macOS, that speed on one line, not two.
 	MenuBarSpeedOneLine bool `json:"menu_bar_speed_one_line,omitempty"`
+	// MenuBarSpeedProxied: that speed (the tray's, elsewhere) counts only
+	// what goes through a line, not direct traffic.
+	MenuBarSpeedProxied bool `json:"menu_bar_speed_proxied,omitempty"`
 	// ShowAtLogin: opened at login, the app shows its window (by default
 	// it starts silently in the tray). LightweightWindow: closing the
 	// window frees it. App preferences, so not in the profile.
@@ -343,6 +346,7 @@ type Service struct {
 	dnsAt     time.Time
 	// connSpeed: each open connection's live speed (sampleUsage feeds it).
 	connSpeed connSpeed
+	proxied   proxiedSpeed
 	// proxyReapplied: when checkSystemProxy turned the OS proxy back on.
 	proxyReapplied []time.Time
 	http           *http.Client
@@ -611,6 +615,7 @@ func New(cfg Config) (*Service, error) {
 	s.netChanged = make(chan struct{}, 1)
 	if s.mobile() {
 		s.usage.noLocals = true
+		s.usage.sites = s.platform == PlatformIOS
 		if s.sys == nil {
 			s.sys = noSystemProxy{}
 		}
@@ -659,7 +664,7 @@ func New(cfg Config) (*Service, error) {
 	s.regions.load(filepath.Join(cfg.Home, "regions.json"))
 	s.icons = appicon.NewCache(filepath.Join(cfg.Home, "icons"))
 	s.speed.load(filepath.Join(cfg.Home, "speeds.json"))
-	s.usage.load(filepath.Join(cfg.Home, "stats.json"))
+	s.usage.load(usagePath(cfg.Home, s.platform))
 	s.delays.load(filepath.Join(cfg.Home, "delays.json"))
 	s.loadUnlock()
 	if exe, err := os.Executable(); err == nil {
@@ -908,7 +913,9 @@ func (s *Service) build(p *profile.Profile) (*profile.Resolved, *compile.Result,
 		// Nor AnyTLS lines that pin a certificate.
 		NoCertificatePin: !s.mobile() && s.wantRemote(p) && !s.helperHas(core.FeatureCertificatePin),
 		// Nor lines over a DNS tunnel.
-		NoDNSTT: !s.mobile() && s.wantRemote(p) && !s.helperHas(core.FeatureDNSTT)})
+		NoDNSTT: !s.mobile() && s.wantRemote(p) && !s.helperHas(core.FeatureDNSTT),
+		// Nor mieru lines.
+		NoMieru: !s.mobile() && s.wantRemote(p) && !s.helperHas(core.FeatureMieru)})
 	if err != nil {
 		return nil, nil, nil, errorf(api.CodeInvalid, "", "compile: %v", err)
 	}
@@ -3145,6 +3152,9 @@ func (s *Service) UpdateSubscriptions(ctx context.Context, names []string) ([]ap
 			if err := s.saveSub(res.Name, c); err != nil {
 				return results, errorf(api.CodeInternal, "", "%v", err)
 			}
+		} else if errors.Is(ctx.Err(), context.Canceled) {
+			// Linker quit or the caller left during the update: that says
+			// nothing about the provider, and is no failure to count.
 		} else {
 			// Keep the cached nodes; remember the failure for backing off.
 			old := s.loadSub(res.Name)

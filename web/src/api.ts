@@ -456,6 +456,8 @@ export interface Traffic {
   running: boolean;
   up_bps: number;
   down_bps: number;
+  proxied_up_bps?: number; // the part that goes through a line
+  proxied_down_bps?: number;
   up_total: number;
   down_total: number;
   connections: number;
@@ -485,6 +487,7 @@ export interface Connection {
 // (active) or a recently closed one.
 export interface Request extends Connection {
   app?: string;
+  site?: string; // registrable domain of host: youtube.com for www.youtube.com
   via?: "direct" | "proxy" | "reject";
   active?: boolean;
   // Where the matched rule comes from: override:<name>, module:<name>
@@ -544,10 +547,11 @@ export interface UsageSeriesItem {
   down: number;
   series: UsagePoint[];
   other?: boolean;
+  lines?: UsageItem[]; // by site (iPhone only): its bytes by line
 }
 
 export interface UsageSeries {
-  by: UsageBy;
+  by: UsageBy | "site";
   range: UsageRange;
   buckets: string[];
   total: UsagePoint[];
@@ -698,6 +702,7 @@ export interface Settings {
   launch_at_login_supported: boolean;
   menu_bar_speed?: boolean; // only in the app: speed next to the menu-bar icon
   menu_bar_style?: "icon" | "icon-speed" | "speed"; // only in the app on macOS
+  menu_bar_speed_traffic?: "all" | "proxied"; // only in the app: what that speed counts
   menu_bar_speed_lines?: 1 | 2; // only in the app on macOS: that speed on two lines, or one
   launch_silently?: boolean; // only in the app: opened at login, start in the tray without the window
   lightweight_window?: boolean; // only in the app: closing the window frees it

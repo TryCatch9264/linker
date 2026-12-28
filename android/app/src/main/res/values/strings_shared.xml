@@ -180,6 +180,11 @@
     <string name="req_open_for">Open for %1$s</string>
     <string name="req_closed_after">Ended after %1$s</string>
     <string name="req_app">App</string>
+    <string name="req_view_list">Connections</string>
+    <string name="req_view_apps">By app</string>
+    <string name="req_sort_speed">Speed</string>
+    <string name="req_sort_total">Total</string>
+    <string name="req_apps_note">Per app: open connections, speed now, and the data of the requests shown</string>
     <string name="conn_timeout">No answer in time</string>
     <string name="conn_refused">Connection refused</string>
     <string name="conn_dns">Could not find the server (DNS)</string>
@@ -468,6 +473,7 @@
     <string name="chg_app_block_clear">No app is blocked when Linker is off</string>
     <string name="chg_conn_closed">Connection closed</string>
     <string name="chg_conn_closed_all">All connections closed</string>
+    <string name="chg_stats_sites_clear">Site history cleared</string>
     <string name="chg_core_started">Linker is on, at %1$s</string>
     <string name="chg_core_started_proxy">Linker is on, at %1$s, and the system proxy is set</string>
     <string name="chg_core_stopped">Linker is off</string>
@@ -635,6 +641,10 @@
     <plurals name="apps_nodes">
         <item quantity="one">%1$d line</item>
         <item quantity="other">%1$d lines</item>
+    </plurals>
+    <plurals name="req_app_counts">
+        <item quantity="one">%2$s open · %1$d request</item>
+        <item quantity="other">%2$s open · %1$d requests</item>
     </plurals>
     <plurals name="stats_days">
         <item quantity="one">%1$d day</item>

@@ -237,6 +237,7 @@
 "chg.site.final" = "其餘流量改走 {via}";
 "chg.site.list" = "規則列表 {list} 改走 {via}";
 "chg.site.list_off" = "規則列表 {list} 已停用";
+"chg.stats.sites_clear" = "網站記錄已清除";
 "chg.sub.added" = "已新增訂閱 {name}";
 "chg.sub.added_nodes" = "已新增訂閱 {name}，共 {count} 條線路";
 "chg.sub.changed" = "已儲存訂閱 {name}";
@@ -572,9 +573,13 @@
 "phone.addCopiedBody" = "你複製的訂閱位址、分享連結或設定。";
 "phone.addLinesHint" = "請在線路頁新增線路。";
 "phone.autoAdded" = "已新增，點它即可使用最快的線路";
+"phone.bySite" = "按網站";
 "phone.cameraOff" = "相機權限已關閉";
 "phone.cameraOffBody" = "請在「設定」中允許 Linker 使用相機，以掃描 QR Code。";
 "phone.cancel" = "取消";
+"phone.clear" = "清除";
+"phone.clearSites" = "清除網站記錄";
+"phone.clearSitesBody" = "要清除每一天的網站流量記錄嗎？總流量和按線路的統計會保留。";
 "phone.clipboardEmpty" = "剪貼簿裡沒有文字。";
 "phone.filter" = "篩選";
 "phone.killSwitch" = "斷網保護";
@@ -583,6 +588,7 @@
 "phone.lineCount" = "線路";
 "phone.modNone" = "還沒有模組。請在電腦上的 Linker 裡新增。";
 "phone.noCamera" = "沒有可用的相機";
+"phone.noName" = "沒有網域的位址";
 "phone.ok" = "好";
 "phone.openSettings" = "開啟設定";
 "phone.paste" = "貼上";
@@ -784,6 +790,8 @@
 "reason.sub.network.hint" = "檢查網路和網址是否正確；有的服務商要先連上它的線路才能更新訂閱。";
 "reason.sysproxy.admin" = "macOS 只允許管理員更改系統代理";
 "reason.sysproxy.admin.hint" = "可以開啟「增強模式」，它不需要系統代理。也可以改用管理員帳號，或在「系統設定 › 隱私權與安全性 › 進階」裡關閉「需要管理者密碼才能存取整個系統的設定」。";
+"reason.sysproxy.helper_outdated" = "macOS 只允許管理員更改系統代理，而 Linker Helper 版本太舊，不能代為設定";
+"reason.sysproxy.helper_outdated.hint" = "開啟一次「增強模式」就會更新 Linker Helper，之後它就能替你設定系統代理，關掉增強模式後也可以。";
 "reason.sysproxy.na" = "這個系統不能自動設定系統代理";
 "reason.sysproxy.na.hint" = "請手動把 App 或瀏覽器的代理設為 Linker 的位址。";
 "reason.tun.other_account" = "這台電腦上的另一個帳戶正在使用增強模式。請先在那個帳戶裡關閉它。";

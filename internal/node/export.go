@@ -343,6 +343,8 @@ func ShareURI(n Node) (string, []string, error) {
 		}
 		tlsParams(false)
 		return link("tuic", userinfo(n.UUID, n.Password), hostPort), warns, nil
+	case TypeMieru:
+		return mieruShareURI(n), warns, nil
 	case TypeAnyTLS:
 		if n.IdleSessionCheckInterval != "" || n.IdleSessionTimeout != "" || n.MinIdleSession > 0 {
 			lost("idle-session settings")
@@ -530,6 +532,8 @@ func ToClash(n Node) (map[string]any, error) {
 		set("idle-session-timeout", clashSeconds(n.IdleSessionTimeout))
 		set("min-idle-session", n.MinIdleSession)
 		tlsImplied = true
+	case TypeMieru:
+		mieruClash(n, p)
 	case TypeSnell:
 		p["type"] = "snell"
 		p["psk"] = n.Password

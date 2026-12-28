@@ -237,6 +237,7 @@
 "chg.site.final" = "其余流量改走 {via}";
 "chg.site.list" = "规则列表 {list} 改走 {via}";
 "chg.site.list_off" = "规则列表 {list} 已停用";
+"chg.stats.sites_clear" = "网站记录已清除";
 "chg.sub.added" = "已添加订阅 {name}";
 "chg.sub.added_nodes" = "已添加订阅 {name}，共 {count} 条线路";
 "chg.sub.changed" = "已保存订阅 {name}";
@@ -572,9 +573,13 @@
 "phone.addCopiedBody" = "你复制的订阅地址、分享链接或配置。";
 "phone.addLinesHint" = "请在线路页添加线路。";
 "phone.autoAdded" = "已添加，点它即可使用最快的线路";
+"phone.bySite" = "按网站";
 "phone.cameraOff" = "相机权限已关闭";
 "phone.cameraOffBody" = "请在“设置”中允许 Linker 使用相机，以扫描二维码。";
 "phone.cancel" = "取消";
+"phone.clear" = "清除";
+"phone.clearSites" = "清除网站记录";
+"phone.clearSitesBody" = "要清除每一天的网站流量记录吗？总流量和按线路的统计会保留。";
 "phone.clipboardEmpty" = "剪贴板里没有文字。";
 "phone.filter" = "筛选";
 "phone.killSwitch" = "断网保护";
@@ -583,6 +588,7 @@
 "phone.lineCount" = "线路";
 "phone.modNone" = "还没有模块。请在电脑上的 Linker 里添加。";
 "phone.noCamera" = "没有可用的相机";
+"phone.noName" = "没有域名的地址";
 "phone.ok" = "好";
 "phone.openSettings" = "打开设置";
 "phone.paste" = "粘贴";
@@ -784,6 +790,8 @@
 "reason.sub.network.hint" = "检查网络和地址是否正确；有的服务商要先连上它的线路才能更新订阅。";
 "reason.sysproxy.admin" = "macOS 只允许管理员更改系统代理";
 "reason.sysproxy.admin.hint" = "可以打开「增强模式」，它不需要系统代理。也可以换用管理员账户，或在「系统设置 › 隐私与安全性 › 高级」里关掉「访问系统范围的设置需要管理员密码」。";
+"reason.sysproxy.helper_outdated" = "macOS 只允许管理员更改系统代理，而 Linker Helper 版本太旧，不能代为设置";
+"reason.sysproxy.helper_outdated.hint" = "打开一次「增强模式」就会更新 Linker Helper，之后它就能替你设置系统代理，关掉增强模式后也可以。";
 "reason.sysproxy.na" = "这个系统不能自动设置系统代理";
 "reason.sysproxy.na.hint" = "请手动把 App 或浏览器的代理设为 Linker 的地址。";
 "reason.tun.other_account" = "这台电脑上的另一个账户正在使用增强模式。请先在那个账户里关闭它。";
