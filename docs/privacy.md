@@ -24,7 +24,7 @@ Linker connects only where your setup tells it to:
 - **Speed tests** fetch a small test page through each line (by default `https://www.gstatic.com/generate_204`, or the address set in your profile).
 - **Exit location:** after it starts, Linker asks a public IP service through each line where that line's traffic leaves the internet (`ipinfo.io`, else `api.ip.sb` or Cloudflare's trace page). Those services see the line's address, not yours.
 - **Rule lists and modules** you add are downloaded from their addresses.
-- **Updates (desktop only):** the desktop app checks GitHub for a new version. The phone apps do not; the App Store updates them.
+- **Updates:** the desktop and iPhone apps ask GitHub for the newest version, at most every 10 minutes on a computer and every hour on iPhone. **Check for new versions automatically** in Settings turns this off; Linker then asks only when you tap Check for updates. TestFlight installs the update on iPhone. The Android app does not check.
 
 - **The AI assistant (only if you set it up):** what you type in its chat, and Linker's state as it reads it (names of lines, groups and subscriptions, rules, the sites and apps in your request history, latencies, log lines), go to the model service you chose (Anthropic, or an OpenAI-compatible service), with your own API key. Passwords, keys, server addresses and subscription addresses are masked first; links you paste stay on your device. See [the assistant](assistant.md). That service's own privacy policy applies to what it receives.
 

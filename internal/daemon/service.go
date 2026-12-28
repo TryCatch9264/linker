@@ -614,7 +614,9 @@ func New(cfg Config) (*Service, error) {
 		if s.sys == nil {
 			s.sys = noSystemProxy{}
 		}
-		if s.noUpdates == "" {
+		// iPhone looks for releases too, to say when TestFlight has one
+		// (DownloadUpdate refuses there).
+		if s.noUpdates == "" && s.platform != PlatformIOS {
 			s.noUpdates = "Linker on phones is updated by the app store"
 		}
 		if cfg.MigrationSources == nil {

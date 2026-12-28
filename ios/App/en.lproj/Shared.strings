@@ -603,6 +603,9 @@
 "phone.subdel.none" = "It has no lines now. It also leaves your policy groups. You can undo it right after.";
 "phone.testWhenOn" = "Once Linker is on, you can test each line's speed on the Lines page.";
 "phone.undoChanged" = "The profile changed after this, so it was not undone.";
+"phone.updateHint" = "Linker asks GitHub for the newest version while it is open. Off, it looks only when you tap Check for updates.";
+"phone.updateIn" = "Update in TestFlight";
+"phone.updateLater" = "TestFlight may get a new version a little later than GitHub.";
 "phone.vpnOnce" = "iOS asks once to allow Linker's VPN configuration.";
 "phone.whereHint" = "Type a site to see which rule and line it would use, by your rules as they are now.";
 "plan.alert.exhausted" = "No data left";
@@ -942,6 +945,7 @@
 "set.theme.dark" = "Dark";
 "set.theme.light" = "Light";
 "set.theme.system" = "System";
+"set.updateReminders" = "Check for new versions automatically";
 "sites.addList" = "Subscribe";
 "sites.addSite" = "Add";
 "sites.byModule" = "Decided by module {name}";
@@ -1077,3 +1081,11 @@
 "sub.usingCache" = "Using the {n, plural, one {# line} other {# lines}} from the last good update ({ago})";
 "subEdit.manual" = "By hand only";
 "subdel.title" = "Delete {name}?";
+"upd.check" = "Check for updates";
+"upd.checkFailed" = "Update check failed";
+"upd.checking" = "Checking…";
+"upd.newVersion" = "New version {v}";
+"upd.rateLimited" = "GitHub rate limit; try later";
+"upd.title" = "Version";
+"upd.unreachable" = "Can't reach GitHub";
+"upd.upToDate" = "Up to date";

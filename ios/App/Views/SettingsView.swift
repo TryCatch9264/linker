@@ -7,10 +7,13 @@ struct SettingsView: View {
     @AppStorage(ThemeChoice.key) private var theme = ThemeChoice.system.rawValue
     @AppStorage(KillSwitch.key) private var killSwitch = false
     @State private var killSwitchError = ""
+    @Environment(\.openURL) private var openURL
 
     var body: some View {
         NavigationStack {
             Form {
+                if let v = UpdateReminder.newer(model.update) { newVersion(v) }
+
                 Section {
                     LinkerSegmented(
                         options: ThemeChoice.allCases.map { SegmentOption(value: $0.rawValue, label: $0.name) },
@@ -123,13 +126,26 @@ struct SettingsView: View {
                 .panelRows()
 
                 Section {
+                    if let v = model.status?.version, !v.isEmpty {
+                        LabeledContent(Words.ui("upd.title"), value: v)
+                    }
+                    Button { model.loadUpdate(check: true) } label: { checkLabel }
+                        .disabled(model.status == nil || model.checkingUpdate)
+                    Toggle(Words.ui("set.updateReminders"), isOn: Binding(get: { model.updateReminders }, set: { model.setUpdateReminders($0) }))
+                        .disabled(model.status == nil)
+                } header: {
+                    Text(Words.ui("phone.about"))
+                } footer: {
+                    Text(Words.ui("phone.updateHint"))
+                }
+                .panelRows()
+
+                Section {
                     LabeledContent(Words.ui("phone.lineCount"), value: "\(model.status?.nodes ?? 0)")
                     #if targetEnvironment(simulator)
                     LabeledContent("Simulator", value: "proxy on 127.0.0.1:\(Shared.simulatorProxyPort)")
                     #endif
                     Link(Words.ui("phone.source"), destination: URL(string: "https://github.com/chenhg5/linker")!)
-                } header: {
-                    Text(Words.ui("phone.about"))
                 }
                 .panelRows()
             }
@@ -144,6 +160,53 @@ struct SettingsView: View {
 /// A settings row: a monochrome symbol in the accent and a title, as the
 /// desktop's sidebar (no colourful icon tiles).
 extension SettingsView {
+    /// A newer Linker is out: opens TestFlight, which updates it.
+    fileprivate func newVersion(_ v: String) -> some View {
+        Section {
+            Button {
+                openURL(UpdateReminder.testFlight) { opened in
+                    if !opened { openURL(UpdateReminder.testFlightStore) }
+                }
+            } label: {
+                HStack {
+                    Label {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(Words.ui("upd.newVersion", ["v": v])).foregroundStyle(Palette.fg)
+                            Text(Words.ui("phone.updateIn")).font(.footnote).foregroundStyle(Palette.muted)
+                        }
+                    } icon: {
+                        Image(systemName: "arrow.down.circle")
+                            .symbolRenderingMode(.hierarchical)
+                            .foregroundStyle(model.accent.ink)
+                    }
+                    Spacer()
+                    Image(systemName: "arrow.up.right")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(Palette.soft)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityElement(children: .combine)
+        } footer: {
+            Text(Words.ui("phone.updateLater"))
+        }
+        .panelRows()
+    }
+
+    /// Check for updates, with what the last check found.
+    fileprivate var checkLabel: some View {
+        HStack {
+            Text(Words.ui("upd.check"))
+            Spacer(minLength: Space.s)
+            if model.checkingUpdate {
+                ProgressView().accessibilityLabel(Words.ui("upd.checking"))
+            } else if let r = UpdateReminder.result(model.update) {
+                Text(r).foregroundStyle(Palette.muted).multilineTextAlignment(.trailing)
+            }
+        }
+    }
+
     /// Subscriptions, with how many need a look (a plan alert, or updates
     /// that keep failing), as the desktop's dot in the sidebar.
     fileprivate var subscriptionsLabel: some View {

@@ -226,6 +226,9 @@ func (s *Service) CheckUpdateOnShow() {
 // replaced is not used: the newer one is downloaded instead, and the older
 // downloads are removed.
 func (s *Service) DownloadUpdate(ctx context.Context) (api.UpdateInfo, error) {
+	if s.platform == PlatformIOS {
+		return s.UpdateInfo(ctx, false), errorf(api.CodeUnsupported, "update Linker in TestFlight", "Linker on iPhone does not update itself")
+	}
 	u := &s.update
 	u.mu.Lock()
 	busy := u.downloading

@@ -151,6 +151,8 @@ struct Change: Decodable {
 }
 
 struct Status: Decodable {
+    /// Linker's version, such as v0.8.0.
+    var version: String?
     var running: Bool
     var mode: String
     var nodes: Int?
@@ -370,6 +372,24 @@ struct RestoreApply: Encodable {
 /// PATCH /v1/settings with only the accent colour.
 struct AccentPatch: Encodable {
     var accent: String
+}
+
+/// PATCH /v1/settings with only the update check.
+struct UpdateRemindersPatch: Encodable {
+    var updateReminders: Bool
+}
+
+/// GET /v1/update: the newest release and whether it is newer than this one.
+struct UpdateInfo: Decodable {
+    var current: String
+    var latest: String?
+    var newer: Bool
+    /// Why the last check failed: rate_limited, unreachable or failed.
+    var errorKind: String?
+    /// Linker looks by itself (settings update_reminders).
+    var reminders: Bool
+    /// The release the person chose not to be reminded of.
+    var dismissed: String?
 }
 
 struct TestRequest: Encodable {

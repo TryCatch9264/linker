@@ -603,6 +603,9 @@
 "phone.subdel.none" = "它现在没有线路，策略组里也不再有它。删除后可以马上撤销。";
 "phone.testWhenOn" = "开启后可以在线路页测速。";
 "phone.undoChanged" = "之后配置又有改动，所以没有撤销。";
+"phone.updateHint" = "Linker 打开时会向 GitHub 查询最新版本。关掉后，只在你点「检查更新」时查询。";
+"phone.updateIn" = "在 TestFlight 中更新";
+"phone.updateLater" = "新版本到达 TestFlight 可能比 GitHub 稍晚。";
 "phone.vpnOnce" = "iOS 会请你允许一次 Linker 的 VPN 配置。";
 "phone.whereHint" = "输入网站，按现在的规则看它会命中哪条规则、走哪条线路。";
 "plan.alert.exhausted" = "流量已用完";
@@ -942,6 +945,7 @@
 "set.theme.dark" = "深色";
 "set.theme.light" = "浅色";
 "set.theme.system" = "跟随系统";
+"set.updateReminders" = "自动检查并提醒新版本";
 "sites.addList" = "订阅";
 "sites.addSite" = "添加";
 "sites.byModule" = "由模块「{name}」决定";
@@ -1077,3 +1081,11 @@
 "sub.usingCache" = "正在使用上次成功更新的 {n} 条线路（{ago}）";
 "subEdit.manual" = "只手动更新";
 "subdel.title" = "删除订阅 {name}？";
+"upd.check" = "检查更新";
+"upd.checkFailed" = "检查更新失败";
+"upd.checking" = "正在检查…";
+"upd.newVersion" = "有新版本 {v}";
+"upd.rateLimited" = "GitHub 限流，稍后再试";
+"upd.title" = "版本";
+"upd.unreachable" = "连不上 GitHub";
+"upd.upToDate" = "已是最新";

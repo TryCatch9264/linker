@@ -34,7 +34,7 @@ enum Fixtures {
         let err = error.map { #", "last_error": "\#($0)""# } ?? ""
         let autoGroup = auto ? #"{"name": "Auto", "type": "url-test", "members": [\#(autoMembers)], "selected": "\#(lines[0])", "now": "\#(lines[0])"},"# : ""
         return decode("""
-        {"running": \(running), "mode": "\(mode)", "nodes": \(nodes), "accent": "mist"\(err),
+        {"version": "v0.8.0", "running": \(running), "mode": "\(mode)", "nodes": \(nodes), "accent": "mist"\(err),
          "groups": [
            {"name": "Proxy", "type": "select", "members": [\(members)], "selected": "\(lines[0])", "now": "\(lines[0])"},
            \(autoGroup)

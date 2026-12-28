@@ -10,6 +10,8 @@
 # TEAM      the Apple developer team ID (required)
 # BUILD     the build number, CFBundleVersion; default the UTC time,
 #           YYYYMMDDHHMM, so every upload is higher than the last
+# VERSION   Linker's version, such as v0.8.0; default from the git tag
+#           (git describe). The app's version is its numbers, 0.8.0
 # UPLOAD    0 archives and exports nothing (no upload); default 1
 # OUT       where the archive goes; default ios/build/testflight
 #
@@ -24,8 +26,7 @@
 # ASC_ISSUER_ID   the issuer ID (Users and Access > Integrations)
 # ASC_KEY_PATH    the AuthKey_<id>.p8 file; never commit it
 #
-# Nothing secret is printed. VERSION and MARKETING_VERSION are not changed:
-# the app's version comes from ios/project.yml.
+# Nothing secret is printed.
 set -eu
 
 : "${TEAM:?set TEAM to the Apple developer team ID (Membership details in the developer account)}"
@@ -34,6 +35,11 @@ UPLOAD=${UPLOAD:-1}
 
 cd "$(dirname "$0")/../.."
 root=$(pwd)
+# The same version as the desktop's (Makefile, VERSION and APP_VERSION): in
+# Linker itself, and as numbers for iOS and TestFlight.
+VERSION=${VERSION:-$(git describe --tags --always --dirty)}
+marketing=$(echo "$VERSION" | sed -nE 's/^v?([0-9]+\.[0-9]+\.[0-9]+).*/\1/p')
+[ -n "$marketing" ] || { echo "testflight: no version in '$VERSION': fetch the tags (git fetch --tags) or set VERSION=v0.8.0" >&2; exit 1; }
 OUT=${OUT:-$root/ios/build/testflight}
 archive="$OUT/Linker.xcarchive"
 
@@ -46,12 +52,12 @@ if [ -n "${ASC_KEY_ID:-}" ] || [ -n "${ASC_ISSUER_ID:-}" ] || [ -n "${ASC_KEY_PA
 	auth="-authenticationKeyPath $ASC_KEY_PATH -authenticationKeyID $ASC_KEY_ID -authenticationKeyIssuerID $ASC_ISSUER_ID"
 fi
 
-echo "testflight: team $TEAM, build $BUILD"
+echo "testflight: team $TEAM, Linker $VERSION, version $marketing, build $BUILD"
 rm -rf "$archive"
 mkdir -p "$OUT"
 
 # The Go core for devices (and the simulator), then the Xcode project.
-make ios-framework ios-project
+make VERSION="$VERSION" ios-framework ios-project
 
 # shellcheck disable=SC2086 # $auth is several arguments, or none
 xcodebuild \
@@ -63,6 +69,7 @@ xcodebuild \
 	-allowProvisioningUpdates $auth \
 	DEVELOPMENT_TEAM="$TEAM" \
 	CODE_SIGN_STYLE=Automatic \
+	MARKETING_VERSION="$marketing" \
 	CURRENT_PROJECT_VERSION="$BUILD" \
 	archive
 
@@ -72,6 +79,8 @@ app="$archive/Products/Applications/Linker.app"
 for bundle in "$app" "$app/PlugIns/LinkerTunnel.appex" "$app/PlugIns/LinkerWidgets.appex"; do
 	[ -d "$bundle" ] || { echo "testflight: missing $(basename "$bundle") in the archive" >&2; exit 1; }
 	[ -f "$bundle/PrivacyInfo.xcprivacy" ] || { echo "testflight: no PrivacyInfo.xcprivacy in $(basename "$bundle")" >&2; exit 1; }
+	v=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$bundle/Info.plist")
+	[ "$v" = "$marketing" ] || { echo "testflight: $(basename "$bundle") is version $v, not $marketing" >&2; exit 1; }
 	# Export compliance is answered per build in App Store Connect (ios/README.md):
 	# a declaration in the Info.plist without Apple's approved code is refused at upload.
 	if /usr/libexec/PlistBuddy -c 'Print :ITSAppUsesNonExemptEncryption' "$bundle/Info.plist" >/dev/null 2>&1; then
@@ -117,4 +126,4 @@ xcodebuild \
 	-exportOptionsPlist "$options" \
 	-allowProvisioningUpdates $auth
 
-echo "testflight: uploaded build $BUILD; it shows in App Store Connect > TestFlight once processed (about 10-30 minutes)"
+echo "testflight: uploaded $marketing, build $BUILD; it shows in App Store Connect > TestFlight once processed (about 10-30 minutes)"

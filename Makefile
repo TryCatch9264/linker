@@ -66,7 +66,7 @@ ios-project:
 ios-build: ios-project
 	cd ios && xcodebuild -project Linker.xcodeproj -scheme Linker -configuration Debug \
 		-sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
-		-derivedDataPath build CODE_SIGNING_ALLOWED=NO build
+		-derivedDataPath build CODE_SIGNING_ALLOWED=NO MARKETING_VERSION=$(APP_VERSION) build
 
 # Mac only: PNGs of every iOS screen from fixture data, light and dark, in
 # ios/build/screenshots (ios/scripts/screenshots.sh; CI uploads them).

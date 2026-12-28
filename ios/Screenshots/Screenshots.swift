@@ -26,7 +26,7 @@ final class Screenshots: XCTestCase {
     }
 
     private enum Fixture {
-        case connected, untested, off, alert, noLines, direct, global, switched, noAuto, longNames, testing
+        case connected, untested, off, alert, noLines, direct, global, switched, noAuto, longNames, testing, update
     }
 
     private func model(_ f: Fixture, tab: AppTab = .home) -> AppModel {
@@ -37,6 +37,11 @@ final class Screenshots: XCTestCase {
                          regions: Fixtures.regions, nodes: Fixtures.nodes, subscriptions: Fixtures.subscriptions, requests: Fixtures.requests,
                          sites: Fixtures.sites, rules: Fixtures.rules, modules: [], usage: Fixtures.usage,
                          usageSeries: Fixtures.usageSeries, tab: tab)
+        // A newer Linker is out: Settings' first row, and its tab's badge.
+        case .update:
+            m.useFixture(status: Fixtures.status(running: true), traffic: Fixtures.traffic(running: true), delays: Fixtures.delays,
+                         regions: Fixtures.regions, nodes: Fixtures.nodes, tab: tab,
+                         update: UpdateInfo(current: "v0.8.0", latest: "v0.9.0", newer: true, reminders: true))
         // A speed test under way: the first lines and the Auto group are
         // being measured (a spinner in place of their old results).
         case .testing:
@@ -155,6 +160,9 @@ final class Screenshots: XCTestCase {
         try await shoot("07-lines-add-auto", { _ in ContentView() }, model: { self.model(.noAuto, tab: .lines) })
         try await shoot("08-sites", { _ in ContentView() }, model: { self.model(.connected, tab: .sites) })
         try await shoot("09-settings", { _ in ContentView() }, model: { self.model(.connected, tab: .settings) })
+        try await shoot("09-settings-update", { _ in ContentView() }, model: { self.model(.update, tab: .settings) })
+        try await shoot("09-settings-about", size: CGSize(width: 393, height: 1900), { _ in ContentView() }, model: { self.model(.update, tab: .settings) })
+        try await shoot("09-settings-badge", { _ in ContentView() }, model: { self.model(.update, tab: .lines) })
         try await shoot("10-subscriptions", { _ in NavigationStack { SubscriptionsView() } }, model: { self.model(.connected) })
         try await shoot("11-requests", { _ in NavigationStack { RequestsView() } }, model: { self.model(.connected) })
         try await shoot("12-policy-groups", { _ in NavigationStack { PolicyGroupsView() } }, model: { self.model(.connected) })
@@ -191,6 +199,7 @@ final class Screenshots: XCTestCase {
         try await shoot("51-se-lines-ru", size: small, { _ in ContentView() }, model: { self.model(.connected, tab: .lines) })
         try await shoot("52-se-sites-ru", size: small, { _ in ContentView() }, model: { self.model(.connected, tab: .sites) })
         try await shoot("53-se-settings-ru", size: small, { _ in ContentView() }, model: { self.model(.connected, tab: .settings) })
+        try await shoot("53-se-settings-update-ru", size: CGSize(width: 375, height: 2000), { _ in ContentView() }, model: { self.model(.update, tab: .settings) })
         try await shoot("54-se-subscriptions-ru", size: small, { _ in NavigationStack { SubscriptionsView() } }, model: { self.model(.connected) })
         try await shoot("55-se-policy-groups-ru", size: small, { _ in NavigationStack { PolicyGroupsView() } }, model: { self.model(.connected) })
         try await shoot("56-se-data-usage-ru", size: small, { _ in NavigationStack { DataUsageView() } }, model: { self.model(.connected) })

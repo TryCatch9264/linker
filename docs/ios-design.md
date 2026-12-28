@@ -139,6 +139,10 @@ alerts and anything drawn before the accent is known.
   Block. A Packet Tunnel is not told which app made a connection, so on
   iPhone this page stands in for per-app choices, and says so. Temporary
   routes stay on the desktop.
+- **New version:** when Linker finds a newer release, Settings starts with a
+  row that opens TestFlight, and the Settings tab has a badge until Settings
+  was open. Nothing on Home. Settings > About has the version, Check for
+  updates and the desktop's switch to check automatically.
 - **Data usage** (Settings, and Home's total ›): the desktop's Data usage
   page with the same API (`GET /v1/stats`, `/v1/stats/series?by=line`):
   Today / 7 days / 30 days; three total tiles (the range, today or
