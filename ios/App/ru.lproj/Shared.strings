@@ -237,6 +237,7 @@
 "chg.site.final" = "Всё остальное: теперь {via}";
 "chg.site.list" = "Список правил {list}: теперь {via}";
 "chg.site.list_off" = "Список правил {list} выключен";
+"chg.stats.sites_clear" = "История сайтов очищена";
 "chg.sub.added" = "Подписка {name} добавлена";
 "chg.sub.added_nodes" = "Подписка {name} добавлена: {count, plural, one {# сервер} few {# сервера} many {# серверов} other {# сервера}}";
 "chg.sub.changed" = "Подписка {name} сохранена";
@@ -573,9 +574,13 @@
 "phone.addLinesHint" = "Добавьте серверы на странице «Серверы».";
 "phone.appVersion" = "Версия приложения";
 "phone.autoAdded" = "Добавлено. Нажмите, чтобы использовать самый быстрый сервер";
+"phone.bySite" = "По сайтам";
 "phone.cameraOff" = "Нет доступа к камере";
 "phone.cameraOffBody" = "Чтобы сканировать QR-коды, разрешите Linker доступ к камере в Настройках.";
 "phone.cancel" = "Отмена";
+"phone.clear" = "Очистить";
+"phone.clearSites" = "Очистить историю сайтов";
+"phone.clearSitesBody" = "Удалить за все дни сведения о том, какие сайты расходовали трафик? Общий трафик и трафик по серверам останутся.";
 "phone.clipboardEmpty" = "В буфере обмена нет текста.";
 "phone.coreVersion" = "Ядро Linker";
 "phone.filter" = "Фильтр";
@@ -585,6 +590,7 @@
 "phone.lineCount" = "Серверы";
 "phone.modNone" = "Модулей нет. Добавьте их в Linker на компьютере.";
 "phone.noCamera" = "Камера недоступна";
+"phone.noName" = "Адреса без имени";
 "phone.ok" = "ОК";
 "phone.openSettings" = "Открыть Настройки";
 "phone.paste" = "Вставить";

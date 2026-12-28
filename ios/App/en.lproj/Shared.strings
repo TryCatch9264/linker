@@ -237,6 +237,7 @@
 "chg.site.final" = "Everything else now goes through {via}";
 "chg.site.list" = "Rule list {list} now goes through {via}";
 "chg.site.list_off" = "Rule list {list} is off";
+"chg.stats.sites_clear" = "Site history cleared";
 "chg.sub.added" = "Subscription {name} added";
 "chg.sub.added_nodes" = "Subscription {name} added with {count, plural, one {# line} other {# lines}}";
 "chg.sub.changed" = "Subscription {name} saved";
@@ -573,9 +574,13 @@
 "phone.addLinesHint" = "Add lines on the Lines page.";
 "phone.appVersion" = "App version";
 "phone.autoAdded" = "Added. Tap it to use the fastest line";
+"phone.bySite" = "By site";
 "phone.cameraOff" = "Camera access is off";
 "phone.cameraOffBody" = "Allow Linker to use the camera in Settings to scan QR codes.";
 "phone.cancel" = "Cancel";
+"phone.clear" = "Clear";
+"phone.clearSites" = "Clear site history";
+"phone.clearSitesBody" = "Forget which sites used data, on every day? The totals and the data by line stay.";
 "phone.clipboardEmpty" = "The clipboard has no text.";
 "phone.coreVersion" = "Linker core";
 "phone.filter" = "Filter";
@@ -585,6 +590,7 @@
 "phone.lineCount" = "Lines";
 "phone.modNone" = "No modules. Add them in Linker on your computer.";
 "phone.noCamera" = "No camera available";
+"phone.noName" = "Addresses without a name";
 "phone.ok" = "OK";
 "phone.openSettings" = "Open Settings";
 "phone.paste" = "Paste";

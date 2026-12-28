@@ -473,6 +473,7 @@
     <string name="chg_app_block_clear">已不再阻止任何應用程式在 Linker 關閉時連網</string>
     <string name="chg_conn_closed">已關閉連線</string>
     <string name="chg_conn_closed_all">已關閉全部連線</string>
+    <string name="chg_stats_sites_clear">網站記錄已清除</string>
     <string name="chg_core_started">Linker 已開啟，位址 %1$s</string>
     <string name="chg_core_started_proxy">Linker 已開啟，位址 %1$s，已設定系統代理</string>
     <string name="chg_core_stopped">Linker 已關閉</string>
