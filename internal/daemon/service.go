@@ -1911,6 +1911,11 @@ func (s *Service) PutProfile(req api.Profile) (api.Change, error) {
 	if err := s.keepSecrets(p, kept); err != nil {
 		return api.Change{}, err
 	}
+	// A chain the save adds or renames cannot take a line's or group's
+	// name (a restore keeps what the backup had: it is not checked).
+	if err := s.chainNamesFree(p); err != nil {
+		return api.Change{}, err
+	}
 	return s.applyConfig(p, req.DryRun, sum(api.SumProfileReplaced, "profile replaced"), "before profile replacement")
 }
 
@@ -1929,6 +1934,9 @@ func (s *Service) CheckProfile(yamlText string) (api.Change, error) {
 			return api.Change{}, err
 		}
 		if err := s.keepSecrets(p, kept); err != nil {
+			return api.Change{}, err
+		}
+		if err := s.chainNamesFree(p); err != nil {
 			return api.Change{}, err
 		}
 	}

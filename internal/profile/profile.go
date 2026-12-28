@@ -617,6 +617,9 @@ type GoneRef struct {
 	Line string `json:"line,omitempty"`
 	// Policy is the line or group that is gone.
 	Policy string `json:"policy"`
+	// Loop is the loop of a "cycle" reference, starting and ending at its
+	// smallest name (CanonicalCycle); Name says it as text.
+	Loop []string `json:"loop,omitempty"`
 	// Why is ChainWhyWireGuard for a chain whose exit is a WireGuard
 	// line: it is there, but cannot be chained.
 	Why string `json:"why,omitempty"`
@@ -1190,7 +1193,11 @@ func (p *Profile) ResolveWith(subs SubscriptionNodes, countryOf CountryOf) (*Res
 		// Through something gone now: the profile loads (a subscription
 		// update never breaks it), with a warning; a write that brings
 		// such a loop in is refused, as a new gone reference is.
-		r.Gone = append(r.Gone, GoneRef{Where: "cycle", Name: err.Error()})
+		var ce *CycleError
+		if errors.As(err, &ce) {
+			loop := CanonicalCycle(ce.Loop)
+			r.Gone = append(r.Gone, GoneRef{Where: "cycle", Name: CycleText(loop), Loop: loop})
+		}
 	}
 	fallback := r.goneFallback()
 	if p.Global != "" {
@@ -1388,11 +1395,45 @@ func checkWrittenCycles(p *Profile, r *Resolved) error {
 	for _, c := range r.ChainStates {
 		via[c.Line] = c.Entry
 	}
-	return checkCycles(groups, via)
+	// Searched from each name in order, so the loop found does not depend
+	// on the order of groups (removing an unrelated one finds the same).
+	next := map[string][]string{}
+	for _, g := range groups {
+		next[g.Name] = g.Members
+	}
+	for n, v := range via {
+		next[n] = []string{v}
+	}
+	return findCycle(slices.Sorted(maps.Keys(next)), next)
 }
 
 // ErrCycle: groups or proxy chains (via) refer to each other in a loop.
 var ErrCycle = errors.New("cycle")
+
+// CycleError is a loop found (errors.Is ErrCycle): Loop ends with the name
+// it starts with.
+type CycleError struct{ Loop []string }
+
+func (e *CycleError) Error() string { return CycleText(e.Loop) }
+func (e *CycleError) Unwrap() error { return ErrCycle }
+
+// CycleText says loop: "cycle: A -> B -> A".
+func CycleText(loop []string) string {
+	return ErrCycle.Error() + ": " + strings.Join(loop, " -> ")
+}
+
+// CanonicalCycle is loop (ending with the name it starts with) started at
+// its smallest name: the same loop is written the same way wherever a
+// search found it.
+func CanonicalCycle(loop []string) []string {
+	if len(loop) < 2 {
+		return loop
+	}
+	ring := loop[:len(loop)-1]
+	i := slices.Index(ring, slices.Min(ring))
+	out := append(slices.Clone(ring[i:]), ring[:i]...)
+	return append(out, out[0])
+}
 
 func findCycle(order []string, next map[string][]string) error {
 	state := map[string]int{} // 0 new, 1 visiting, 2 done
@@ -1400,8 +1441,8 @@ func findCycle(order []string, next map[string][]string) error {
 	visit = func(name string, path []string) error {
 		switch state[name] {
 		case 1:
-			loop := append(path[slices.Index(path, name):], name)
-			return fmt.Errorf("%w: %s", ErrCycle, strings.Join(loop, " -> "))
+			loop := append(slices.Clone(path[slices.Index(path, name):]), name)
+			return &CycleError{Loop: loop}
 		case 2:
 			return nil
 		}

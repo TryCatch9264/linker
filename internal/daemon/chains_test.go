@@ -335,3 +335,53 @@ func TestChainLoopThroughGoneRefused(t *testing.T) {
 		t.Fatalf("loop through a gone line written: %v\n%s", err, y)
 	}
 }
+
+// A profile save cannot give a chain a line's name either.
+func TestPutProfileChainNames(t *testing.T) {
+	s, _ := chainService(t)
+	cur := s.GetProfile(true)
+	y := strings.Replace(cur.YAML, "rules:\n", "chains:\n    - {name: JP-1, entry: Home, exit: HK-1}\nrules:\n", 1)
+	_, err := s.PutProfile(api.Profile{YAML: y, Revision: cur.Revision})
+	var e *api.Error
+	if !errors.As(err, &e) || e.ReasonCode != api.ReasonChainExists {
+		t.Fatalf("save with a chain named like a line: %v", err)
+	}
+	if _, err := s.CheckProfile(y); err == nil {
+		t.Fatal("check accepted it")
+	}
+}
+
+// A loop through a gone line that the profile has is the same loop
+// whatever else changes: an unrelated group goes, the group in it is
+// renamed.
+func TestChainLoopWarningStable(t *testing.T) {
+	s, serve := chainService(t)
+	cur := s.GetProfile(true)
+	y := strings.Replace(cur.YAML, "groups:\n", "groups:\n    - {name: G, type: select, proxies: [JP-1, Home]}\n    - {name: Pick, type: select, proxies: [Home, JP-1]}\n", 1)
+	y = strings.Replace(y, "rules:\n", "via:\n    JP-1: G\nrules:\n", 1)
+	if _, err := s.PutProfile(api.Profile{YAML: y, Revision: cur.Revision}); err == nil {
+		t.Fatal("a real loop was written")
+	}
+	// It is in the profile already (written before JP-1 came back, by
+	// hand): drop JP-1, write it, then change other things.
+	serve("HK-1")
+	cur = s.GetProfile(true)
+	y = strings.Replace(cur.YAML, "groups:\n", "groups:\n    - {name: G, type: select, proxies: [JP-1, Home]}\n    - {name: Pick, type: select, proxies: [Home, JP-1]}\n", 1)
+	y = strings.Replace(y, "rules:\n", "via:\n    JP-1: G\nrules:\n", 1)
+	s.mu.Lock()
+	p, err := profile.Parse([]byte(y))
+	if err == nil {
+		s.prof = p // as a hand edit loaded from disk would be
+	}
+	s.mu.Unlock()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.RemoveGroup(api.GroupRemove{Name: "Pick"}); err != nil {
+		t.Fatalf("remove an unrelated group: %v", err)
+	}
+	g := profile.Group{Name: "G2", Type: profile.GroupSelect, Proxies: []string{"JP-1", "Home"}}
+	if _, err := s.SetGroup(api.GroupSet{OldName: "G", Group: g}); err != nil {
+		t.Fatalf("rename the group in the loop: %v", err)
+	}
+}
