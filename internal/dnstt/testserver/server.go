@@ -702,8 +702,9 @@ func Run(privkey []byte, domain dns.Name, upstream string, dnsConn net.PacketCon
 		}
 	}()
 
+	// recvLoop, the only sender, closes ch when it returns (Linker: not
+	// Run, which may return while recvLoop is still sending).
 	ch := make(chan *record, 100)
-	defer close(ch)
 
 	// We could run multiple copies of sendLoop; that would allow more time
 	// for each response to collect downstream data before being evicted by
@@ -718,6 +719,7 @@ func Run(privkey []byte, domain dns.Name, upstream string, dnsConn net.PacketCon
 
 	go func() {
 		defer done()
+		defer close(ch)
 		err := recvLoop(domain, dnsConn, ttConn, ch)
 		if err != nil {
 			log.Printf("recvLoop: %v", err)
