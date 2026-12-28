@@ -1850,6 +1850,14 @@ func init() {
 			Human: humanUsageSeries,
 		},
 		{
+			Noun: "stats", Verb: "clear-sites", DryRun: true,
+			Summary: "forget which sites used data, on every day, and save at once; the totals and the data by line stay (only Linker for iPhone keeps sites)",
+			Run: func(ctx context.Context, e *Env) (any, error) {
+				return do[api.Change](ctx, e, http.MethodPost, "/v1/stats/sites/clear", api.ClearSites{DryRun: dry(e)})
+			},
+			Human: humanChange,
+		},
+		{
 			Noun: "stats", Verb: "show", Summary: "data used per day and month, by app and by line (kept 90 days in stats.json)",
 			Aliases: []string{"usage show"},
 			Flags:   []FlagSpec{{Name: "days", Kind: KindInt, Default: "7", Usage: "how many recent days (up to 90)"}},

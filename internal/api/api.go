@@ -1006,6 +1006,9 @@ type Request struct {
 	core.Connection
 	// App is the display name of Process, e.g. "Google Chrome".
 	App string `json:"app,omitempty"`
+	// Site is the registrable domain of Host (public suffix list), e.g.
+	// "youtube.com" for "www.youtube.com"; empty for an address.
+	Site string `json:"site,omitempty"`
 	// Via is where the connection went: direct, proxy or reject (from the
 	// last hop of Chain).
 	Via    string `json:"via,omitempty"`
@@ -1092,12 +1095,12 @@ type UsageDay struct {
 	Devices []UsageItem `json:"devices"`
 }
 
-// UsageSeries is GET /v1/stats/series: data used over time by app, line
-// or device, for today (hourly), the last 7 or 30 days (daily). Items are
+// UsageSeries is GET /v1/stats/series: data used over time by app, line,
+// device or (iPhone) site, for today (hourly), the last 7 or 30 days (daily). Items are
 // the largest first, each with its own curve; the rest are one item
 // "Other" (Other true), always last.
 type UsageSeries struct {
-	By    string `json:"by"`    // app, line or device
+	By    string `json:"by"`    // app, line, device or site
 	Range string `json:"range"` // today, 7d or 30d
 	// Buckets are local hours (2006-01-02T15) for today, dates otherwise.
 	Buckets []string          `json:"buckets"`
@@ -1107,13 +1110,19 @@ type UsageSeries struct {
 	Items   []UsageSeriesItem `json:"items"`
 }
 
+// ClearSites is POST /v1/stats/sites/clear: forget the sites in the data
+// usage (only Linker for iPhone keeps any).
+type ClearSites struct {
+	DryRun bool `json:"dry_run,omitempty"`
+}
+
 // UsagePoint is the bytes of one bucket.
 type UsagePoint struct {
 	Up   int64 `json:"up"`
 	Down int64 `json:"down"`
 }
 
-// UsageSeriesItem is one app, line or device: its total and its curve
+// UsageSeriesItem is one app, line, device or site: its total and its curve
 // (one point per bucket). Label is a device's name as the Devices page
 // shows it.
 type UsageSeriesItem struct {
@@ -1123,6 +1132,10 @@ type UsageSeriesItem struct {
 	Down   int64        `json:"down"`
 	Series []UsagePoint `json:"series"`
 	Other  bool         `json:"other,omitempty"`
+	// Lines is, by site only, the same bytes by the line that carried them
+	// (a node name or DIRECT), largest first. A site named "" is the
+	// connections to an address without a name.
+	Lines []UsageItem `json:"lines,omitempty"`
 }
 
 // UsageItem is the bytes one app or line moved.

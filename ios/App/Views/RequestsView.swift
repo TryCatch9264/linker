@@ -2,7 +2,8 @@ import SwiftUI
 
 /// Requests (Settings > Advanced): open connections and the recent closed ones, with search and
 /// filters as on the desktop (web/src/pages/Requests.tsx). iOS does not say
-/// which app made a connection, so there is no app filter.
+/// which app made a connection, so requests group by site instead of by app:
+/// a site opens its own requests.
 struct RequestsView: View {
     @EnvironmentObject private var model: AppModel
     // Remembered on this device, as on the desktop.
@@ -10,6 +11,9 @@ struct RequestsView: View {
     @AppStorage("linker.req.state") private var state = "all"
     @AppStorage("linker.req.line") private var line = "all"
     @AppStorage("linker.req.rule") private var rule = "all"
+    @AppStorage("linker.req.view") private var view = "list" // list | sites
+    /// One site's requests, opened from By site ("" is addresses).
+    @State private var site: String?
     @State private var selected: RequestEntry?
 
     private var all: [RequestEntry] { model.requests }
@@ -24,6 +28,7 @@ struct RequestsView: View {
 
     private func keep(_ r: RequestEntry, skip: String) -> Bool {
         (skip == "state" || state == "all" || r.state == state)
+            && (site == nil || view == "sites" || (r.site ?? "") == site)
             && (skip == "line" || line == "all" || r.line == line)
             && (skip == "rule" || rule == "all" || r.rule == rule)
     }
@@ -48,8 +53,33 @@ struct RequestsView: View {
         List {
             if filtering || !all.isEmpty {
                 Section {
-                    stateFilter
-                        .listRowInsets(EdgeInsets(top: Space.s, leading: Space.l, bottom: Space.s, trailing: Space.l))
+                    VStack(spacing: Space.s) {
+                        LinkerSegmented(options: [
+                            SegmentOption(value: "list", label: Words.ui("req.viewList")),
+                            SegmentOption(value: "sites", label: Words.ui("phone.bySite")),
+                        ], selection: view) {
+                            view = $0
+                            site = nil
+                        }
+                        stateFilter
+                    }
+                    .listRowInsets(EdgeInsets(top: Space.s, leading: Space.l, bottom: Space.s, trailing: Space.l))
+                    if view == "list", let site {
+                        HStack {
+                            Text(site.isEmpty ? Words.ui("phone.noName") : site)
+                                .font(.lkBodyEmphasis)
+                                .foregroundStyle(Palette.fg)
+                                .lineLimit(1)
+                                .truncationMode(.middle)
+                            Spacer()
+                            // Back to By site, where it was opened.
+                            Button(Words.ui("stats.showAll")) {
+                                self.site = nil
+                                view = "sites"
+                            }
+                            .font(.footnote.weight(.medium))
+                        }
+                    }
                 } footer: {
                     if filtering {
                         HStack {
@@ -64,13 +94,25 @@ struct RequestsView: View {
                 .panelRows()
             }
             Section {
-                ForEach(shown) { r in
-                    Button {
-                        selected = r
-                    } label: {
-                        RequestRow(r: r)
+                if view == "sites" {
+                    ForEach(RequestSite.group(shown)) { s in
+                        Button {
+                            site = s.site
+                            view = "list"
+                        } label: {
+                            SiteRow(s: s, names: model.status?.nicknames)
+                        }
+                        .buttonStyle(.plain)
                     }
-                    .buttonStyle(.plain)
+                } else {
+                    ForEach(shown) { r in
+                        Button {
+                            selected = r
+                        } label: {
+                            RequestRow(r: r)
+                        }
+                        .buttonStyle(.plain)
+                    }
                 }
             }
             .panelRows()
@@ -160,6 +202,51 @@ private struct FilterPicker: View {
             }
         }
         .pickerStyle(.menu)
+    }
+}
+
+/// One site: its open connections and requests, its data, and how much of
+/// it went through which line.
+private struct SiteRow: View {
+    let s: RequestSite
+    let names: [String: String]?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            HStack(spacing: Space.s) {
+                Text(s.site.isEmpty ? Words.ui("phone.noName") : s.site)
+                    .font(.lkBodyEmphasis)
+                    .foregroundStyle(Palette.fg)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                Spacer(minLength: Space.xs)
+                Text(formatBytes(s.bytes))
+                    .font(.lkNumber(.caption))
+                    .foregroundStyle(Palette.fg)
+                Image(systemName: "chevron.forward")
+                    .font(.caption2.weight(.semibold))
+                    .foregroundStyle(Palette.soft)
+                    .accessibilityHidden(true)
+            }
+            HStack(spacing: 6) {
+                if s.active > 0 {
+                    Circle().fill(Palette.good).frame(width: 7, height: 7).accessibilityHidden(true)
+                }
+                Text(Words.ui("req.appCounts", ["open": String(s.active), "n": String(s.requests)]))
+                    .lineLimit(1)
+            }
+            .font(.lkCaption)
+            .foregroundStyle(Palette.muted)
+            if !s.lines.isEmpty {
+                Text(lineShares(s.lines, names: names))
+                    .font(.lkCaption)
+                    .foregroundStyle(Palette.muted)
+                    .lineLimit(2)
+            }
+        }
+        .padding(.vertical, 2)
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
     }
 }
 

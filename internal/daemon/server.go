@@ -674,6 +674,13 @@ func routes(s *Service) http.Handler {
 	})
 	h("GET /v1/stats", func(r *http.Request) (any, error) { return s.Usage(r.URL.Query()) })
 	h("GET /v1/stats/series", func(r *http.Request) (any, error) { return s.UsageSeries(r.URL.Query()) })
+	h("POST /v1/stats/sites/clear", func(r *http.Request) (any, error) {
+		var req api.ClearSites
+		if err := decode(r, &req); err != nil {
+			return nil, err
+		}
+		return s.ClearSites(req)
+	})
 	h("GET /v1/network", func(r *http.Request) (any, error) { return s.NetworkInfo(), nil })
 	h("POST /v1/network/policies", func(r *http.Request) (any, error) {
 		var req api.NetworkPolicyRequest
