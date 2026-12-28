@@ -1,6 +1,7 @@
 import SwiftUI
 
-/// Settings: lines and rules, import, appearance, and about.
+/// Settings: subscriptions first, as on Android; then appearance, the
+/// guide, the kill switch, the Advanced pages and about.
 struct SettingsView: View {
     @EnvironmentObject private var model: AppModel
     @AppStorage(OnboardingView.key) private var guide = ""
@@ -11,6 +12,16 @@ struct SettingsView: View {
     var body: some View {
         NavigationStack {
             Form {
+                // What people come back for: update, add, see what is left.
+                Section {
+                    NavigationLink {
+                        SubscriptionsView()
+                    } label: {
+                        subscriptionsLabel
+                    }
+                }
+                .panelRows()
+
                 Section {
                     LinkerSegmented(
                         options: ThemeChoice.allCases.map { SegmentOption(value: $0.rawValue, label: $0.name) },
@@ -92,11 +103,6 @@ struct SettingsView: View {
 
                 // The desktop's Advanced pages (ui-standard.md §5.2, §5.5).
                 Section {
-                    NavigationLink {
-                        SubscriptionsView()
-                    } label: {
-                        subscriptionsLabel
-                    }
                     NavigationLink {
                         RequestsView()
                     } label: {

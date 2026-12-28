@@ -672,8 +672,8 @@ same and nothing is hidden except Fastest lines rows.
 - **Requests:** rows as on desktop, filters as a segmented All / Open /
   Ended / Failed plus search; details in a sheet.
 - **Settings:** grouped rows, same groups and order as desktop where the
-  setting exists on the phone, then an Advanced group with Subscriptions,
-  Requests, Policy groups, Rules, Modules.
+  setting exists on the phone, with Subscriptions first, then an Advanced
+  group with Requests, Policy groups, Rules, Modules.
 
 ---
 
