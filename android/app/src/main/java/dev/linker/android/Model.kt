@@ -301,8 +301,42 @@ data class Request(
     val line: String? get() = chain.lastOrNull()?.takeIf { it != "DIRECT" && via != "direct" }
 
     /** The Android package it came from, when Linker knows it. */
-    val pkg: String? get() = listOfNotNull(process, app).firstOrNull { it.contains('.') && !it.contains('/') }
+    val pkg: String? get() = packageOf(process, app)
+
+    /** The app By app counts it under ([RequestApp.key]). */
+    val appKey: String get() = app ?: process ?: ""
 }
+
+/** One app's share of the requests (GET /v1/requests/apps); [key] is "" when the app is unknown. */
+data class RequestApp(
+    val app: String?,
+    val process: String?,
+    val active: Int,
+    val requests: Int,
+    val upBps: Long,
+    val downBps: Long,
+    val bytes: Long,
+) {
+    /** What the daemon sums by: see [Request.appKey]. */
+    val key: String get() = app ?: process ?: ""
+
+    val pkg: String? get() = packageOf(process, app)
+}
+
+fun parseRequestApps(o: JSONObject): List<RequestApp> = o.optJSONArray("apps").objects().map {
+    RequestApp(
+        app = it.optString("app").ifEmpty { null },
+        process = it.optString("process").ifEmpty { null },
+        active = it.optInt("active"),
+        requests = it.optInt("requests"),
+        upBps = it.optLong("up_bps"),
+        downBps = it.optLong("down_bps"),
+        bytes = it.optLong("upload") + it.optLong("download"),
+    )
+}
+
+private fun packageOf(process: String?, app: String?): String? =
+    listOfNotNull(process, app).firstOrNull { it.contains('.') && !it.contains('/') }
 
 fun parseRequests(o: JSONObject): List<Request> = o.optJSONArray("requests").objects().map {
     Request(
