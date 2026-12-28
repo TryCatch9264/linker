@@ -1091,6 +1091,15 @@ fi
 # other runs must not see that row.
 step "update check"
 night_shot() { night yes; shot "$1"; night no; }
+# Scrolls Settings down to the check and its switch in About. A theme change
+# recreates the screen and moves it, so this runs again after each one.
+update_rows() {
+	for _ in 1 2 3 4 5 6 7 8 9 10; do
+		python3 "$HERE/ui.py" has "Check for new versions automatically" && return 0
+		adb shell input swipe 540 1600 540 1200 300; sleep 1
+	done
+	return 1
+}
 adb shell am force-stop $PKG; sleep 3
 adb exec-in "run-as $PKG sh -c 'cat > files/update-feed'" <<FEED
 9.0.0 http://10.0.2.2:18080/gh/releases/latest
@@ -1100,18 +1109,18 @@ if wait_has Settings 20 && python3 "$HERE/ui.py" tap Settings && wait_has "New v
 	ok "update: Settings offers the newer version"
 	shot 21-update
 	night_shot 21-update-dark
-	for _ in 1 2 3 4 5 6 7 8 9 10; do
-		python3 "$HERE/ui.py" has "Check for new versions automatically" && break
-		adb shell input swipe 540 1600 540 900 300; sleep 1
-	done
+	update_rows || bad "about: no switch for the update check"
 	python3 "$HERE/ui.py" has "Linker v$(adb shell dumpsys package $PKG | sed -n 's/.*versionName=//p' | head -n 1 | tr -d '\r')" && ok "about: the app's own version" || bad "about: the app's own version is missing"
 	shot 21-update-about
-	night_shot 21-update-about-dark
+	night yes; update_rows; shot 21-update-about-dark; night no
+	update_rows
 	asked=$(grep -c matching-refs "$T/http.log")
-	python3 "$HERE/ui.py" tap "Check for updates" && sleep 4
+	python3 "$HERE/ui.py" tap "Check for updates" || bad "about: Check for updates is not on the screen"
+	sleep 4
 	[ "$(grep -c matching-refs "$T/http.log")" -gt "$asked" ] && ok "update: Check for updates asks again" || bad "update: Check for updates does not ask"
 	# Off: opening the app again asks nothing by itself.
-	python3 "$HERE/ui.py" tap "Check for new versions automatically" && sleep 2
+	python3 "$HERE/ui.py" tap "Check for new versions automatically" || bad "about: the update check's switch is not on the screen"
+	sleep 2
 	asked=$(grep -c matching-refs "$T/http.log")
 	adb shell am force-stop $PKG; sleep 3
 	timeout 30 adb shell am start -W -n $PKG/.MainActivity > /dev/null
