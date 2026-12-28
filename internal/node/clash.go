@@ -238,7 +238,13 @@ func FromClash(p ClashProxy) (*Node, error) {
 		return nil, fmt.Errorf("clash proxy %q: unsupported type %q", n.Name, typ)
 	}
 
-	switch network := p.str("network"); network {
+	network := p.str("network")
+	if n.Type == TypeMieru {
+		// mieru carries itself over TCP or UDP (its transport): a stray
+		// network is not one of its options.
+		network = ""
+	}
+	switch network {
 	case "", "tcp":
 	case "ws":
 		ws := p.sub("ws-opts")

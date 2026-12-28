@@ -494,6 +494,11 @@ func (c *compiler) run() (*Result, error) {
 		} else if c.opt.NoMieru && n.Type == node.TypeMieru {
 			c.warn("node %q: the Linker Helper does not run mieru lines (update it); the line refuses connections until then", n.Name)
 			nc, blocked = &NodeObjects{Outbounds: []obj{{"type": "block", "tag": n.Name}}}, true
+		} else if _, err := node.MieruServer(n.Server); n.Type == node.TypeMieru && err != nil {
+			// mieru refuses such a server, and with it the whole
+			// configuration: this line alone refuses connections.
+			c.warn("node %q: mieru %v; the line refuses connections", n.Name, err)
+			nc, blocked = &NodeObjects{Outbounds: []obj{{"type": "block", "tag": n.Name}}}, true
 		} else if c.opt.Platform == PlatformIOS && mieruUDP(n) {
 			// mieru remembers every UDP packet it receives for up to six
 			// minutes (its replay check, which Linker cannot bound): a
@@ -2217,6 +2222,10 @@ func Outbound(n node.Node) (obj, error) {
 	case node.TypeMieru:
 		// The embedded core runs mieru's client (core.TypeMieru).
 		o["type"] = core.TypeMieru
+		// An internationalized name goes to mieru in its ASCII form.
+		if server, err := node.MieruServer(n.Server); err == nil {
+			o["server"] = server
+		}
 		o["username"], o["password"] = n.Username, n.Password
 		if len(n.Ports) > 0 {
 			o["server_ports"] = mieruPorts(n.Ports)
@@ -2309,7 +2318,8 @@ func Outbound(n node.Node) (obj, error) {
 	if n.TLS != nil && n.TLS.Enabled && node.TakesTLS(n.Type) {
 		o["tls"] = tlsOptions(n)
 	}
-	if n.Transport != nil {
+	// mieru has its own "transport" (TCP or UDP) and no other.
+	if n.Transport != nil && n.Type != node.TypeMieru {
 		t, err := transportOptions(n)
 		if err != nil {
 			return nil, err

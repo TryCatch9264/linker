@@ -137,11 +137,12 @@ func TestMierusLink(t *testing.T) {
 	}
 
 	for name, bad := range map[string]string{
-		"no password":    "mierus://alice@h?profile=x&port=1&protocol=TCP",
-		"no port":        "mierus://alice:p@h?profile=x",
-		"unpaired port":  "mierus://alice:p@h?profile=x&port=1&port=2&protocol=TCP",
-		"both protocols": "mierus://alice:p@h?profile=x&port=1&protocol=TCP&port=2&protocol=UDP",
-		"bad mtu":        "mierus://alice:p@h?profile=x&port=1&protocol=TCP&mtu=9000",
+		"no password":   "mierus://alice@h?profile=x&port=1&protocol=TCP",
+		"no port":       "mierus://alice:p@h?profile=x",
+		"unpaired port": "mierus://alice:p@h?profile=x&port=1&port=2&protocol=TCP",
+		"bad protocol":  "mierus://alice:p@h?profile=x&port=1&protocol=QUIC",
+		"bad server":    "mierus://alice:p@1.2.3.4.5?profile=x&port=1&protocol=TCP",
+		"bad mtu":       "mierus://alice:p@h?profile=x&port=1&protocol=TCP&mtu=9000",
 	} {
 		if _, err := ParseURI(bad); err == nil {
 			t.Errorf("%s: accepted", name)
@@ -245,5 +246,91 @@ func TestMieruSecrets(t *testing.T) {
 	}
 	if p := n.WithPlaceholders(); p.Password == "hunter2" || p.Password == "" {
 		t.Fatalf("placeholder %q", p.Password)
+	}
+}
+
+// mieru's documented simple link has ports over TCP and over UDP: Linker
+// makes a line of each (a line has one transport). A single link takes
+// the first, TCP; a subscription or pasted list takes both.
+func TestMierusLinkBothTransports(t *testing.T) {
+	link := "mierus://baozi:manlianpenfen@1.2.3.4?handshake-mode=HANDSHAKE_NO_WAIT&mtu=1400&multiplexing=MULTIPLEXING_HIGH" +
+		"&port=6666&port=9998-9999&port=6489&port=4896-4897&profile=default&protocol=TCP&protocol=TCP&protocol=UDP&protocol=UDP"
+	ns, err := ParseMierus(link)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []Node{
+		{Name: "default TCP", Type: TypeMieru, Server: "1.2.3.4", Port: 6666, Ports: []string{"9998-9999"}, Username: "baozi", Password: "manlianpenfen",
+			Mieru: &Mieru{Multiplexing: "MULTIPLEXING_HIGH", HandshakeMode: "HANDSHAKE_NO_WAIT", MTU: 1400}},
+		{Name: "default UDP", Type: TypeMieru, Server: "1.2.3.4", Port: 6489, Ports: []string{"4896-4897"}, Username: "baozi", Password: "manlianpenfen",
+			Mieru: &Mieru{Transport: "UDP", Multiplexing: "MULTIPLEXING_HIGH", HandshakeMode: "HANDSHAKE_NO_WAIT", MTU: 1400}},
+	}
+	if !reflect.DeepEqual(ns, want) {
+		t.Fatalf("got  %+v\nwant %+v", ns, want)
+	}
+	n, err := ParseURI(link)
+	if err != nil || !reflect.DeepEqual(*n, want[0]) {
+		t.Fatalf("one link: %+v, %v", n, err)
+	}
+	res, err := ParseSubscription([]byte(link + "\n"))
+	if err != nil || len(res.Skipped) > 0 || !reflect.DeepEqual(res.Nodes, want) {
+		t.Fatalf("list: %+v, %v", res, err)
+	}
+	// Without a profile name, each is named by its server and port.
+	ns, err = ParseMierus("mierus://u:p@h.example?port=1&protocol=TCP&port=2&protocol=UDP")
+	if err != nil || ns[0].Name != "h.example:1 TCP" || ns[1].Name != "h.example:2 UDP" {
+		t.Fatalf("unnamed: %+v, %v", ns, err)
+	}
+}
+
+// mieru takes an IP address or an ASCII domain name, and refuses the
+// core's whole configuration for anything else: Linker checks it first,
+// and turns an internationalized name into its punycode form.
+func TestMieruServer(t *testing.T) {
+	for in, want := range map[string]string{
+		"m.example.com":  "m.example.com",
+		"m.example.com.": "m.example.com",
+		"203.0.113.1":    "203.0.113.1",
+		"2001:db8::1":    "2001:db8::1",
+		"сервер.рф":      "xn--b1afb6bcb.xn--p1ai",
+		"Ünï.example":    "xn--n-nga1b.example",
+		"_srv.example":   "_srv.example",
+	} {
+		if got, err := MieruServer(in); err != nil || got != want {
+			t.Errorf("MieruServer(%q) = %q, %v; want %q", in, got, err, want)
+		}
+	}
+	for _, bad := range []string{"", "1.2.3.4.5", "fe80::1%en0", "a b.example", "-a.example", "a..example", "a/b.example", strings.Repeat("a", 64) + ".example"} {
+		if got, err := MieruServer(bad); err == nil {
+			t.Errorf("MieruServer(%q) = %q, accepted", bad, got)
+		}
+		n := Node{Name: "M", Type: TypeMieru, Server: bad, Port: 1, Username: "u", Password: "p"}
+		if bad != "" && n.Validate() == nil {
+			t.Errorf("Validate accepted server %q", bad)
+		}
+	}
+	n := Node{Name: "M", Type: TypeMieru, Server: "сервер.рф", Port: 1, Username: "u", Password: "p"}
+	if err := n.Validate(); err != nil {
+		t.Fatalf("IDN server refused: %v", err)
+	}
+}
+
+// A Clash mieru proxy with a network (ws, from a template) imports as
+// mieru over its own transport; a ws transport set by hand is refused.
+func TestMieruClashNetwork(t *testing.T) {
+	var p ClashProxy
+	if err := yaml.Unmarshal([]byte(`{name: M, type: mieru, server: m.example.com, port: 1, username: u, password: p, transport: TCP, network: ws, ws-opts: {path: /x}}`), &p); err != nil {
+		t.Fatal(err)
+	}
+	n, err := FromClash(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n.Transport != nil {
+		t.Fatalf("transport %+v", n.Transport)
+	}
+	n.Transport = &Transport{Type: "ws"}
+	if n.Validate() == nil {
+		t.Fatal("a ws transport on a mieru line was accepted")
 	}
 }

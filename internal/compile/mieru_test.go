@@ -1,11 +1,13 @@
 package compile
 
 import (
+	"encoding/json"
 	"reflect"
 	"strings"
 	"testing"
 
 	"github.com/chenhg5/linker/internal/core"
+	"github.com/chenhg5/linker/internal/node"
 	"github.com/chenhg5/linker/internal/profile"
 )
 
@@ -124,5 +126,61 @@ rules:
 		if warned != (platform == PlatformIOS) {
 			t.Fatalf("%q: warnings %q", platform, res.Warnings)
 		}
+	}
+}
+
+// An internationalized server goes to mieru in its ASCII form. A server
+// mieru would refuse, or a transport it has not, blocks that line alone
+// (Validate refuses both; this is for a profile that slips past it).
+func TestMieruServerAndTransport(t *testing.T) {
+	y := `proxies:
+  - {name: IDN, type: mieru, server: сервер.рф, port: 1, username: u, password: pw}
+  - {name: BAD, type: mieru, server: m.example.com, port: 1, username: u, password: pw}
+  - {name: WS, type: mieru, server: m.example.com, port: 1, username: u, password: pw}
+groups:
+  - {name: Proxy, type: select, proxies: [IDN, BAD, WS]}
+rules:
+  - MATCH,Proxy
+`
+	p, err := profile.Parse([]byte(y))
+	if err != nil {
+		t.Fatal(err)
+	}
+	r, err := p.Resolve(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i := range r.Nodes {
+		switch r.Nodes[i].Name {
+		case "BAD":
+			r.Nodes[i].Server = "1.2.3.4.5"
+		case "WS":
+			r.Nodes[i].Transport = &node.Transport{Type: "ws", Path: "/x"}
+		}
+	}
+	res, err := SingBox(r, Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var m map[string]any
+	if err := json.Unmarshal(res.JSON(), &m); err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]map[string]any{}
+	for _, o := range m["outbounds"].([]any) {
+		o := o.(map[string]any)
+		got[o["tag"].(string)] = o
+	}
+	if s := got["IDN"]["server"]; s != "xn--b1afb6bcb.xn--p1ai" {
+		t.Errorf("IDN server %v", s)
+	}
+	if typ := got["BAD"]["type"]; typ != "block" {
+		t.Errorf("BAD: %v", got["BAD"])
+	}
+	if !strings.Contains(strings.Join(res.Warnings, "\n"), `node "BAD": mieru server "1.2.3.4.5"`) {
+		t.Errorf("warnings %q", res.Warnings)
+	}
+	if tr := got["WS"]["transport"]; tr != "TCP" {
+		t.Errorf("WS transport %v", tr)
 	}
 }

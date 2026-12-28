@@ -425,3 +425,16 @@ func mustURL(s string) *url.URL {
 	}
 	return u
 }
+
+// One mieru line with an internationalized server name (сервер.рф) used
+// to stop the whole configuration: mieru took it for an IP address.
+func TestMieruIDNServerChecks(t *testing.T) {
+	y := "mode: rule\nlisten: 127.0.0.1:18089\ndns: {remote: [], direct: [system]}\nproxies:\n" +
+		"  - {name: SS, type: shadowsocks, server: 203.0.113.1, port: 8388, method: aes-128-gcm, password: pw}\n" +
+		"  - {name: IDN, type: mieru, server: сервер.рф, port: 8964, username: u, password: pw}\n" +
+		"groups:\n  - {name: Proxy, type: select, proxies: [SS, IDN]}\nrules:\n  - MATCH,Proxy\n"
+	cfg := compileProfile(t, y, compile.Options{})
+	if err := New().Check(cfg); err != nil {
+		t.Fatalf("check: %v", err)
+	}
+}
