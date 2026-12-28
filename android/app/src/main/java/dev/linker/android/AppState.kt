@@ -132,8 +132,12 @@ class AppState(
     }
 
     /** The request history with these filters, or why it cannot be read. */
-    suspend fun requests(state: String?, q: String?): Result<List<Request>> =
-        runCatching { api().requests(state, q) }
+    suspend fun requests(state: String?, q: String?, app: String? = null): Result<List<Request>> =
+        runCatching { api().requests(state, q, app) }
+
+    /** The same requests summed by app. */
+    suspend fun requestApps(state: String?, q: String?, sort: String): Result<List<RequestApp>> =
+        runCatching { api().requestApps(state, q, sort) }
 
     /** Apps seen online with their route choice ([] while they cannot be read). */
     suspend fun apps(): List<SeenApp> = runCatching { api().apps() }.getOrDefault(emptyList())

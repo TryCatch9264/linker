@@ -975,13 +975,18 @@ type ClashReplaced struct {
 
 // Traffic is GET /v1/traffic.
 type Traffic struct {
-	Running     bool           `json:"running"`
-	UpBPS       int64          `json:"up_bps"`
-	DownBPS     int64          `json:"down_bps"`
-	UpTotal     int64          `json:"up_total"`
-	DownTotal   int64          `json:"down_total"`
-	Connections int            `json:"connections"`
-	History     []TrafficPoint `json:"history"` // one point a second, oldest first
+	Running bool  `json:"running"`
+	UpBPS   int64 `json:"up_bps"`
+	DownBPS int64 `json:"down_bps"`
+	// ProxiedUpBPS and ProxiedDownBPS are the part of the speed that goes
+	// through a line (not DIRECT, not refused), measured over the two
+	// seconds between the daemon's looks at the open connections.
+	ProxiedUpBPS   int64          `json:"proxied_up_bps"`
+	ProxiedDownBPS int64          `json:"proxied_down_bps"`
+	UpTotal        int64          `json:"up_total"`
+	DownTotal      int64          `json:"down_total"`
+	Connections    int            `json:"connections"`
+	History        []TrafficPoint `json:"history"` // one point a second, oldest first
 }
 
 // TrafficPoint is one second of traffic.
@@ -1221,6 +1226,11 @@ type Settings struct {
 	// a PUT with them is refused.
 	MenuBarStyle      *string `json:"menu_bar_style,omitempty"`
 	MenuBarSpeedLines *int    `json:"menu_bar_speed_lines,omitempty"`
+	// MenuBarSpeedTraffic is what the speed in the menu bar (Windows, Linux:
+	// in the tray) counts, one of MenuBarTraffics: everything that goes
+	// through Linker (the default) or only what goes through a line. App
+	// only, like MenuBarSpeed.
+	MenuBarSpeedTraffic *string `json:"menu_bar_speed_traffic,omitempty"`
 	// QuickLinksTrusted are the kinds of linker:// link (mode, select) that
 	// run without asking. App only, like MenuBarSpeed: nil when unchanged
 	// (PUT) or outside the app (GET).
@@ -1268,7 +1278,16 @@ const (
 	MenuBarSpeedOnly = "speed"
 )
 
-// MenuBarStyles lists them.
+// What the speed there counts (Settings.MenuBarSpeedTraffic).
+const (
+	MenuBarTrafficAll     = "all"
+	MenuBarTrafficProxied = "proxied"
+)
+
+// MenuBarTraffics lists them.
+var MenuBarTraffics = []string{MenuBarTrafficAll, MenuBarTrafficProxied}
+
+// MenuBarStyles lists the styles.
 var MenuBarStyles = []string{MenuBarIcon, MenuBarIconSpeed, MenuBarSpeedOnly}
 
 // SettingsPatch is PATCH /v1/settings: only the fields given change, so
@@ -1300,6 +1319,7 @@ type SettingsPatch struct {
 	MenuBarSpeed         *bool                         `json:"menu_bar_speed,omitempty"`
 	MenuBarStyle         *string                       `json:"menu_bar_style,omitempty"`
 	MenuBarSpeedLines    *int                          `json:"menu_bar_speed_lines,omitempty"`
+	MenuBarSpeedTraffic  *string                       `json:"menu_bar_speed_traffic,omitempty"`
 	QuickLinksTrusted    *[]string                     `json:"quick_links_trusted,omitempty"`
 	LaunchSilently       *bool                         `json:"launch_silently,omitempty"`
 	LightweightWindow    *bool                         `json:"lightweight_window,omitempty"`

@@ -864,6 +864,7 @@ func init() {
 				{Name: "menu-bar-speed", Kind: KindOnOff, Usage: "speed next to the menu-bar icon (only when the Linker app runs)"},
 				{Name: "menu-bar-style", Kind: KindString, Usage: "macOS: what the menu bar shows: icon, icon-speed (the default) or speed (without the icon; the icon comes back, dimmed, while nothing goes through Linker) (only when the Linker app runs)", Enum: api.MenuBarStyles},
 				{Name: "menu-bar-speed-lines", Kind: KindString, Usage: "macOS: the menu bar speed on 2 lines (the default: upload above download, about half as wide) or 1 (only when the Linker app runs)", Enum: []string{"1", "2"}},
+				{Name: "menu-bar-speed-traffic", Kind: KindString, Usage: "what the speed in the menu bar or tray counts: all (the default) or proxied (only traffic through lines, not direct) (only when the Linker app runs)", Enum: api.MenuBarTraffics},
 				{Name: "launch-silently", Kind: KindOnOff, Usage: "opened at login, start in the tray (menu bar) without the window (only when the Linker app runs)"},
 				{Name: "lightweight-window", Kind: KindOnOff, Usage: "closing the window frees it, leaving the tray and the core; opening it builds it again (only when the Linker app runs)"},
 				{Name: "hide-dock-icon", Kind: KindOnOff, Usage: "macOS: closing the window also hides the Dock icon, leaving the menu bar icon; showing the window brings it back (only when the Linker app runs)"},
@@ -986,6 +987,9 @@ func init() {
 				}
 				if v := e.Str("menu-bar-style"); v != "" {
 					req.MenuBarStyle = &v
+				}
+				if v := e.Str("menu-bar-speed-traffic"); v != "" {
+					req.MenuBarSpeedTraffic = &v
 				}
 				if v := e.Str("menu-bar-speed-lines"); v != "" {
 					n, _ := strconv.Atoi(v) // an Enum: 1 or 2

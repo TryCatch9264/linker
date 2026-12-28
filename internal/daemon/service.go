@@ -185,6 +185,9 @@ type state struct {
 	MenuBarSpeedOnly bool `json:"menu_bar_speed_only,omitempty"`
 	// MenuBarSpeedOneLine: on macOS, that speed on one line, not two.
 	MenuBarSpeedOneLine bool `json:"menu_bar_speed_one_line,omitempty"`
+	// MenuBarSpeedProxied: that speed (the tray's, elsewhere) counts only
+	// what goes through a line, not direct traffic.
+	MenuBarSpeedProxied bool `json:"menu_bar_speed_proxied,omitempty"`
 	// ShowAtLogin: opened at login, the app shows its window (by default
 	// it starts silently in the tray). LightweightWindow: closing the
 	// window frees it. App preferences, so not in the profile.
@@ -346,6 +349,7 @@ type Service struct {
 	dnsAt     time.Time
 	// connSpeed: each open connection's live speed (sampleUsage feeds it).
 	connSpeed connSpeed
+	proxied   proxiedSpeed
 	// proxyReapplied: when checkSystemProxy turned the OS proxy back on.
 	proxyReapplied []time.Time
 	http           *http.Client
