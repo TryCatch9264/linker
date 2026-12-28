@@ -912,6 +912,8 @@ func (s *Service) build(p *profile.Profile) (*profile.Resolved, *compile.Result,
 		NoXHTTP: !s.mobile() && s.wantRemote(p) && !s.helperHas(core.FeatureXHTTP),
 		// Nor AnyTLS lines that pin a certificate.
 		NoCertificatePin: !s.mobile() && s.wantRemote(p) && !s.helperHas(core.FeatureCertificatePin),
+		// Nor lines over a DNS tunnel.
+		NoDNSTT: !s.mobile() && s.wantRemote(p) && !s.helperHas(core.FeatureDNSTT),
 		// Nor mieru lines.
 		NoMieru: !s.mobile() && s.wantRemote(p) && !s.helperHas(core.FeatureMieru)})
 	if err != nil {
