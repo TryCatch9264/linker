@@ -50,6 +50,14 @@ type SubRoutingInput struct {
 	// Others says whether another subscription's routing, laid before
 	// this one, has a group of this name: this one's takes another.
 	Others func(name string) bool
+	// First says whether another subscription that brings rules and
+	// groups, and came first (was added earlier), brings a group of this
+	// name, whether its module is on or off and wherever it is in the
+	// module list: this one's takes "<name> (<subscription>)" then, so
+	// switching modules off or moving them does not rename groups (nor
+	// move a pick or a rule from one subscription's group to another's).
+	// Nil: none.
+	First func(name string) bool
 	// RuleSet is the profile's rule list of this name, if any.
 	RuleSet func(name string) (RuleSet, bool)
 	// OtherSet is the rule list of this name another subscription's
@@ -170,7 +178,7 @@ func SubscriptionRouting(c *node.ClashRouting, in SubRoutingInput) SubRouting {
 			continue
 		}
 		here := name
-		if in.Others(here) || taken[here] {
+		if in.Others(here) || taken[here] || (in.First != nil && in.First(here)) {
 			here = stable
 			for n := 2; in.Others(here) || in.Yours(here) || taken[here]; n++ {
 				here = stable + " " + strconv.Itoa(n)

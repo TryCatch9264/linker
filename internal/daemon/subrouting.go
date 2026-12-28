@@ -1,8 +1,10 @@
 package daemon
 
 import (
+	"fmt"
 	"slices"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/chenhg5/linker/internal/api"
@@ -97,6 +99,34 @@ type subRouter struct {
 	detached map[string]string
 }
 
+// first says which group names the subscriptions with rules and groups
+// added before sub bring, on or off (SubRoutingInput.First). Callers hold
+// s.mu.
+func (sr *subRouter) first(sub string) func(string) bool {
+	mods := slices.Clone(sr.s.st.Modules)
+	mods = slices.DeleteFunc(mods, func(m moduleMeta) bool { return m.Sub == "" })
+	slices.SortStableFunc(mods, func(a, b moduleMeta) int {
+		if c := a.Added.Compare(b.Added); c != 0 {
+			return c
+		}
+		return strings.Compare(a.Sub, b.Sub)
+	})
+	names := map[string]bool{}
+	for _, m := range mods {
+		if m.Sub == sub {
+			break
+		}
+		if c := sr.s.loadSub(m.Sub).Routing; c != nil {
+			for _, g := range c.ProxyGroups {
+				if g["name"] != nil {
+					names[strings.TrimSpace(fmt.Sprint(g["name"]))] = true
+				}
+			}
+		}
+	}
+	return func(n string) bool { return names[n] }
+}
+
 func (s *Service) newSubRouter(p *profile.Profile) *subRouter {
 	return &subRouter{s: s, p: p, taken: map[string]bool{}, detached: map[string]string{}}
 }
@@ -126,6 +156,7 @@ func (sr *subRouter) routing(sub profile.Subscription) (profile.SubRouting, bool
 		Lines:  sr.r.SubLines[sub.Name],
 		Yours:  func(n string) bool { return sr.yours[n] },
 		Others: func(n string) bool { return sr.taken[n] },
+		First:  sr.first(sub.Name),
 		RuleSet: func(n string) (profile.RuleSet, bool) {
 			i := slices.IndexFunc(sr.p.RuleSets, func(rs profile.RuleSet) bool { return rs.Name == n })
 			if i < 0 {

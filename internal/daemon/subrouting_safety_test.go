@@ -209,6 +209,34 @@ rules:
 		t.Fatalf("sea skipped %+v", m.Skipped)
 	}
 
+	// Names do not follow the modules' state or order: air's off, then
+	// sea's first, and sea's group is still "Auto (sea)" (a pick or rule
+	// naming "Auto" never lands on sea's).
+	airMod, _ := subModule(t, s, "air")
+	seaMod, _ := subModule(t, s, "sea")
+	if _, err := s.SetModuleEnabled(api.ModuleRef{Name: airMod.Name}, false); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := layeredGroup(s, "Auto (sea)"); !ok {
+		t.Fatal("air off: sea's Auto was renamed")
+	}
+	if _, ok := layeredGroup(s, "Auto"); ok {
+		t.Fatal("air off: there is a plain Auto")
+	}
+	zero := 0
+	if _, err := s.SetModule(api.ModuleSet{Name: seaMod.Name, Position: &zero}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.SetModuleEnabled(api.ModuleRef{Name: airMod.Name}, true); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := layeredGroup(s, "Auto (sea)"); !ok {
+		t.Fatal("sea first: sea's Auto was renamed")
+	}
+	if g, ok := layeredGroup(s, "Auto"); !ok || g.Type != profile.GroupURLTest || !slices.Contains(g.Proxies, "HK 1") {
+		t.Fatalf("sea first: air's Auto is %+v, %v", g, ok)
+	}
+
 	// Edit it: the person's copy keeps the name and takes its place.
 	g, _ := layeredGroup(s, "Auto (sea)")
 	g.Type = profile.GroupSelect
