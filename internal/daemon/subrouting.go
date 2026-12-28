@@ -33,9 +33,15 @@ func (s *Service) subModuleName(sub string) string {
 // them), and no other subscription module. It says whether it changed the
 // list. Callers hold s.mu.
 func (s *Service) syncSubModules(p *profile.Profile) bool {
+	// A module stays while its subscription brings rules and groups, even
+	// when the last download had none (it is on and placed as the person
+	// left it when they come back); one is added when they first come.
 	want := map[string]bool{}
 	for _, sub := range p.Subscriptions {
-		if sub.RulesAndGroups && s.loadSub(sub.Name).Routing != nil {
+		if !sub.RulesAndGroups {
+			continue
+		}
+		if s.loadSub(sub.Name).Routing != nil || slices.ContainsFunc(s.st.Modules, func(m moduleMeta) bool { return m.Sub == sub.Name }) {
 			want[sub.Name] = true
 		}
 	}
@@ -127,6 +133,15 @@ func (sr *subRouter) routing(sub profile.Subscription) (profile.SubRouting, bool
 			}
 			return sr.p.RuleSets[i], true
 		},
+		// The lists the subscriptions before this one bring: one name is
+		// one list (the core's rule sets are named by it).
+		OtherSet: func(n string) (profile.RuleSet, bool) {
+			i := slices.IndexFunc(sr.sets, func(rs profile.RuleSet) bool { return rs.Name == n })
+			if i < 0 {
+				return profile.RuleSet{}, false
+			}
+			return sr.sets[i], true
+		},
 	})
 	return out, true
 }
@@ -192,6 +207,9 @@ func (s *Service) subModuleInfo(m moduleMeta) api.ModuleInfo {
 	c := s.loadSub(m.Sub)
 	info := api.ModuleInfo{Name: m.Name, Description: m.Description, Source: api.ModuleSourceSubscription, Subscription: m.Sub,
 		Enabled: m.Enabled, Via: m.Via, Rules: []string{}, Added: m.Added, Updated: c.UpdatedAt, LastError: c.LastError}
+	if why := s.subOut[m.Name]; why != "" && info.LastError == "" {
+		info.LastError = "left out: the core refused these rules and groups (" + why + ")"
+	}
 	if info.Via == "" {
 		info.Via = "proxy"
 	}

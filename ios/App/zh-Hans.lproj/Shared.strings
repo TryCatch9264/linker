@@ -463,11 +463,14 @@
 "mod.reason.remote_list" = "引用了远程规则列表：请单独订阅这个列表";
 "mod.reason.rewrite" = "改写需要 MITM，Linker 不做";
 "mod.reason.rule_provider" = "不使用规则列表 {key}：只支持有地址的 http 列表，不支持 mrs";
+"mod.reason.rule_provider_address" = "未采用规则列表 {key}：它的地址不是公网 http 或 https 地址";
 "mod.reason.rule_set_taken" = "你已有名为 {key} 的规则列表，地址不同";
+"mod.reason.rule_set_taken_sub" = "另一个订阅带来了名为 {key} 的规则列表，地址不同";
 "mod.reason.script" = "脚本一律不运行";
 "mod.reason.section" = "不支持这个段落";
 "mod.reason.sub_rule" = "不使用子规则（SUB-RULE）";
 "mod.reason.too_many" = "只使用前 {key} 条规则";
+"mod.reason.too_many_rule_sets" = "引用超过 {key} 个规则列表的规则未采用";
 "mod.remove" = "删除「{name}」";
 "mod.removed" = "删除规则";
 "mod.showRules" = "展开「{name}」的规则";

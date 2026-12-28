@@ -463,11 +463,14 @@
 "mod.reason.remote_list" = "names a remote rule list: subscribe to it as a rule list instead";
 "mod.reason.rewrite" = "rewriting needs MITM, which Linker does not do";
 "mod.reason.rule_provider" = "rule list {key} is not taken: only http lists with an address, not mrs";
+"mod.reason.rule_provider_address" = "rule list {key} is not taken: its address is not a public http or https one";
 "mod.reason.rule_set_taken" = "you have a rule list named {key} with another address";
+"mod.reason.rule_set_taken_sub" = "another subscription brings a rule list named {key} with another address";
 "mod.reason.script" = "scripts are never run";
 "mod.reason.section" = "section is not supported";
 "mod.reason.sub_rule" = "sub-rules are not taken";
 "mod.reason.too_many" = "only the first {key} rules are taken";
+"mod.reason.too_many_rule_sets" = "rules naming more than {key} rule lists are not taken";
 "mod.remove" = "Remove {name}";
 "mod.removed" = "Rules removed";
 "mod.showRules" = "Show the rules of {name}";

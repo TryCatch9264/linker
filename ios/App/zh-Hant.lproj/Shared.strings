@@ -463,11 +463,14 @@
 "mod.reason.remote_list" = "引用了遠端規則列表：請單獨訂閱這個列表";
 "mod.reason.rewrite" = "改寫需要 MITM，Linker 不做";
 "mod.reason.rule_provider" = "不使用規則清單 {key}：只支援有位址的 http 清單，不支援 mrs";
+"mod.reason.rule_provider_address" = "未採用規則清單 {key}：它的位址不是公網 http 或 https 位址";
 "mod.reason.rule_set_taken" = "你已有名為 {key} 的規則清單，位址不同";
+"mod.reason.rule_set_taken_sub" = "另一個訂閱帶來了名為 {key} 的規則清單，位址不同";
 "mod.reason.script" = "指令碼一律不執行";
 "mod.reason.section" = "不支援這個段落";
 "mod.reason.sub_rule" = "不使用子規則（SUB-RULE）";
 "mod.reason.too_many" = "只使用前 {key} 條規則";
+"mod.reason.too_many_rule_sets" = "引用超過 {key} 個規則清單的規則未採用";
 "mod.remove" = "刪除「{name}」";
 "mod.removed" = "刪除規則";
 "mod.showRules" = "展開「{name}」的規則";

@@ -463,11 +463,14 @@
 "mod.reason.remote_list" = "ссылается на удалённый список правил: подпишитесь на него как на список правил";
 "mod.reason.rewrite" = "для перезаписи нужен MITM, а Linker его не использует";
 "mod.reason.rule_provider" = "список правил {key} не используется: поддерживаются только http-списки с адресом, не mrs";
+"mod.reason.rule_provider_address" = "список правил {key} не взят: его адрес не публичный http или https";
 "mod.reason.rule_set_taken" = "у вас есть список правил {key} с другим адресом";
+"mod.reason.rule_set_taken_sub" = "другая подписка приносит список правил {key} с другим адресом";
 "mod.reason.script" = "скрипты никогда не запускаются";
 "mod.reason.section" = "раздел не поддерживается";
 "mod.reason.sub_rule" = "подправила (SUB-RULE) не используются";
 "mod.reason.too_many" = "используются только первые {key} правил";
+"mod.reason.too_many_rule_sets" = "правила, ссылающиеся более чем на {key} списков правил, не взяты";
 "mod.remove" = "Удалить {name}";
 "mod.removed" = "Удалённые правила";
 "mod.showRules" = "Показать правила {name}";

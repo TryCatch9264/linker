@@ -321,7 +321,10 @@ func (s *Service) checkRestoreLocked(p *profile.Profile, selected map[string]str
 			return errorf(api.CodeInvalid, "refresh the required subscriptions before previewing again", "unavailable saved selection in group %q", name)
 		}
 	}
-	if _, _, _, err := s.build(p); err != nil {
+	views := s.saveViews()
+	_, _, _, err = s.trialBuild(p)
+	s.restoreViews(views)
+	if err != nil {
 		return errorf(api.CodeInvalid, "check node, group, rule and resource settings", "backup core validation failed")
 	}
 	return nil

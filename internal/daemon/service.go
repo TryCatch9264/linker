@@ -436,6 +436,17 @@ type Service struct {
 	// last build.
 	subGroups   []api.SubscriptionGroup
 	subDetached map[string]string
+	// subOut are subscription modules whose rules and groups the core
+	// refused in the last build (module name -> why): left out until the
+	// next build, which tries them again. subOutNoted says it once.
+	subOut      map[string]string
+	subOutNoted map[string]string
+	// trial: the build under way tries a profile that may not be kept (a
+	// dry run, a check, a change that may fail): it saves no state.
+	trial bool
+	// buildRefused: the last buildOnce failed because the compiler or the
+	// core refused the configuration, not the profile.
+	buildRefused bool
 	// fixedFor is layerKey when the last withLayers was layerFixupIfStale's
 	// fixup, else "".
 	fixedFor    string
@@ -837,6 +848,70 @@ func actFirst(e *api.Error) *api.Error {
 // build resolves, compiles and checks p, with the network policy's
 // overlay (mode, lines) on top.
 func (s *Service) build(p *profile.Profile) (*profile.Resolved, *compile.Result, []byte, error) {
+	s.subOut = nil
+	r, res, cfg, err := s.buildOnce(p)
+	if err == nil || !s.buildRefused {
+		return r, res, cfg, err
+	}
+	// The core (or the compiler) refused the configuration. A
+	// subscription's rules and groups come from afar and are checked only
+	// as a profile is: leave them out, then take back each the core
+	// accepts, rather than let one provider's config stop Linker.
+	var subs []string
+	for _, m := range s.st.Modules {
+		if _, used := s.modView[m.Name]; m.Sub != "" && m.Enabled && used {
+			subs = append(subs, m.Name)
+		}
+	}
+	if len(subs) == 0 {
+		return r, res, cfg, err
+	}
+	out := map[string]string{}
+	for _, m := range subs {
+		out[m] = err.Error()
+	}
+	s.subOut = out
+	if r, res, cfg, err = s.buildOnce(p); err != nil {
+		s.subOut = nil // not theirs
+		return r, res, cfg, err
+	}
+	for i, m := range subs {
+		delete(out, m)
+		r2, res2, cfg2, err2 := s.buildOnce(p)
+		if err2 != nil {
+			out[m] = err2.Error()
+			if i == len(subs)-1 { // the views are this trial's: build again
+				r, res, cfg, err = s.buildOnce(p)
+			}
+			continue
+		}
+		r, res, cfg = r2, res2, cfg2
+	}
+	if err != nil {
+		return r, res, cfg, err
+	}
+	if s.subOutNoted == nil {
+		s.subOutNoted = map[string]string{}
+	}
+	for _, m := range subs {
+		why, left := out[m]
+		if !left {
+			delete(s.subOutNoted, m)
+			continue
+		}
+		res.Warnings = append(res.Warnings, fmt.Sprintf("module %q: the core refused its subscription's rules and groups; they are left out until the next update (%s)", m, why))
+		if s.subOutNoted[m] != why {
+			s.subOutNoted[m] = why
+			s.event("rules", "module %s: the core refused its subscription's rules and groups; left out (%s)", m, why)
+		}
+	}
+	return r, res, cfg, nil
+}
+
+// buildOnce is build without its retry: the profile with its overlay and
+// layers, compiled and checked by the core.
+func (s *Service) buildOnce(p *profile.Profile) (*profile.Resolved, *compile.Result, []byte, error) {
+	s.buildRefused = false
 	// Overrides' groups and rules are applied before the layers, so the
 	// applied copy no longer carries them: check them here.
 	if errs := p.CheckOverrides(); len(errs) > 0 {
@@ -919,6 +994,7 @@ func (s *Service) build(p *profile.Profile) (*profile.Resolved, *compile.Result,
 		// Nor AnyTLS lines that pin a certificate.
 		NoCertificatePin: !s.mobile() && s.wantRemote(p) && !s.helperHas(core.FeatureCertificatePin)})
 	if err != nil {
+		s.buildRefused = true
 		return nil, nil, nil, errorf(api.CodeInvalid, "", "compile: %v", err)
 	}
 	s.builtGeo = res.GeoSets // recorded when this build is loaded (startCore)
@@ -956,6 +1032,7 @@ func (s *Service) build(p *profile.Profile) (*profile.Resolved, *compile.Result,
 		err = s.core.Check(cfg)
 	}
 	if err != nil {
+		s.buildRefused = true
 		return nil, nil, nil, errorf(api.CodeInvalid, "this build may lack a protocol (see build tags) or the config uses an unsupported option", "%v", err)
 	}
 	s.builtRuleLines = ruleLines(names, res.RuleOrigin, r.Rules, r.Mode == profile.ModeRule)
@@ -1009,9 +1086,15 @@ func (s *Service) applyConfig(p *profile.Profile, dry bool, sm summary, backupRe
 	n, known := s.Network()
 	s.netOv = overlayFor(p, n, known, prevOv)
 	safe := !dry && safeOff(s.prof, p)
-	r, res, cfg, err := s.build(p)
+	views := s.saveViews()
+	r, res, cfg, err := s.trialBuild(p)
 	if err == nil {
 		err = s.newlyGone(r)
+	}
+	if err != nil || dry {
+		// Nothing of this build is kept: the modules and what the last
+		// build laid over are the current profile's again.
+		s.restoreViews(views)
 	}
 	if err != nil {
 		s.netOv = prevOv
@@ -1058,6 +1141,9 @@ func (s *Service) applyConfig(p *profile.Profile, dry bool, sm summary, backupRe
 		s.rulesChanged(p)
 	}
 	s.prof, s.rev, s.warnings = p, ch.Revision, res.Warnings
+	if views.changedState(s) {
+		s.saveState() // the module list follows the profile's subscriptions
+	}
 	s.updateLogSecrets()
 	s.gatewayOn.Store(p.GatewayOn())
 	ch.Applied = true
@@ -1935,7 +2021,9 @@ func (s *Service) CheckProfile(yamlText string) (api.Change, error) {
 			return api.Change{}, err
 		}
 	}
-	r, res, _, err := s.build(p)
+	views := s.saveViews()
+	r, res, _, err := s.trialBuild(p)
+	s.restoreViews(views)
 	if err == nil && yamlText != "" {
 		err = s.newlyGone(r)
 	}

@@ -157,7 +157,7 @@ func (s *Service) moduleLayers(p *profile.Profile) []layer {
 	sr := s.newSubRouter(p)
 	for _, m := range s.st.Modules {
 		if m.Sub != "" {
-			if !m.Enabled {
+			if !m.Enabled || s.subOut[m.Name] != "" {
 				continue
 			}
 			l, v, ok := sr.layer(m)
