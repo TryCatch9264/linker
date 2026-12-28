@@ -12,7 +12,7 @@ Linker has three version lines. Each has its own tag prefix and its own numbers.
 | --- | --- | --- | --- | --- |
 | **Linker** | Desktop apps (macOS, Windows, Linux), the `linker` CLI and daemon, OpenWrt packages, Linux server archives | `vX.Y.Z` | The `version` input of the release workflow | Yes, marked **latest** |
 | **Android** | The Android app (APKs) | `android-vX.Y.Z` | The tag (from the first independent release) | Yes, **never** marked latest |
-| **iPhone** | The iOS app (TestFlight, App Store) | `ios-vX.Y.Z` | `MARKETING_VERSION` in `ios/project.yml` | No |
+| **iPhone** | The iOS app (TestFlight, App Store) | `ios-vX.Y.Z+BUILD` | `MARKETING_VERSION` in `ios/project.yml`, plus the build number | No |
 
 The **shared Go core** (`internal/...`, `mobile/linkerkit`) is one codebase used by all three. It has no tag of its own. Its version is the nearest `v` tag, as `git describe --match 'v[0-9]*'` gives it (for example `v0.9.2-14-gabc1234`). The core inside a phone build reports that version.
 
@@ -36,9 +36,10 @@ The **shared Go core** (`internal/...`, `mobile/linkerkit`) is one codebase used
 
 ### iPhone
 
-- `CFBundleShortVersionString` is `MARKETING_VERSION` in `ios/project.yml`. Bump it by hand, in a commit on `main`, before each TestFlight or App Store upload that users will see. The next upload uses **0.2.0** (the file says 0.1.0 today).
-- `CFBundleVersion` (the build number) must be strictly higher for every upload. `ios/scripts/testflight.sh` sets it to the UTC time (`YYYYMMDDHHMM`) unless `BUILD` is given. Do not override it with a lower number.
-- Tag the uploaded commit `ios-vX.Y.Z`. There is no GitHub release for iOS.
+- `CFBundleShortVersionString` is `MARKETING_VERSION` in `ios/project.yml`. **Keep it the same across TestFlight uploads.** Apple runs Beta App Review again, which can take days, on the first build of every new version for external testers; further builds of the same version reach testers within minutes. So fixes and features during the beta ship as new builds of the current version (0.2.0 today).
+- Raise `MARKETING_VERSION` only when the owner decides to: for an App Store submission, or for a beta that should read as a new version and is worth the wait. Follow SemVer as above when you do.
+- `CFBundleVersion` (the build number) must be strictly higher for every upload, and is what tells builds of one version apart. `ios/scripts/testflight.sh` sets it to the UTC time (`YYYYMMDDHHMM`) unless `BUILD` is given. Do not override it with a lower number.
+- Tag the uploaded commit `ios-vX.Y.Z+BUILD`, for example `ios-v0.2.0+202612280510` (SemVer build metadata). `ios-v0.2.0` alone was the first 0.2.0 build. There is no GitHub release for iOS.
 - The iPhone app does not check GitHub for updates. TestFlight and the App Store tell users.
 
 ### Both phone apps
@@ -147,14 +148,14 @@ The [Mac prerelease workflow](../.github/workflows/prerelease-mac.yml) is separa
 5. Install over the previous version on a phone.
 6. Announce, as above.
 
-### iPhone (`ios-vX.Y.Z`)
+### iPhone (`ios-vX.Y.Z+BUILD`)
 
 1. CI green on `main` for the exact commit, as above (the `ios` job builds the app).
-2. Bump `MARKETING_VERSION` in `ios/project.yml` on `main`.
-3. CHANGELOG.md section `## ios-vX.Y.Z`, same format, naming the core version. Use it for TestFlight's "What to Test".
+2. Leave `MARKETING_VERSION` as it is, unless the owner decided on a new version (see above).
+3. CHANGELOG.md section `## ios-vX.Y.Z (build BUILD)`, same format, naming the core version and only what changed since the last build. Use it for TestFlight's "What to Test".
 4. `TEAM=<team id> ios/scripts/testflight.sh` on a Mac (`make ios-archive TEAM=...` first, as a check). Leave `BUILD` at its default.
 5. Answer export compliance for the build in App Store Connect ([ios/README.md](../ios/README.md#releasing-to-testflight)), then release it to testers.
-6. Tag the uploaded commit `ios-vX.Y.Z` and push the tag.
+6. Tag the uploaded commit `ios-vX.Y.Z+BUILD` and push the tag.
 7. Announce, as above.
 
 ## Where versions are set
@@ -168,7 +169,7 @@ The [Mac prerelease workflow](../.github/workflows/prerelease-mac.yml) is separa
 | Windows file and product version | `Makefile` windows targets (`--file-version`, `--product-version`) | From `VERSION` |
 | Linux and OpenWrt packages | `scripts/linux-package.sh`, `scripts/openwrt-package.sh` | From `VERSION` |
 | Android `versionName`, `versionCode` | `android/app/build.gradle.kts`: Gradle properties `linkerVersion`, `linkerVersionCode` | Passed by `release-android.yml` from the tag; dev default `0.0.0-dev` / `1` |
-| iOS version | `ios/project.yml`: `MARKETING_VERSION` | By hand, per upload |
+| iOS version | `ios/project.yml`: `MARKETING_VERSION` | By hand, only when the owner decides on a new version |
 | iOS build number | `ios/scripts/testflight.sh`: `BUILD` → `CURRENT_PROJECT_VERSION` | Default UTC `YYYYMMDDHHMM` |
 | Core version in phone apps | `Makefile` `LDFLAGS` in `ios-framework` and `android-aar` | From `VERSION` |
 | Helper revision | `internal/helperrev/revision.txt` | `make helper-revision`; a test fails when stale |
