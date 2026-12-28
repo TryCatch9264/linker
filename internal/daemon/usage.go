@@ -263,6 +263,9 @@ func (s *Service) sampleUsage(now time.Time) {
 		if u.sites {
 			u.countSite(day, hour, siteOf(c.Host), usageVia(c), c.Upload-prev[0], c.Download-prev[1])
 		}
+		if viaOf(c.Chain) == api.ViaProxy {
+			s.proxied.add(c.Upload-prev[0], c.Download-prev[1])
+		}
 	}
 	open := map[string]bool{}
 	sampled := false
@@ -295,6 +298,9 @@ func (s *Service) sampleUsage(now time.Time) {
 	}
 	if !sampled {
 		s.connSpeed.forgetAll() // the core is off: nothing is open
+		s.proxied.reset()
+	} else {
+		s.proxied.sampled(now)
 	}
 	// Connections gone without a close report (the core stopped) are
 	// counted up to their last sample.

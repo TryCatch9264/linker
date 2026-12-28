@@ -172,7 +172,7 @@ These are the same as iOS v0.1 (§4 there):
 3. **Mode**: Rule / Global / Direct.
 4. **Lines**: pick one, or "Auto (fastest)"; latency test; all policy groups under Advanced.
 5. **Subscriptions**: update now and on a schedule (WorkManager); usage and expiry.
-6. **Requests**: active and recent connections with the app (package label and icon), rule and policy chain; close; "Add rule for this host".
+6. **Requests**: active and recent connections with the app (package label and icon), rule and policy chain; close; By app (the desktop's view): each app's open connections, speed now and data, and an app opens its own requests; "Add rule for this host".
 7. **Rules**: read-only, plus the rules added from Requests.
 8. **Settings**: language, latency test URL, log level, export diagnostics, about and licenses.
 

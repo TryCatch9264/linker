@@ -32,6 +32,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -40,6 +41,7 @@ import dev.linker.android.AppLabels
 import dev.linker.android.AppState
 import dev.linker.android.R
 import dev.linker.android.Request
+import dev.linker.android.RequestApp
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.time.Duration
@@ -84,16 +86,21 @@ private fun durationOf(r: Request): Duration? = runCatching {
 
 /**
  * Requests: open and recent connections, which app, which rule and line,
- * and why one failed. Desktop counterpart: web/src/pages/Requests.tsx.
+ * and why one failed; or By app, how much each app uses. Desktop counterpart: web/src/pages/Requests.tsx.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun RequestsScreen(state: AppState, labels: AppLabels, onBack: (() -> Unit)? = null) {
     val scope = rememberCoroutineScope()
     var filter by rememberSaveable { mutableStateOf("all") } // all | active | failed
+    var view by rememberSaveable { mutableStateOf("list") } // list | apps
+    var sort by rememberSaveable { mutableStateOf("speed") } // By app: speed | total
+    // One app's requests, opened from By app ("" is the unknown ones).
+    var app by rememberSaveable { mutableStateOf<String?>(null) }
     var query by rememberSaveable { mutableStateOf("") }
     var searching by rememberSaveable { mutableStateOf(false) }
     var list by remember { mutableStateOf<List<Request>?>(null) }
+    var apps by remember { mutableStateOf<List<RequestApp>?>(null) }
     // Why the list could not be read, until it can; "Try again" reads it now.
     var failed by remember { mutableStateOf<String?>(null) }
     var attempt by remember { mutableStateOf(0) }
@@ -101,11 +108,16 @@ fun RequestsScreen(state: AppState, labels: AppLabels, onBack: (() -> Unit)? = n
     var open by remember { mutableStateOf<Request?>(null) }
     val running = state.status?.running == true
 
-    LaunchedEffect(filter, query, attempt) {
+    // Another app's rows, or the whole list's, are not this one's.
+    LaunchedEffect(app) { list = null }
+    LaunchedEffect(view, sort, app, filter, query, attempt) {
         while (true) {
-            state.requests(filter.takeIf { it != "all" }, query)
-                .onSuccess { list = it; failed = null }
-                .onFailure { failed = state.explain(it).text }
+            val only = filter.takeIf { it != "all" }
+            if (view == "apps") {
+                state.requestApps(only, query, sort).onSuccess { apps = it; failed = null }.onFailure { failed = state.explain(it).text }
+            } else {
+                state.requests(only, query, app).onSuccess { list = it; failed = null }.onFailure { failed = state.explain(it).text }
+            }
             refreshing = false
             delay(2000)
         }
@@ -124,6 +136,12 @@ fun RequestsScreen(state: AppState, labels: AppLabels, onBack: (() -> Unit)? = n
                         }
                     }
                     Segmented(
+                        listOf("list" to stringResource(R.string.req_view_list), "apps" to stringResource(R.string.req_view_apps)),
+                        view,
+                        { view = it; app = null },
+                        Modifier.padding(horizontal = PageGutter),
+                    )
+                    Segmented(
                         listOf(
                             "all" to stringResource(R.string.all),
                             "active" to stringResource(R.string.req_active),
@@ -136,10 +154,18 @@ fun RequestsScreen(state: AppState, labels: AppLabels, onBack: (() -> Unit)? = n
                     if (searching || query.isNotEmpty()) {
                         SearchField(query, { query = it }, stringResource(R.string.req_filter), onClose = { query = ""; searching = false }, Modifier.padding(horizontal = PageGutter))
                     }
+                    val one = app
+                    if (view == "apps") {
+                        AppsSort(sort) { sort = it }
+                    } else if (one != null) {
+                        // Showing all goes back to By app, where it came from.
+                        OneApp(one, list?.firstOrNull()?.pkg, labels) { app = null; view = "apps" }
+                    }
                     Spacer(Modifier.size(2.dp))
                 }
             }
-            val rows = list
+            val byApp = view == "apps"
+            val rows: List<Any>? = if (byApp) apps else list
             // Loading: one muted line; failed: the reason and Try again (the desktop's PageLoad).
             if (rows == null) {
                 item {
@@ -167,7 +193,17 @@ fun RequestsScreen(state: AppState, labels: AppLabels, onBack: (() -> Unit)? = n
                     )
                 }
             }
-            val shown = rows.orEmpty()
+            if (byApp) {
+                val shown = apps.orEmpty()
+                itemsIndexed(shown, key = { _, a -> "app:" + a.key }) { i, a ->
+                    Column(Modifier.padding(horizontal = PageGutter).cardItem(i == 0, i == shown.lastIndex, c.panel, c.line)) {
+                        RequestAppRow(a, labels) { app = a.key; view = "list" }
+                        if (i != shown.lastIndex) RowDivider(64.dp)
+                    }
+                }
+                return@LazyColumn
+            }
+            val shown = list.orEmpty()
             itemsIndexed(shown, key = { _, r -> r.id }) { i, r ->
                 Column(Modifier.padding(horizontal = PageGutter).cardItem(i == 0, i == shown.lastIndex, c.panel, c.line)) {
                     // Swipe an open connection left to close it, as the details' button does.
@@ -210,6 +246,59 @@ private fun AppIcon(pkg: String?, label: String, labels: AppLabels) {
 @Composable
 private fun appName(r: Request, labels: AppLabels): String =
     r.pkg?.let { labels.label(it) } ?: r.app ?: r.process ?: stringResource(R.string.req_unknown_app)
+
+/** What the figures are, and the order: by speed now or by data, as on the desktop. */
+@Composable
+private fun AppsSort(sort: String, onSort: (String) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = PageGutter),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(stringResource(R.string.req_apps_note), style = MaterialTheme.typography.bodySmall, color = linkerColors.muted, modifier = Modifier.weight(1f).padding(start = 4.dp))
+        FilterPill(stringResource(R.string.req_sort_speed), sort == "speed", { onSort("speed") })
+        FilterPill(stringResource(R.string.req_sort_total), sort == "total", { onSort("total") })
+    }
+}
+
+/** Whose requests the list shows, and the way back to all apps. */
+@Composable
+private fun OneApp(key: String, pkg: String?, labels: AppLabels, onAll: () -> Unit) {
+    val name = labels.label(pkg ?: key) ?: key.ifEmpty { stringResource(R.string.req_unknown_app) }
+    Row(Modifier.fillMaxWidth().padding(horizontal = PageGutter), verticalAlignment = Alignment.CenterVertically) {
+        Text(name, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(start = 4.dp))
+        LinkButton(stringResource(R.string.stats_show_all), onAll)
+    }
+}
+
+/** One app: its open connections and requests, its speed now, and its data. */
+@Composable
+private fun RequestAppRow(a: RequestApp, labels: AppLabels, onClick: () -> Unit) {
+    val name = a.pkg?.let { labels.label(it) } ?: a.key.ifEmpty { stringResource(R.string.req_unknown_app) }
+    Row(
+        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        AppIcon(a.pkg, name, labels)
+        Column(Modifier.weight(1f)) {
+            Text(name, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                if (a.active > 0) Box(Modifier.size(7.dp).clip(CircleShape).background(LocalTones.current.good))
+                Text(
+                    pluralStringResource(R.plurals.req_app_counts, a.requests, a.requests, a.active),
+                    style = MaterialTheme.typography.bodySmall, color = linkerColors.muted, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+        Column(horizontalAlignment = Alignment.End) {
+            Text(bytes(a.bytes), style = MaterialTheme.typography.bodySmall.merge(Numeric))
+            if (a.upBps + a.downBps > 0) {
+                Text("${bytes(a.upBps + a.downBps)}/s", style = MaterialTheme.typography.labelSmall.merge(Numeric), color = linkerColors.muted, maxLines = 1)
+            }
+        }
+    }
+}
 
 @Composable
 private fun RequestRow(r: Request, labels: AppLabels, onClick: () -> Unit) {
