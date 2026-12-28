@@ -40,7 +40,7 @@ Linker brings desktop controls and agent automation to the same proxy engine. Se
 | **Let an agent help** | Use the same engine through the CLI, local HTTP API, MCP server and installable skill, with structured output and dry-run support. Or ask the [built-in AI assistant](docs/assistant.md) with your own API key: it explains routes and suggests changes you apply. |
 | **Separate browser profiles** | An optional Dia/Chromium extension pins an independent profile to a node and checks a website before opening it. |
 
-**Protocols:** VLESS (REALITY / Vision), VMess, Shadowsocks (including 2022 and supported plugins), Trojan, Hysteria2, TUIC, SOCKS5 and HTTP(S). Transports include WebSocket, gRPC, HTTP/2 and HTTPUpgrade, with uTLS fingerprints. See the [profile reference](docs/profile.md) for configuration details and limitations.
+**Protocols:** VLESS (REALITY / Vision), VMess, Shadowsocks (including 2022 and supported plugins), Trojan, Hysteria2, TUIC, Mieru, SOCKS5 and HTTP(S). Transports include WebSocket, gRPC, HTTP/2 and HTTPUpgrade, with uTLS fingerprints. See the [profile reference](docs/profile.md) for configuration details and limitations.
 
 ## Download
 
@@ -174,6 +174,7 @@ This is **best-effort session guarding, not a zero-leak firewall**. Manually ope
 | [Terminology](docs/terminology.md) | The words the app uses, in English, Simplified and Traditional Chinese, Russian and Persian. |
 | [Browser extension](browser-extension/README.md) | Install, configure and test the launcher. |
 | [Architecture](docs/research-architecture.md) | Design and engineering background. |
+| [Versioning and releases](docs/versioning.md) | Version lines, what each number means, compatibility promises and the release checklist. |
 | [Changelog](CHANGELOG.md) | Release contents and compatibility notes. |
 
 <details>
