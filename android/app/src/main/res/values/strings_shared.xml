@@ -483,6 +483,7 @@
     <string name="chg_app_block_clear">No app is blocked when Linker is off</string>
     <string name="chg_conn_closed">Connection closed</string>
     <string name="chg_conn_closed_all">All connections closed</string>
+    <string name="chg_stats_sites_clear">Site history cleared</string>
     <string name="chg_core_started">Linker is on, at %1$s</string>
     <string name="chg_core_started_proxy">Linker is on, at %1$s, and the system proxy is set</string>
     <string name="chg_core_stopped">Linker is off</string>

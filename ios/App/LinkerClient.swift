@@ -33,14 +33,17 @@ final class LinkerClient {
 
     /// Opens Linker in the shared directory. In the Simulator, which runs no
     /// Network Extensions, the core runs in the app with a local proxy on
-    /// 127.0.0.1 (Shared.simulatorProxyPort) instead of the VPN.
-    private static func open() throws -> LinkerClient {
+    /// 127.0.0.1 (port) instead of the VPN. Tests open a directory of their
+    /// own.
+    static func open(in directory: URL = Shared.directory, port: Int = Shared.simulatorProxyPort) throws -> LinkerClient {
         var error: NSError?
-        let dir = Shared.directory.path
+        let dir = directory.path
+        // Before the daemon opens its files there.
+        Shared.keepUsageOutOfBackups(in: directory)
         // A new profile starts with this country's rules.
         LinkerkitSetSystemRegion(Locale.current.region?.identifier ?? "", Locale.preferredLanguages.joined(separator: ","))
         #if targetEnvironment(simulator)
-        let manager = LinkerkitNewInProcessManager(dir, Int32(Shared.simulatorProxyPort), &error)
+        let manager = LinkerkitNewInProcessManager(dir, Int32(port), &error)
         #else
         let manager = LinkerkitNewManager(dir, VPNController(), &error)
         #endif
@@ -261,6 +264,8 @@ struct RequestEntry: Decodable, Identifiable {
     var chain: [String]?
     var upload: Int64
     var download: Int64
+    /// The registrable domain of host; nil for an address.
+    var site: String?
     var via: String?
     var active: Bool?
     var error: String?
@@ -671,6 +676,9 @@ struct RuleListUpdateResult: Decodable {
 
 // MARK: Data usage (GET /v1/stats, GET /v1/stats/series)
 
+/// POST /v1/stats/sites/clear.
+struct ClearSitesRequest: Encodable {}
+
 /// Data used per day (the last N days) and per month, oldest first.
 struct UsageInfo: Decodable {
     var days: [UsageDay]
@@ -717,4 +725,6 @@ struct UsageSeriesItem: Decodable {
     var down: Int64
     var series: [UsagePoint]
     var other: Bool?
+    /// By site only: the same bytes by line, the most first.
+    var lines: [UsageItem]?
 }

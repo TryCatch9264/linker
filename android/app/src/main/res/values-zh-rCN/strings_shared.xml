@@ -483,6 +483,7 @@
     <string name="chg_app_block_clear">已不再阻止任何应用在 Linker 关闭时联网</string>
     <string name="chg_conn_closed">已关闭连接</string>
     <string name="chg_conn_closed_all">已关闭全部连接</string>
+    <string name="chg_stats_sites_clear">网站记录已清除</string>
     <string name="chg_core_started">Linker 已开启，地址 %1$s</string>
     <string name="chg_core_started_proxy">Linker 已开启，地址 %1$s，已设置系统代理</string>
     <string name="chg_core_stopped">Linker 已关闭</string>

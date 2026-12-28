@@ -10,8 +10,15 @@ Everything Linker uses stays on your device, in its own data folder (on iPhone a
 
 - your profile: lines (proxy servers, with their addresses and passwords), subscriptions, groups, rules and settings;
 - recent requests (which app or site, which rule and line), for the Requests page: at most the last 1,000, in memory while Linker runs;
-- latency results, data usage counts, the exit location of each line, and the results of service checks;
+- latency results, data usage counts (per app, line and device; on iPhone and iPad also per site, see below), the exit location of each line, and the results of service checks;
 - on iPhone and iPad, a small summary for the widgets: on or off, the line and the mode.
+
+**Sites in Data usage (iPhone and iPad only).** iOS does not tell Linker which app made a connection, so there Data usage counts by site instead. Linker keeps the site only (such as `youtube.com`), never a full address, with how much data went through which line:
+
+- for each of the last 31 days, up to 100 sites;
+- for each hour of today and yesterday, up to 50 sites.
+
+Older ones are removed when Linker starts and while it runs. They are in a folder that is left out of iCloud and computer backups. **Clear site history** (Settings › Data usage › By site) removes them all at once.
 
 Files that hold passwords are readable only by Linker. On a phone, the keys and passwords Linker keeps for later (an AI assistant's API key, a WebDAV password) are in the iPhone's Keychain, or encrypted with a key in the Android Keystore. Nothing here is uploaded anywhere. On a phone, deleting the app deletes it all; on a computer, so does deleting its data folder.
 

@@ -502,11 +502,23 @@ final class AppModel: ObservableObject {
     // MARK: Data usage (web/src/pages/Stats.tsx)
 
     /// The days (for the totals) and months; the series of range (today,
-    /// 7d, 30d) by line. iOS does not say which app made a connection, so a
-    /// phone shows lines only.
-    func loadUsage(range: String) {
+    /// 7d, 30d) by site or line. iOS does not say which app made a connection,
+    /// so the site stands in for the desktop's By app.
+    func loadUsage(range: String, by: String) {
         load("usage", "/v1/stats?days=31", as: UsageInfo.self) { model, u in model.usage = u }
-        load("usageSeries", "/v1/stats/series?by=line&range=\(range)&top=10", as: UsageSeries.self) { model, s in model.usageSeries = s }
+        load("usageSeries", "/v1/stats/series?by=\(by)&range=\(range)&top=\(by == "site" ? 20 : 10)", as: UsageSeries.self) { model, s in model.usageSeries = s }
+    }
+
+    /// Forgets which sites used data, on every day; the page then shows the
+    /// range again.
+    func clearSiteHistory(range: String) {
+        perform { client in
+            let ch = try client.post("/v1/stats/sites/clear", ClearSitesRequest())
+            return { model in
+                model.notice = ch.text
+                model.loadUsage(range: range, by: "site")
+            }
+        }
     }
 
     // MARK: Sites & services (web/src/pages/Sites.tsx)
