@@ -85,8 +85,10 @@ func (r *Resolved) resolveChains(names map[string]string, deleted func(string) b
 		case exit.Type == node.TypeWireGuard:
 			// A copy would be a second WireGuard peer with the same key:
 			// the server keeps one address per key, so the two would take
-			// it from each other and both break.
-			fail(i, "the exit %q is a WireGuard line, which cannot be chained (use it as the entry, or set its via)", c.Exit)
+			// it from each other and both break. A subscription can make
+			// a line WireGuard: the chain is unavailable (and a write that
+			// makes such a chain is refused, as new gone references are).
+			st.Missing, st.Why = c.Exit, ChainWhyWireGuard
 		}
 		if j, isChain := index[c.Entry]; isChain && !bad[i] {
 			settle(j, append(path, st.Line))
@@ -104,7 +106,7 @@ func (r *Resolved) resolveChains(names map[string]string, deleted func(string) b
 			}
 		}
 		if st.Missing != "" {
-			r.Gone = append(r.Gone, GoneRef{Where: "chain", Name: st.Line, Policy: st.Missing})
+			r.Gone = append(r.Gone, GoneRef{Where: "chain", Name: st.Line, Policy: st.Missing, Why: st.Why})
 		}
 		if !bad[i] && st.Missing == "" {
 			names[st.Line] = "chain"

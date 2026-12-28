@@ -2,6 +2,7 @@ package profile
 
 import (
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 
@@ -196,10 +197,18 @@ rules:
 		if err != nil {
 			t.Fatal(err)
 		}
-		for _, lines := range [][]string{nil, {"JP-1"}} {
-			if _, err := p.Resolve(airLines(lines...)); !errors.Is(err, ErrCycle) {
-				t.Errorf("%s, lines %q: %v, want a cycle", name, lines, err)
-			}
+		// With JP-1 the loop is real: refused.
+		if _, err := p.Resolve(airLines("JP-1")); !errors.Is(err, ErrCycle) {
+			t.Errorf("%s with JP-1: %v, want a cycle", name, err)
+		}
+		// Without it the profile loads (an update never breaks it), and
+		// says so; a write that brings it in is refused (daemon).
+		r, err := p.Resolve(airLines())
+		if err != nil {
+			t.Fatalf("%s without JP-1: %v", name, err)
+		}
+		if !slices.ContainsFunc(r.Gone, func(g GoneRef) bool { return g.Where == "cycle" && strings.Contains(g.Name, "cycle") }) {
+			t.Errorf("%s without JP-1: gone %+v", name, r.Gone)
 		}
 	}
 }
@@ -228,11 +237,23 @@ func TestChainedLineWireGuardExit(t *testing.T) {
 	y := strings.Replace(chainedBase, "  - {name: Exit US, type: socks, server: 10.0.0.2, port: 1080}",
 		"  - {name: Exit US, type: wireguard, server: 10.0.0.2, port: 51820, wireguard: {private_key: \"aGVsbG9oZWxsb2hlbGxvaGVsbG9oZWxsb2hlbGxvaGU=\", local_address: [10.9.0.2/32], peers: [{public_key: \"aGVsbG9oZWxsb2hlbGxvaGVsbG9oZWxsb2hlbGxvaGU=\", allowed_ips: [0.0.0.0/0]}]}}", 1)
 	p, err := Parse([]byte(y + "chains: [{entry: Home, exit: Exit US}]\n"))
-	if err == nil {
-		_, err = p.Resolve(airLines("Relay"))
+	if err != nil {
+		t.Fatal(err)
 	}
-	if err == nil || !strings.Contains(err.Error(), "WireGuard line") {
-		t.Fatalf("WireGuard exit: %v", err)
+	// It loads (a subscription can make a line WireGuard), unavailable;
+	// writing one is refused as a new gone reference (daemon).
+	r, err := p.Resolve(airLines("Relay"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if st := r.ChainStates[0]; st.Missing != "Exit US" || st.Why != ChainWhyWireGuard {
+		t.Fatalf("state %+v", st)
+	}
+	if _, ok := r.Node("Home → Exit US"); ok {
+		t.Fatal("an unavailable chain is a line")
+	}
+	if len(r.Gone) == 0 || !strings.Contains(r.Gone[0].Unknown(), "WireGuard line") {
+		t.Fatalf("gone %+v", r.Gone)
 	}
 }
 
@@ -249,5 +270,27 @@ func TestChainedLineNameBeforeSubscriptionLines(t *testing.T) {
 	}
 	if r.Sources["Relay"] != LinesFromChain || r.Sources["air/Relay"] != LinesFromSubscription+"air" {
 		t.Fatalf("sources %v", r.Sources)
+	}
+}
+
+// A node an override adds with a chain's name is left out with a warning,
+// as with any taken name: the profile loads.
+func TestChainedLineNameOverrideAdd(t *testing.T) {
+	p, err := Parse([]byte(chainedBase + `chains: [{name: Relay, entry: Home, exit: Exit US}]
+overrides:
+  - {name: A, scope: all, nodes: {add: [{name: Relay, type: trojan, server: y.example, port: 1, password: p}]}}
+`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	r, err := p.Resolve(airLines("JP 1"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r.Sources["Relay"] != LinesFromChain {
+		t.Fatalf("Relay is from %q", r.Sources["Relay"])
+	}
+	if w := warnCodes(r); !strings.Contains(w, OverrideNameTaken+":A:Relay") {
+		t.Fatalf("warnings: %s", w)
 	}
 }

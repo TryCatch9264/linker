@@ -25,7 +25,7 @@ func (s *Service) Chains() (api.ChainList, error) {
 		return out, nil
 	}
 	for _, c := range r.ChainStates {
-		out.Chains = append(out.Chains, api.Chain{Name: c.Line, Named: c.Name != "", Entry: c.Entry, Exit: c.Exit, Missing: c.Missing})
+		out.Chains = append(out.Chains, api.Chain{Name: c.Line, Named: c.Name != "", Entry: c.Entry, Exit: c.Exit, Missing: c.Missing, Why: c.Why})
 	}
 	return out, nil
 }
@@ -71,6 +71,9 @@ func (s *Service) SetChain(req api.ChainSet) (api.Change, error) {
 	if _, err := s.resolve(p); err != nil {
 		return api.Change{}, errorf(api.CodeInvalid, "the entry is a line, group or chain; the exit is a line (`linker node list`)", "%v", err)
 	}
+	if err := s.chainNamesFree(p); err != nil {
+		return api.Change{}, err
+	}
 	s.goneRenames = renamed
 	ch, err := s.apply(p, req.DryRun, sm)
 	s.goneRenames = nil
@@ -94,13 +97,6 @@ func (s *Service) RemoveChain(req api.ChainRemove) (api.Change, error) {
 		for _, w := range nodeRefs(p, req.Name) {
 			if !strings.HasPrefix(w, "group ") && w != "nickname" {
 				refs = append(refs, w)
-			}
-		}
-		for _, table := range slices.Sorted(maps.Keys(p.SubRules)) {
-			for _, line := range p.SubRules[table] {
-				if r, err := profile.ParseRule(line); err == nil && r.Policy == req.Name {
-					refs = append(refs, fmt.Sprintf("sub-rule %s: %s", table, line))
-				}
 			}
 		}
 		if len(refs) > 0 {
@@ -132,6 +128,35 @@ func chainRefs(p *profile.Profile, name string) []string {
 		}
 	}
 	return out
+}
+
+// chainNamesFree refuses p when a chain in it has a name that is not a
+// chain's now but a line's or a group's: the chain would take the name
+// over (a subscription's line yields to a chain, as "<sub>/<name>"), and
+// with it what names it. Only a line a subscription brings later yields.
+// Callers hold s.mu.
+func (s *Service) chainNamesFree(p *profile.Profile) error {
+	cur, err := s.resolve(s.prof)
+	if err != nil {
+		return nil // the change is checked on its own
+	}
+	was := map[string]bool{}
+	for _, c := range cur.ChainStates {
+		was[c.Line] = true
+	}
+	for _, c := range p.ChainedLines {
+		line := c.Line()
+		if was[line] {
+			continue
+		}
+		if _, ok := cur.Node(line); ok {
+			return reason(errorf(api.CodeInvalid, "give the chain another --name", "%q is a line", line), api.ReasonChainExists, "name", line)
+		}
+		if slices.ContainsFunc(cur.Groups, func(g profile.ResolvedGroup) bool { return g.Name == line }) {
+			return reason(errorf(api.CodeInvalid, "give the chain another --name", "%q is a group", line), api.ReasonChainExists, "name", line)
+		}
+	}
+	return nil
 }
 
 // renameChainHops points chains at renamed lines and groups. Each chain's

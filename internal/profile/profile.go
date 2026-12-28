@@ -543,7 +543,13 @@ type ChainState struct {
 	// subscription dropped it, or it is an unavailable chain); while it
 	// is set the chain is not a line: what names it treats it as gone.
 	Missing string
+	// Why is ChainWhyWireGuard when Missing is an exit that exists but is
+	// a WireGuard line (which cannot be chained); empty when it is gone.
+	Why string
 }
+
+// ChainWhyWireGuard: the chain's exit is a WireGuard line.
+const ChainWhyWireGuard = "wireguard"
 
 // Resolved is a profile with every node materialized: inline proxies plus
 // subscription nodes, and groups expanded to concrete member lists.
@@ -599,7 +605,8 @@ type Resolved struct {
 // an unknown policy is still refused (a typo).
 type GoneRef struct {
 	// Where is "rules", "sub_rules.<table>", "global", "listener",
-	// "group", "via", "chain" or "network_policy".
+	// "group", "via", "chain", "network_policy" or "cycle" (a loop through
+	// what is gone: Name says it; nothing falls back).
 	Where string `json:"where"`
 	// Index is the rule's index in Where, for rules and sub_rules.
 	Index int `json:"index"`
@@ -610,6 +617,9 @@ type GoneRef struct {
 	Line string `json:"line,omitempty"`
 	// Policy is the line or group that is gone.
 	Policy string `json:"policy"`
+	// Why is ChainWhyWireGuard for a chain whose exit is a WireGuard
+	// line: it is there, but cannot be chained.
+	Why string `json:"why,omitempty"`
 	// Using is what is used meanwhile: the main group or REJECT; empty
 	// when the place just goes without it (a group member). REJECT for a
 	// via: the node does not connect, rather than connect without its hop.
@@ -634,6 +644,10 @@ func (g GoneRef) Text() string {
 	switch {
 	case g.Where == "via":
 		return fmt.Sprintf("%s: %q to connect through is gone (not in any subscription now); the node does not connect until it is back", at, g.Policy)
+	case g.Where == "cycle":
+		return fmt.Sprintf("%s (through what is gone now): it is a loop once that is back; change the groups, via or chains named", g.Name)
+	case g.Where == "chain" && g.Why == ChainWhyWireGuard:
+		return fmt.Sprintf("%s: the exit %q is a WireGuard line now, which cannot be chained; the chain is unavailable", at, g.Policy)
 	case g.Where == "chain":
 		return fmt.Sprintf("%s: %q is gone (not in any subscription now); the chain is unavailable until it is back", at, g.Policy)
 	case g.Using != "":
@@ -659,6 +673,10 @@ func (g GoneRef) Unknown() string {
 		return fmt.Sprintf("group %q: unknown member %q", g.Name, g.Policy)
 	case g.Where == "via":
 		return fmt.Sprintf("via %q: unknown node or group %q", g.Name, g.Policy)
+	case g.Where == "cycle":
+		return g.Name
+	case g.Where == "chain" && g.Why == ChainWhyWireGuard:
+		return fmt.Sprintf("chain %q: the exit %q is a WireGuard line, which cannot be chained (use it as the entry, or set its via)", g.Name, g.Policy)
 	case g.Where == "chain":
 		return fmt.Sprintf("chain %q: unknown line or group %q", g.Name, g.Policy)
 	default:
@@ -669,7 +687,7 @@ func (g GoneRef) Unknown() string {
 // GoneKey identifies a GoneRef by what the person wrote (not by what it
 // falls back to), to tell references that were already gone from new ones.
 func (g GoneRef) GoneKey() string {
-	return g.Where + "\x00" + g.Name + "\x00" + g.Line + "\x00" + g.Policy
+	return g.Where + "\x00" + g.Name + "\x00" + g.Line + "\x00" + g.Policy + "\x00" + g.Why
 }
 
 // GoneAt is the gone reference of rule index in where ("rules" or
@@ -891,6 +909,12 @@ func (p *Profile) ResolveWith(subs SubscriptionNodes, countryOf CountryOf) (*Res
 		r.Nodes = append(r.Nodes, n)
 		r.Sources[n.Name] = LinesFromProfile
 	}
+	// The chains' names are the person's: lines that come later (from
+	// subscriptions, or overrides' adds) yield to them.
+	chainNames := map[string]bool{}
+	for _, c := range p.ChainedLines {
+		chainNames[c.Line()] = true
+	}
 	// Nodes overrides add (for a subscription, or for all of them).
 	addNodes := func(source string) []string {
 		var added []string
@@ -900,7 +924,11 @@ func (p *Profile) ResolveWith(subs SubscriptionNodes, countryOf CountryOf) (*Res
 				errs = append(errs, &OverrideError{Override: a.override, Code: OverrideInvalid, Msg: fmt.Sprintf("nodes.add: %v", err)})
 				continue
 			}
-			if prev, taken := names[n.Name]; taken {
+			prev, taken := names[n.Name]
+			if !taken && chainNames[n.Name] {
+				prev, taken = "a chain", true
+			}
+			if taken {
 				// A subscription may start shipping a node by this name
 				// after the override was written: not the person's
 				// mistake, so the profile keeps working without it.
@@ -922,10 +950,6 @@ func (p *Profile) ResolveWith(subs SubscriptionNodes, countryOf CountryOf) (*Res
 			added = append(added, n.Name)
 		}
 		return added
-	}
-	chainNames := map[string]bool{}
-	for _, c := range p.ChainedLines {
-		chainNames[c.Line()] = true
 	}
 	subNodes := map[string][]string{}
 	subNames := map[string]bool{}
@@ -1163,7 +1187,10 @@ func (p *Profile) ResolveWith(subs SubscriptionNodes, countryOf CountryOf) (*Res
 	if err := checkCycles(r.Groups, r.Chains); err != nil {
 		errs = append(errs, err)
 	} else if err := checkWrittenCycles(p, r); err != nil {
-		errs = append(errs, err)
+		// Through something gone now: the profile loads (a subscription
+		// update never breaks it), with a warning; a write that brings
+		// such a loop in is refused, as a new gone reference is.
+		r.Gone = append(r.Gone, GoneRef{Where: "cycle", Name: err.Error()})
 	}
 	fallback := r.goneFallback()
 	if p.Global != "" {

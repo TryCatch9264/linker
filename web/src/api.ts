@@ -239,6 +239,7 @@ export interface Chain {
   entry: string;
   exit: string;
   missing?: string;
+  why?: "wireguard" | string; // missing is there, but a WireGuard line (cannot be chained)
 }
 
 export interface ChainList {

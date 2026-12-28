@@ -193,6 +193,9 @@ func (s *Service) renameGroup(old string, g profile.Group, dry bool) (ch api.Cha
 	wasMain := mainGroupOf(p) == old
 	p.Groups[i] = g
 	renamed := renameGroupRefs(p, old, g.Name)
+	if err := s.chainNamesFree(p); err != nil {
+		return api.Change{}, err // a chain named after the group would take a line's name
+	}
 	s.goneRenames = maps.Clone(renamed)
 	defer func() { s.goneRenames = nil }()
 	delete(renamed, old) // its own pick moves below

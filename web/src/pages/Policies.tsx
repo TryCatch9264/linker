@@ -250,7 +250,7 @@ export default function Policies() {
                           {c.name}
                         </span>
                         {c.missing && (
-                          <span className="shrink-0 rounded bg-bad/15 px-1.5 py-px text-[11px] text-bad" title={t("chain.missing", { name: c.missing })} data-chain-missing>
+                          <span className="shrink-0 rounded bg-bad/15 px-1.5 py-px text-[11px] text-bad" title={t(c.why === "wireguard" ? "chain.wireguard" : "chain.missing", { name: c.missing })} data-chain-missing>
                             {t("chain.unavailable")}
                           </span>
                         )}

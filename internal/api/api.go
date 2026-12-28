@@ -1598,6 +1598,9 @@ type Chain struct {
 	// subscription dropped it): the chain is unavailable until it is
 	// back, and what names the chain uses what it would for a gone line.
 	Missing string `json:"missing,omitempty"`
+	// Why is "wireguard" when Missing is an exit that is there but has
+	// become a WireGuard line, which cannot be chained.
+	Why string `json:"why,omitempty"`
 }
 
 // ChainList is GET /v1/chains, in profile order.

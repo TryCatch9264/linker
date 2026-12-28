@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	"github.com/chenhg5/linker/internal/api"
+	"github.com/chenhg5/linker/internal/node"
 	"github.com/chenhg5/linker/internal/profile"
 )
 
@@ -245,8 +246,8 @@ func TestChainUnavailableAndRefs(t *testing.T) {
 	}
 	_, err := s.RemoveChain(api.ChainRemove{Name: "Tokyo"})
 	var e *api.Error
-	if !errors.As(err, &e) || e.ReasonCode != api.ReasonChainInUse || !strings.Contains(strings.Join(e.Details, ";"), "sub-rule web") {
-		t.Fatalf("remove a chain a sub-rule names: %v", err)
+	if !errors.As(err, &e) || e.ReasonCode != api.ReasonChainInUse || len(e.Details) != 1 {
+		t.Fatalf("remove a chain a sub-rule names: %v %q", err, e.Details)
 	}
 
 	list, err := s.Nodes(false)
@@ -256,5 +257,81 @@ func TestChainUnavailableAndRefs(t *testing.T) {
 	only, err := s.filterNodes(list, url.Values{"source": {"chain"}})
 	if err != nil || len(only.Nodes) != 1 || only.Nodes[0].Name != "Tokyo" {
 		t.Fatalf("source chain: %+v, %v", only, err)
+	}
+}
+
+// A chain cannot take the name of a line or group there is now (it would
+// take over what names it); a WireGuard exit is refused when written and
+// unavailable when a subscription makes the exit WireGuard.
+func TestChainNamesAndWireGuard(t *testing.T) {
+	s, _ := chainService(t)
+	_, err := s.SetChain(api.ChainSet{Name: "JP-1", Entry: "Home", Exit: "HK-1"})
+	var e *api.Error
+	if !errors.As(err, &e) || e.ReasonCode != api.ReasonChainExists || !strings.Contains(e.Message, "is a line") {
+		t.Errorf("chain named like a subscription line: %v", err)
+	}
+	for _, name := range []string{"Home", "Proxy"} {
+		if _, err := s.SetChain(api.ChainSet{Name: name, Entry: "Home", Exit: "HK-1"}); err == nil {
+			t.Errorf("chain named %s accepted", name)
+		}
+	}
+	// A group renamed so that an unnamed chain's name is a line's.
+	if _, err := s.SetChain(api.ChainSet{Entry: "Entry", Exit: "HK-1"}); err != nil {
+		t.Fatal(err)
+	}
+	if len(chainsOf(t, s)) != 1 {
+		t.Fatal("chains")
+	}
+
+	cur := s.GetProfile(true)
+	indent := cur.YAML[strings.Index(cur.YAML, "proxies:\n")+len("proxies:\n"):]
+	indent = indent[:len(indent)-len(strings.TrimLeft(indent, " "))]
+	y := strings.Replace(cur.YAML, "proxies:\n", "proxies:\n"+indent+"- {name: WG, type: wireguard, server: 10.0.0.9, port: 51820, wireguard: {private_key: \"aGVsbG9oZWxsb2hlbGxvaGVsbG9oZWxsb2hlbGxvaGU=\", local_address: [10.9.0.2/32], peers: [{public_key: \"aGVsbG9oZWxsb2hlbGxvaGVsbG9oZWxsb2hlbGxvaGU=\"}]}}\n", 1)
+	if _, err := s.PutProfile(api.Profile{YAML: y, Revision: cur.Revision}); err != nil {
+		t.Fatalf("%v\n%s", err, y)
+	}
+	if _, err := s.SetChain(api.ChainSet{Entry: "Home", Exit: "WG"}); err == nil || !strings.Contains(err.Error(), "WireGuard") {
+		t.Errorf("WireGuard exit: %v", err)
+	}
+}
+
+// A WireGuard exit a subscription brings later leaves the chain
+// unavailable; the profile still loads and changes.
+func TestChainExitTurnsWireGuard(t *testing.T) {
+	s, _ := chainService(t)
+	if _, err := s.SetChain(api.ChainSet{Name: "Tok", Entry: "Home", Exit: "JP-1"}); err != nil {
+		t.Fatal(err)
+	}
+	s.mu.Lock()
+	p := s.prof.Clone()
+	s.mu.Unlock()
+	r, err := p.ResolveWith(func(sub string) []node.Node {
+		ns := slices.Clone(s.subNodes(sub))
+		for i := range ns {
+			if ns[i].Name == "JP-1" {
+				ns[i].Type = node.TypeWireGuard
+			}
+		}
+		return ns
+	}, func(string) string { return "" })
+	if err != nil {
+		t.Fatalf("the profile no longer loads: %v", err)
+	}
+	if st := r.ChainStates[0]; st.Missing != "JP-1" || st.Why != profile.ChainWhyWireGuard {
+		t.Fatalf("state %+v", st)
+	}
+}
+
+// A loop through a line that is gone now loads (with a warning) but is
+// not written.
+func TestChainLoopThroughGoneRefused(t *testing.T) {
+	s, serve := chainService(t)
+	serve("HK-1")
+	cur := s.GetProfile(true)
+	y := strings.Replace(cur.YAML, "rules:\n", "chains:\n    - {name: A, entry: Loop, exit: JP-1}\nrules:\n", 1)
+	y = strings.Replace(y, "groups:\n", "groups:\n    - {name: Loop, type: select, proxies: [A, Home]}\n", 1)
+	_, err := s.PutProfile(api.Profile{YAML: y, Revision: cur.Revision})
+	if err == nil || !strings.Contains(err.Error(), "cycle") {
+		t.Fatalf("loop through a gone line written: %v\n%s", err, y)
 	}
 }
