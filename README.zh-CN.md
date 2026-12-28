@@ -163,6 +163,7 @@ stdout 不是终端时，CLI 输出 JSON；错误包含代码、说明、建议�
 | [术语对照](docs/terminology.md) | 界面用词的简体、繁体、英文、俄文与波斯文对照。 |
 | [浏览器扩展](browser-extension/README.md) | 安装、配置和验证启动器。 |
 | [架构设计](docs/research-architecture.md) | 设计与工程背景。 |
+| [版本与发布规则](docs/versioning.md)（英文） | 各条版本线、版本号的含义、兼容性承诺和发布清单。 |
 | [更新记录](CHANGELOG.md) | 发布内容与兼容性说明。 |
 
 <details>
