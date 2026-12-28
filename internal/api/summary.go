@@ -14,6 +14,7 @@ const (
 	SumAppBlockClear      = "app.block_clear"      //
 	SumConnClosed         = "conn.closed"          // id
 	SumConnClosedAll      = "conn.closed_all"      //
+	SumStatsSitesCleared  = "stats.sites_clear"    //
 	SumCoreStarted        = "core.started"         // listen
 	SumCoreStartedProxy   = "core.started_proxy"   // listen; the system proxy was turned on too
 	SumCoreStopped        = "core.stopped"         //
@@ -125,7 +126,7 @@ const SumArgUntil = "until"
 var Summaries = map[string][]string{
 	SumAppFollow: {"app"}, SumAppRoute: {"app", "via"},
 	SumAppBlock: {"app"}, SumAppUnblock: {"app"}, SumAppBlockSync: {"programs"}, SumAppBlockClear: nil,
-	SumConnClosed: {"id"}, SumConnClosedAll: nil,
+	SumConnClosed: {"id"}, SumConnClosedAll: nil, SumStatsSitesCleared: nil,
 	SumCoreStarted: {"listen"}, SumCoreStartedProxy: {"listen"}, SumCoreStopped: nil, SumCoreStoppedProxy: nil,
 	SumDeviceFollow: {"ip"}, SumDeviceRoute: {"ip", "via"}, SumDeviceName: {"device", "name"},
 	SumGatewayOn: {"interfaces"}, SumGatewayOff: nil,

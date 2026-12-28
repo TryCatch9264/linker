@@ -30,6 +30,7 @@ a group): follow the suggestion. MCP tools report the same as an error result.
 | Which app is using the bandwidth now (live speed per app) | `linker request apps` | `list_request_apps` |
 | Data used per day/month, by app and line | `linker stats show --days 7` | `get_stats` |
 | Which app, line or device used the most, and when (today by hour, 7d/30d by day) | `linker stats series --by device --range today` | `get_usage_series` |
+| Forget which sites used data (only Linker for iPhone keeps them); ask the person first | `linker stats clear-sites --dry-run` | — |
 | Which rule and node a request uses, and why | `linker route explain --host api.openai.com [--process Cursor]` | `explain_route` |
 | Policy groups and members | `linker group list` | `list_groups` |
 | Nodes (secrets masked); narrow a long list | `linker node list --source airport --q JP --limit 20` | `list_nodes` (`source`, `q`, `limit`) |
