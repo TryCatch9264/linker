@@ -141,6 +141,13 @@ class LinkerApi(private val manager: Manager) {
     suspend fun setAccent(accent: String) =
         call("PATCH", "/v1/settings", JSONObject().put("accent", accent))
 
+    /** Whether a newer version of the app is out (GET /v1/update); [check] asks GitHub now. */
+    suspend fun update(check: Boolean = false): Update = Update.parse(call("GET", "/v1/update" + if (check) "?force=1" else ""))
+
+    /** Whether Linker looks for new versions by itself. */
+    suspend fun setUpdateReminders(on: Boolean) =
+        call("PATCH", "/v1/settings", JSONObject().put("update_reminders", on))
+
     /** Tests latency of the named nodes (or a group's members). */
     suspend fun test(names: List<String>) =
         call("POST", "/v1/test", JSONObject().put("names", JSONArray(names)))

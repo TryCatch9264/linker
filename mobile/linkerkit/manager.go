@@ -63,6 +63,7 @@ func newManagerWithCore(dir string, host Host, platform string, c core.Core) (*M
 		Platform: platform,
 		Region:   startRegion,
 	}
+	cfg.AppVersion, cfg.UpdateAPI = appUpdate()
 	if host != nil {
 		cfg.Secrets = newHostSecrets(host, cfg.Home)
 		cfg.ReadNetwork = func(context.Context) (netinfo.Snapshot, error) {
