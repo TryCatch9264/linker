@@ -21,16 +21,28 @@ final class RequestSitesTests: XCTestCase {
     }
 
     /// The daemon's data usage, which holds sites, stays out of the phone's
-    /// backups, also after the daemon replaced the file.
-    func testUsageFolderIsLeftOutOfBackups() throws {
+    /// backups: in the folder where the daemon itself puts the file, not one
+    /// this test names.
+    func testUsageFileIsLeftOutOfBackups() throws {
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
-        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: dir) }
-        for _ in 0 ..< 2 { // each start does it again
-            try Shared.keepOutOfBackups(usageFolder: dir)
-            let folder = dir.appendingPathComponent("usage", isDirectory: true)
-            try Data("{}".utf8).write(to: folder.appendingPathComponent("stats.json"), options: .atomic)
-            XCTAssertEqual(try URL(fileURLWithPath: folder.path).resourceValues(forKeys: [.isExcludedFromBackupKey]).isExcludedFromBackup, true)
+        // A file from before there was a folder, which the daemon moves; its
+        // old hour makes the daemon write it again (the first start), too.
+        let home = dir.appendingPathComponent("linker", isDirectory: true)
+        try FileManager.default.createDirectory(at: home, withIntermediateDirectories: true)
+        try Data(#"{"version":2,"days":{},"hours":{"2020-01-01T10":{"apps":{},"vias":{"DIRECT":[1,2]}}}}"#.utf8)
+            .write(to: home.appendingPathComponent("stats.json"))
+        for _ in 0 ..< 2 {
+            let client = try LinkerClient.open(in: dir, port: 17899)
+            client.close()
+            let all = FileManager.default.enumerator(at: dir, includingPropertiesForKeys: nil)?.allObjects as? [URL] ?? []
+            let files = all.filter { $0.lastPathComponent.hasPrefix("stats.json") }
+            XCTAssertEqual(files.count, 1, "\(files)")
+            let file = try XCTUnwrap(files.first)
+            XCTAssertFalse(try String(contentsOf: file, encoding: .utf8).contains("2020-01-01"))
+            // A new URL: one keeps the values it read.
+            let folder = URL(fileURLWithPath: file.deletingLastPathComponent().path)
+            XCTAssertEqual(try folder.resourceValues(forKeys: [.isExcludedFromBackupKey]).isExcludedFromBackup, true, folder.path)
         }
     }
 

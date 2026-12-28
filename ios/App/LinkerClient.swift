@@ -33,16 +33,17 @@ final class LinkerClient {
 
     /// Opens Linker in the shared directory. In the Simulator, which runs no
     /// Network Extensions, the core runs in the app with a local proxy on
-    /// 127.0.0.1 (Shared.simulatorProxyPort) instead of the VPN.
-    private static func open() throws -> LinkerClient {
+    /// 127.0.0.1 (port) instead of the VPN. Tests open a directory of their
+    /// own.
+    static func open(in directory: URL = Shared.directory, port: Int = Shared.simulatorProxyPort) throws -> LinkerClient {
         var error: NSError?
-        let dir = Shared.directory.path
+        let dir = directory.path
         // Before the daemon opens its files there.
-        Shared.keepUsageOutOfBackups()
+        Shared.keepUsageOutOfBackups(in: directory)
         // A new profile starts with this country's rules.
         LinkerkitSetSystemRegion(Locale.current.region?.identifier ?? "", Locale.preferredLanguages.joined(separator: ","))
         #if targetEnvironment(simulator)
-        let manager = LinkerkitNewInProcessManager(dir, Int32(Shared.simulatorProxyPort), &error)
+        let manager = LinkerkitNewInProcessManager(dir, Int32(port), &error)
         #else
         let manager = LinkerkitNewManager(dir, VPNController(), &error)
         #endif
