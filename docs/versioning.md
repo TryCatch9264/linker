@@ -177,10 +177,7 @@ The [Mac prerelease workflow](../.github/workflows/prerelease-mac.yml) is separa
 
 The policy above is ahead of the repository in these places. Each needs a change before the release that depends on it.
 
-- **Tag matching for dev builds.** `Makefile` uses `git describe --tags --always --dirty` (and `ci.yml` uses `git describe --tags --always` for the Linux package). Both must add `--match 'v[0-9]*'` before the first `android-v` or `ios-v` tag exists. Otherwise desktop dev builds and the core inside phone builds take a phone tag as their version. (Pull request #567, before `android-v1.0.0`.)
 - **Pre-releases** in `release.yml`: accept `-beta.N` and `-rc.N`, and publish them with `--prerelease --latest=false`.
-- **Desktop updater tag filter.** `internal/update` relies on `releases/latest` being a `v` release. It should also reject any tag that is not `vX.Y.Z`, so a wrongly marked Android release cannot hide desktop updates. (#567, planned for v0.8.0.)
-- **Android update check.** None exists (the daemon's mobile switch turns update checks off). When one is added, it reads only `android-v` releases. (#567, planned for v0.8.0.)
 - **`main` only.** `release.yml` does not check that it runs on `main` (`release-android.yml` does), and CI green on `main` is checked by hand for both.
 
 ## Linker 1.0.0

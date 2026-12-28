@@ -12,6 +12,7 @@ The Android app now has its own versions, apart from the desktop's, and tells yo
 - **New versions:** the app asks GitHub once a day whether a newer Android version is out. If there is one, a row at the top of Settings opens its download page. You can also check by hand in Settings > About, or turn the daily check off there.
 - **Requests by app:** Requests has a **By app** view with each app's connections, data and current speed. Tap an app to see only its requests.
 - **Mieru lines:** lines with the mieru protocol work, from share links and subscriptions.
+- **Lines over a DNS tunnel (DNSTT):** for networks where little but DNS gets through. Add one from a SlipNet (`slipnet://`) link. They are slow.
 - **32-bit phones:** the universal APK no longer installs on 32-bit phones, where it could not run.
 
 **中文**
@@ -26,6 +27,7 @@ The Android app now has its own versions, apart from the desktop's, and tells yo
 - **新版本提醒：** App 每天向 GitHub 查询一次有没有新的安卓版。有的话，设置页顶部会出现一行，点开就是下载页。也可以在「设置 → 关于」里手动检查，或者关掉每天的检查。
 - **按应用看请求：** 「请求」页新增「按应用」视图，列出每个应用的连接数、流量和实时速度。点一个应用，就只看它的请求。
 - **Mieru 线路：** 支持 mieru 协议的线路，可以来自分享链接或订阅。
+- **DNS 隧道线路（DNSTT）：** 用于几乎只有 DNS 能通的网络。可以用 SlipNet 的 `slipnet://` 链接添加，速度较慢。
 - **32 位手机：** 通用安装包不再能装到 32 位手机上，以前装上也无法运行。
 
 ## v0.7.30
