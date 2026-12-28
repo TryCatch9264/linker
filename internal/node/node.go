@@ -30,11 +30,12 @@ const (
 	TypeWireGuard   = "wireguard"
 	TypeSSH         = "ssh"
 	TypeSnell       = "snell"
+	TypeMieru       = "mieru"
 )
 
 // Types lists every supported protocol type.
 var Types = []string{TypeShadowsocks, TypeVMess, TypeVLESS, TypeTrojan, TypeHysteria2, TypeHysteria, TypeTUIC,
-	TypeAnyTLS, TypeWireGuard, TypeSSH, TypeSnell, TypeSOCKS, TypeHTTP}
+	TypeAnyTLS, TypeWireGuard, TypeSSH, TypeSnell, TypeMieru, TypeSOCKS, TypeHTTP}
 
 // Fingerprints are the uTLS client fingerprints the core knows.
 var Fingerprints = []string{"chrome", "firefox", "edge", "safari", "360", "qq", "ios", "android", "random", "randomized"}
@@ -48,8 +49,8 @@ type Node struct {
 
 	// Credentials. Which fields apply depends on Type.
 	UUID     string `yaml:"uuid,omitempty" json:"uuid,omitempty"`         // vmess, vless, tuic
-	Password string `yaml:"password,omitempty" json:"password,omitempty"` // ss, trojan, hy2, hysteria (auth), tuic, anytls, snell (psk), ssh, socks, http
-	Username string `yaml:"username,omitempty" json:"username,omitempty"` // socks, http, ssh
+	Password string `yaml:"password,omitempty" json:"password,omitempty"` // ss, trojan, hy2, hysteria (auth), tuic, anytls, snell (psk), ssh, socks, http, mieru
+	Username string `yaml:"username,omitempty" json:"username,omitempty"` // socks, http, ssh, mieru
 	Method   string `yaml:"method,omitempty" json:"method,omitempty"`     // ss cipher
 	Plugin   string `yaml:"plugin,omitempty" json:"plugin,omitempty"`     // ss plugin (obfs-local, v2ray-plugin)
 	PluginOp string `yaml:"plugin_opts,omitempty" json:"plugin_opts,omitempty"`
@@ -69,7 +70,7 @@ type Node struct {
 	DownMbps     int    `yaml:"down_mbps,omitempty" json:"down_mbps,omitempty"`
 	// Ports are extra server ports for port hopping (hy2, hysteria), each
 	// a port or a range such as "20000-30000"; HopInterval is how often to
-	// switch (e.g. 30s).
+	// switch (e.g. 30s). For mieru, more ports the server listens on.
 	Ports        []string `yaml:"ports,omitempty" json:"ports,omitempty"`
 	HopInterval  string   `yaml:"hop_interval,omitempty" json:"hop_interval,omitempty"`
 	Congestion   string   `yaml:"congestion,omitempty" json:"congestion,omitempty"` // tuic: bbr, cubic, new_reno
@@ -88,6 +89,9 @@ type Node struct {
 	PrivateKeyPassphrase string   `yaml:"private_key_passphrase,omitempty" json:"private_key_passphrase,omitempty"`
 	HostKey              []string `yaml:"host_key,omitempty" json:"host_key,omitempty"`
 	HostKeyAlgorithms    []string `yaml:"host_key_algorithms,omitempty" json:"host_key_algorithms,omitempty"`
+
+	// Mieru settings (Type mieru); Username, Password and Ports apply too.
+	Mieru *Mieru `yaml:"mieru,omitempty" json:"mieru,omitempty"`
 
 	// WireGuard settings (Type wireguard).
 	WireGuard *WireGuard `yaml:"wireguard,omitempty" json:"wireguard,omitempty"`
@@ -377,6 +381,10 @@ func (n *Node) Validate() error {
 	case TypeWireGuard:
 		if err := n.WireGuard.validate(need); err != nil {
 			return fmt.Errorf("node %q: %w", n.Name, err)
+		}
+	case TypeMieru:
+		if err := n.validateMieru(need); err != nil {
+			return err
 		}
 	case TypeSOCKS, TypeHTTP:
 	default:
