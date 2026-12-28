@@ -53,12 +53,13 @@ import dev.linker.android.R
 import dev.linker.android.SCOPE_ALL
 import dev.linker.android.SCOPE_SUB
 import dev.linker.android.Subscription
+import dev.linker.android.Update
 import dev.linker.android.orphanScopes
 import dev.linker.android.overrideScope
 import dev.linker.android.problemOf
-import kotlinx.coroutines.launch
 import java.time.Duration
 import java.time.OffsetDateTime
+import kotlinx.coroutines.launch
 
 private const val SOURCE_URL = "https://github.com/chenhg5/linker"
 
@@ -101,12 +102,25 @@ fun SettingsScreen(
     page?.takeIf { it.startsWith("ovr:") }?.let { return OverridesScreen(state, it.removePrefix("ovr:")) { page = null } }
 
     LaunchedEffect(Unit) { state.refreshSubscriptions() }
+    LaunchedEffect(Unit) { state.refreshUpdate() }
 
     Column(
         Modifier.verticalScroll(scroll).padding(bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         PageHeader(stringResource(R.string.nav_settings))
+
+        // A newer version of the app: its page on GitHub, where the person
+        // downloads it (Linker installs nothing itself).
+        state.update?.let { u ->
+            u.offer?.let { v ->
+                Section(null) {
+                    NavRow(stringResource(R.string.upd_new_version, v), stringResource(R.string.upd_page), icon = R.drawable.lc_arrow_down) {
+                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(u.url)))
+                    }
+                }
+            }
+        }
 
         Section(stringResource(R.string.sub_title), stringResource(R.string.sub_subtitle)) {
             val subs = state.subscriptions
@@ -202,6 +216,10 @@ fun SettingsScreen(
                 }
                 Text(stringResource(R.string.about_license), style = MaterialTheme.typography.bodySmall, color = c.muted)
             }
+            state.update?.takeIf { !it.off }?.let { u ->
+                RowDivider(0.dp)
+                UpdateRows(u, state)
+            }
             RowDivider(0.dp)
             NavRow(stringResource(R.string.about_source), icon = R.drawable.lc_link) {
                 context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(SOURCE_URL)))
@@ -220,6 +238,46 @@ fun SettingsScreen(
         ) { Text(stringResource(R.string.sub_remove_confirm, d.name), style = MaterialTheme.typography.bodyMedium) }
         null -> {}
     }
+}
+
+/** Checking for a newer version of the app, now or by itself (the GitHub APKs only). */
+@Composable
+private fun UpdateRows(u: Update, state: AppState) {
+    val scope = rememberCoroutineScope()
+    val c = linkerColors
+    val result = when {
+        state.checkingUpdate -> stringResource(R.string.upd_checking)
+        u.offer != null -> stringResource(R.string.upd_new_version, u.offer.orEmpty())
+        u.failed -> stringResource(
+            when (u.errorKind) {
+                "rate_limited" -> R.string.upd_rate_limited
+                "unreachable" -> R.string.upd_unreachable
+                else -> R.string.upd_check_failed
+            },
+        )
+        u.checked -> stringResource(R.string.upd_up_to_date)
+        else -> null
+    }
+    Row(
+        Modifier.fillMaxWidth().padding(start = 16.dp, end = 6.dp, top = 4.dp, bottom = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            result.orEmpty(),
+            Modifier.weight(1f),
+            style = MaterialTheme.typography.bodyMedium,
+            color = if (u.failed && u.offer == null && !state.checkingUpdate) c.bad else c.muted,
+        )
+        LinkButton(stringResource(R.string.upd_check), { scope.launch { state.refreshUpdate(check = true) } }, enabled = !state.checkingUpdate)
+    }
+    RowDivider()
+    SwitchRow(
+        stringResource(R.string.set_update_reminders),
+        stringResource(R.string.upd_hint),
+        checked = state.choosingReminders ?: u.reminders,
+        onChange = { on -> scope.launch { state.setUpdateReminders(on) } },
+        enabled = state.choosingReminders == null,
+    )
 }
 
 /** A settings group: its label, then a card (the desktop's .label above a .card). */

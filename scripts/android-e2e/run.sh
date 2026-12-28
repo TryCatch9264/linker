@@ -42,6 +42,10 @@ printf '%s\n%s\n' \
 	"ss://$(printf 'aes-128-gcm:android-test' | base64 | tr -d '\n')@203.0.113.20:8388#SG%20Singapore%2001" \
 	"ss://$(printf 'aes-128-gcm:android-test' | base64 | tr -d '\n')@203.0.113.21:8388#KR%20Seoul%2002" |
 	base64 | tr -d '\n' > "$T/www/sub"
+# A stand-in for GitHub's releases: Android 9.1.0 is out, 9.2.0 is only a tag.
+mkdir -p "$T/www/gh/git/matching-refs/tags" "$T/www/gh/releases/tags"
+echo '[{"ref":"refs/tags/android-v9.1.0"},{"ref":"refs/tags/android-v9.2.0"}]' > "$T/www/gh/git/matching-refs/tags/android-v"
+echo '{"tag_name":"android-v9.1.0"}' > "$T/www/gh/releases/tags/android-v9.1.0"
 (cd "$T/www" && exec python3 -m http.server 18080 --bind 127.0.0.1 > "$T/http.log" 2>&1) &
 HTTP_PID=$!
 # A stand-in model service for the AI assistant (OpenAI-compatible).
@@ -1080,6 +1084,41 @@ if start_with "$T/p3.yaml"; then
 	fi
 else
 	bad "connect (per-app picker)"
+fi
+
+# A newer version of the app: a row at the top of Settings, and in About the
+# check and its switch. The app looks at the stand-in above. Last here, as
+# other runs must not see that row.
+step "update check"
+night_shot() { night yes; shot "$1"; night no; }
+adb shell am force-stop $PKG; sleep 3
+adb exec-in "run-as $PKG sh -c 'cat > files/update-feed'" <<FEED
+9.0.0 http://10.0.2.2:18080/gh/releases/latest
+FEED
+timeout 30 adb shell am start -W -n $PKG/.MainActivity > /dev/null
+if wait_has Settings 20 && python3 "$HERE/ui.py" tap Settings && wait_has "New version v9.1.0" 20; then
+	ok "update: Settings offers the newer version"
+	shot 21-update
+	night_shot 21-update-dark
+	for _ in 1 2 3 4 5 6 7 8 9 10; do
+		python3 "$HERE/ui.py" has "Check for new versions automatically" && break
+		adb shell input swipe 540 1600 540 900 300; sleep 1
+	done
+	shot 21-update-about
+	night_shot 21-update-about-dark
+	asked=$(grep -c matching-refs "$T/http.log")
+	python3 "$HERE/ui.py" tap "Check for updates" && sleep 4
+	[ "$(grep -c matching-refs "$T/http.log")" -gt "$asked" ] && ok "update: Check for updates asks again" || bad "update: Check for updates does not ask"
+	# Off: opening the app again asks nothing by itself.
+	python3 "$HERE/ui.py" tap "Check for new versions automatically" && sleep 2
+	asked=$(grep -c matching-refs "$T/http.log")
+	adb shell am force-stop $PKG; sleep 3
+	timeout 30 adb shell am start -W -n $PKG/.MainActivity > /dev/null
+	wait_has Settings 20 && python3 "$HERE/ui.py" tap Settings && sleep 6
+	[ "$(grep -c matching-refs "$T/http.log")" -eq "$asked" ] && ok "update: switched off, it does not ask" || bad "update: switched off, it still asks"
+else
+	bad "update: Settings does not offer the newer version"
+	shot 21-update
 fi
 
 adb shell am force-stop $PKG
