@@ -14,7 +14,12 @@ final class AppModel: ObservableObject {
     /// The lines (and groups) a speed test is measuring now; their rows show
     /// a spinner in place of the last result, and the test buttons wait.
     @Published private(set) var testing: Set<String> = []
+    /// An action runs (adding a line, updating a subscription, ...).
     @Published private(set) var busy = false
+    private var actions = 0 { didSet { busy = actions > 0 } }
+    /// Linker is being turned on or off. It has its own mark, so it works
+    /// while another action runs, and only its own button spins.
+    @Published private(set) var switching = false
     @Published var errorMessage: String?
     @Published private(set) var subscriptions: [SubscriptionInfo]? {
         // Overrides name subscriptions: read them again with the list.
@@ -267,12 +272,21 @@ final class AppModel: ObservableObject {
 
     // MARK: Actions
 
-    func toggle() {
+    /// Turns Linker on or off. A second tap while it does so is ignored.
+    @discardableResult
+    func toggle(post: ((String) throws -> Void)? = nil) -> Task<Void, Never>? {
+        guard !switching else { return nil }
         let path = running ? "/v1/core/stop" : "/v1/core/start"
-        perform { client in
-            try client.post(path, Empty())
+        let send: () throws -> Void
+        if let post {
+            send = { try post(path) }
+        } else if let client {
+            send = { try client.post(path, Empty()) }
+        } else {
             return nil
         }
+        switching = true
+        return perform({ try send(); return nil }, after: { $0.switching = false })
     }
 
     func setMode(_ mode: String) {
@@ -713,15 +727,22 @@ final class AppModel: ObservableObject {
     /// main thread) or error lands on the model, then status refreshes.
     private func perform(_ work: @escaping (LinkerClient) throws -> Apply?) {
         guard let client else { return }
-        busy = true
-        Task {
+        perform({ try work(client) })
+    }
+
+    /// The same for work that has what it needs; after runs either way.
+    @discardableResult
+    private func perform(_ work: @escaping () throws -> Apply?, after: Apply? = nil) -> Task<Void, Never> {
+        actions += 1
+        return Task {
             do {
-                let apply = try await Task.detached { try work(client) }.value
+                let apply = try await Task.detached { try work() }.value
                 apply?(self)
             } catch {
                 errorMessage = error.localizedDescription
             }
-            busy = false
+            actions -= 1
+            after?(self)
             refresh()
         }
     }
@@ -776,6 +797,9 @@ extension AppModel {
         self.notice = nil
         self.errorMessage = nil
     }
+
+    /// As if another action were running.
+    func useBusyFixture() { actions += 1 }
 }
 #endif
 
