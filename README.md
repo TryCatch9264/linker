@@ -174,6 +174,7 @@ This is **best-effort session guarding, not a zero-leak firewall**. Manually ope
 | [Terminology](docs/terminology.md) | The words the app uses, in English, Simplified and Traditional Chinese, Russian and Persian. |
 | [Browser extension](browser-extension/README.md) | Install, configure and test the launcher. |
 | [Architecture](docs/research-architecture.md) | Design and engineering background. |
+| [Versioning and releases](docs/versioning.md) | Version lines, what each number means, compatibility promises and the release checklist. |
 | [Changelog](CHANGELOG.md) | Release contents and compatibility notes. |
 
 <details>
