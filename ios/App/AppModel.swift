@@ -54,24 +54,8 @@ final class AppModel: ObservableObject {
     @Published private(set) var loadErrors: [String: String] = [:]
     /// The tab on screen (Home's line card opens Lines).
     @Published var tab: AppTab = .home {
-        didSet {
-            noteTroubles()
-            noteUpdate()
-        }
+        didSet { noteTroubles() }
     }
-    /// The newest release Linker knows (GET /v1/update).
-    @Published private(set) var update: UpdateInfo? {
-        didSet { noteUpdate() }
-    }
-    /// A check the person asked for is under way.
-    @Published private(set) var checkingUpdate = false
-    /// Linker looks for new versions by itself, as the switch shows it.
-    @Published private(set) var updateReminders = true
-    /// The newer version Settings has shown (UpdateReminder).
-    @Published private var seenUpdate = UserDefaults.standard.string(forKey: UpdateReminder.key)
-    /// The latest load of update; an older answer is dropped.
-    private var updateLoad = 0
-    private var loadingUpdate = false
     /// An accent colour chosen here, shown while it is saved and until the
     /// status says the same (the desktop's chooseAccent does the same).
     @Published private var pendingAccent: AccentChoice?
@@ -125,18 +109,6 @@ final class AppModel: ObservableObject {
         SubscriptionTroubles.unseen(in: subscriptions ?? [], seen: seenTroubles)
     }
 
-    /// The Settings tab's badge: those, and a newer version not seen yet.
-    var settingsBadge: Int {
-        unseenTroubles + (UpdateReminder.unseen(update, seen: seenUpdate) ? 1 : 0)
-    }
-
-    /// Settings open: the newer version, a row there, is seen.
-    private func noteUpdate() {
-        guard tab == .settings, let v = UpdateReminder.newer(update), v != seenUpdate else { return }
-        seenUpdate = v
-        defaults?.set(v, forKey: UpdateReminder.key)
-    }
-
     /// Settings open: every trouble is seen. Else forgets those that are gone.
     private func noteTroubles() {
         guard let subscriptions else { return }
@@ -188,9 +160,8 @@ final class AppModel: ObservableObject {
                 pathMonitor.pathUpdateHandler = { _ in opened.networkChanged() }
                 pathMonitor.start(queue: DispatchQueue(label: "dev.linker.ios.path"))
                 refresh()
-                // For the Settings tab's badge (settingsBadge).
+                // For the Settings tab's badge (unseenTroubles).
                 loadSubscriptions()
-                loadUpdate()
             } catch {
                 errorMessage = error.localizedDescription
             }
@@ -206,10 +177,7 @@ final class AppModel: ObservableObject {
         guard active else { return }
         open()
         // Coming back: plans and failed updates may have changed meanwhile.
-        if client != nil {
-            loadSubscriptions()
-            loadUpdate()
-        }
+        if client != nil { loadSubscriptions() }
         ticks = 0
         timer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
             Task { @MainActor in self?.tick() }
@@ -221,46 +189,6 @@ final class AppModel: ObservableObject {
         ticks += 1
         // Not during an action: it brings the list itself.
         if ticks % 30 == 0, !busy { loadSubscriptions() }
-        if ticks % 600 == 0 { loadUpdate() }
-    }
-
-    /// Reads what Linker knows about releases. Linker asks GitHub at most
-    /// once an hour, and only with reminders on, unless check is set: the
-    /// person asked. The answer can take a minute on a bad network, so one
-    /// load runs at a time; restart starts another one all the same.
-    func loadUpdate(check: Bool = false, restart: Bool = false) {
-        guard let client, check || restart || !loadingUpdate else { return }
-        updateLoad += 1
-        let load = updateLoad
-        loadingUpdate = true
-        checkingUpdate = check
-        Task {
-            let info: UpdateInfo? = await background { try client.get(check ? "/v1/update?force=1" : "/v1/update", as: UpdateInfo.self) }
-            guard load == updateLoad else { return }
-            loadingUpdate = false
-            checkingUpdate = false
-            guard let info else { return }
-            update = info
-            updateReminders = info.reminders
-        }
-    }
-
-    /// Turns looking for new versions on or off (the desktop's setting).
-    func setUpdateReminders(_ on: Bool) {
-        guard let client, on != updateReminders else { return }
-        updateReminders = on
-        updateLoad += 1 // an answer from before says the old setting
-        loadingUpdate = false
-        checkingUpdate = false
-        Task {
-            do {
-                _ = try await Task.detached { try client.patch("/v1/settings", UpdateRemindersPatch(updateReminders: on)) }.value
-            } catch {
-                updateReminders = !on
-                errorMessage = error.localizedDescription
-            }
-            loadUpdate(restart: true)
-        }
     }
 
     func refresh() {
@@ -815,10 +743,9 @@ extension AppModel {
                     nodes: [String: NodeBrief] = [:], subscriptions: [SubscriptionInfo]? = nil, requests: [RequestEntry] = [],
                     sites: SitesInfo? = nil, rules: [RuleInfo]? = nil, modules: [ModuleInfo]? = nil,
                     usage: UsageInfo? = nil, usageSeries: UsageSeries? = nil, tab: AppTab = .home, testing: Set<String> = [],
-                    update: UpdateInfo? = nil, defaults: UserDefaults? = nil) {
+                    defaults: UserDefaults? = nil) {
         self.defaults = defaults
         self.seenTroubles = Set(defaults?.stringArray(forKey: SubscriptionTroubles.key) ?? [])
-        self.seenUpdate = defaults?.string(forKey: UpdateReminder.key)
         self.status = status
         self.testing = testing
         self.traffic = traffic
@@ -833,8 +760,6 @@ extension AppModel {
         self.modules = modules
         self.usage = usage
         self.usageSeries = usageSeries
-        self.update = update
-        self.updateReminders = update?.reminders ?? true
         self.tab = tab
         self.notice = nil
         self.errorMessage = nil

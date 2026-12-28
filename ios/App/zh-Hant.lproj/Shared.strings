@@ -571,11 +571,13 @@
 "phone.addCopied" = "新增已複製的內容";
 "phone.addCopiedBody" = "你複製的訂閱位址、分享連結或設定。";
 "phone.addLinesHint" = "請在線路頁新增線路。";
+"phone.appVersion" = "App 版本";
 "phone.autoAdded" = "已新增，點它即可使用最快的線路";
 "phone.cameraOff" = "相機權限已關閉";
 "phone.cameraOffBody" = "請在「設定」中允許 Linker 使用相機，以掃描 QR Code。";
 "phone.cancel" = "取消";
 "phone.clipboardEmpty" = "剪貼簿裡沒有文字。";
+"phone.coreVersion" = "Linker 核心";
 "phone.filter" = "篩選";
 "phone.killSwitch" = "斷網保護";
 "phone.killSwitch.error" = "無法變更斷網保護：{err}";
@@ -603,9 +605,6 @@
 "phone.subdel.none" = "它現在沒有線路，策略組裡也不再有它。刪除後可以馬上復原。";
 "phone.testWhenOn" = "開啟後可以在線路頁測速。";
 "phone.undoChanged" = "之後設定檔又有變更，所以沒有復原。";
-"phone.updateHint" = "Linker 開啟時會向 GitHub 查詢最新版本。關掉後，只在你點「檢查更新」時查詢。";
-"phone.updateIn" = "在 TestFlight 中更新";
-"phone.updateLater" = "新版本到達 TestFlight 可能比 GitHub 稍晚。";
 "phone.vpnOnce" = "iOS 會請你允許一次 Linker 的 VPN 設定。";
 "phone.whereHint" = "輸入網站，依現在的規則看它會命中哪條規則、走哪條線路。";
 "plan.alert.exhausted" = "流量已用完";
@@ -945,7 +944,6 @@
 "set.theme.dark" = "深色";
 "set.theme.light" = "淺色";
 "set.theme.system" = "跟隨系統";
-"set.updateReminders" = "自動檢查並提醒新版本";
 "sites.addList" = "訂閱";
 "sites.addSite" = "新增";
 "sites.byModule" = "由模組「{name}」決定";
@@ -1081,11 +1079,3 @@
 "sub.usingCache" = "正在使用上次成功更新的 {n} 條線路（{ago}）";
 "subEdit.manual" = "只手動更新";
 "subdel.title" = "刪除訂閱 {name}？";
-"upd.check" = "檢查更新";
-"upd.checkFailed" = "檢查更新失敗";
-"upd.checking" = "正在檢查…";
-"upd.newVersion" = "有新版本 {v}";
-"upd.rateLimited" = "GitHub 限流，稍後再試";
-"upd.title" = "版本";
-"upd.unreachable" = "連不上 GitHub";
-"upd.upToDate" = "已是最新";

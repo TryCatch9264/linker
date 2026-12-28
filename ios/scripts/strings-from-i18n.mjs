@@ -30,8 +30,6 @@ const KEYS = ["ag.title", "subdel.title", "ov.where", "ov.check", "ov.matched", 
   "set.theme", "set.theme.system", "set.theme.light", "set.theme.dark",
   "set.accent", "set.accent.mist", "set.accent.sage", "set.accent.mint", "set.accent.clay", "set.accent.mono",
   "ovr.link", "ovr.allTitle", "ovr.subTitle", "ovr.scopeAll", "ovr.count", "ovr.countOff", "ovr.hasWarnings", "ovr.on", "ovr.off", "ovr.offHint", "ovr.inactive", "ovr.orphan", "ovr.empty", "ovr.phoneReadOnly", "ovr.ops.rules", "ovr.ops.nodes", "ovr.ops.groups", "ovr.ops.none", "ovr.warn.no_match", "ovr.warn.scope_missing", "ovr.warn.field_unsupported", "ovr.warn.insecure", "ovr.warn.name_taken", "ovr.warn.header_skipped", "ovr.warn.via_plaintext", "ovr.warn.no_diff", "ovr.mark.from", "ovr.mark.removed",
-  // Settings > About: the version and the update check, in the desktop's words.
-  "set.updateReminders", "upd.title", "upd.upToDate", "upd.newVersion", "upd.check", "upd.checking", "upd.unreachable", "upd.rateLimited", "upd.checkFailed",
 ];
 
 // The dictionaries and their .lproj folders.

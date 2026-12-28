@@ -571,11 +571,13 @@
 "phone.addCopied" = "Добавить скопированное";
 "phone.addCopiedBody" = "Скопированный адрес подписки, ссылки на серверы или конфигурация.";
 "phone.addLinesHint" = "Добавьте серверы на странице «Серверы».";
+"phone.appVersion" = "Версия приложения";
 "phone.autoAdded" = "Добавлено. Нажмите, чтобы использовать самый быстрый сервер";
 "phone.cameraOff" = "Нет доступа к камере";
 "phone.cameraOffBody" = "Чтобы сканировать QR-коды, разрешите Linker доступ к камере в Настройках.";
 "phone.cancel" = "Отмена";
 "phone.clipboardEmpty" = "В буфере обмена нет текста.";
+"phone.coreVersion" = "Ядро Linker";
 "phone.filter" = "Фильтр";
 "phone.killSwitch" = "Аварийная блокировка";
 "phone.killSwitch.error" = "Не удалось изменить аварийную блокировку: {err}";
@@ -603,9 +605,6 @@
 "phone.subdel.none" = "Сейчас в ней нет серверов. Она также исчезнет из ваших групп прокси. Это можно сразу отменить.";
 "phone.testWhenOn" = "Когда Linker включён, скорость каждого сервера можно проверить на странице «Серверы».";
 "phone.undoChanged" = "Профиль с тех пор изменился, поэтому отмена не выполнена.";
-"phone.updateHint" = "Пока Linker открыт, он узнаёт у GitHub о новой версии. Если выключить, проверка идёт только по кнопке «Проверить обновления».";
-"phone.updateIn" = "Обновить в TestFlight";
-"phone.updateLater" = "В TestFlight новая версия может появиться чуть позже, чем на GitHub.";
 "phone.vpnOnce" = "iOS один раз попросит разрешить конфигурацию VPN для Linker.";
 "phone.whereHint" = "Введите сайт, чтобы увидеть, какое правило и какой сервер для него сработают при текущих правилах.";
 "plan.alert.exhausted" = "Трафик закончился";
@@ -945,7 +944,6 @@
 "set.theme.dark" = "Тёмное";
 "set.theme.light" = "Светлое";
 "set.theme.system" = "Система";
-"set.updateReminders" = "Автоматически проверять новые версии";
 "sites.addList" = "Подписаться";
 "sites.addSite" = "Добавить";
 "sites.byModule" = "Определяет модуль {name}";
@@ -1081,11 +1079,3 @@
 "sub.usingCache" = "{n, plural, one {Используется # сервер} few {Используются # сервера} many {Используются # серверов} other {Используются # сервера}} из последнего удачного обновления ({ago})";
 "subEdit.manual" = "Только вручную";
 "subdel.title" = "Удалить {name}?";
-"upd.check" = "Проверить обновления";
-"upd.checkFailed" = "Не удалось проверить обновления";
-"upd.checking" = "Проверка…";
-"upd.newVersion" = "Новая версия {v}";
-"upd.rateLimited" = "Лимит запросов GitHub; попробуйте позже";
-"upd.title" = "Версия";
-"upd.unreachable" = "GitHub недоступен";
-"upd.upToDate" = "Обновлений нет";

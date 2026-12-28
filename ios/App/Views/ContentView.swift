@@ -21,9 +21,9 @@ struct ContentView: View {
                 .tag(AppTab.sites)
             SettingsView()
                 .tabItem { Label(Words.ui("nav.settings"), systemImage: "gearshape") }
-                // Subscriptions that need a look and a newer Linker (rows in
-                // Settings), until Settings was open.
-                .badge(model.settingsBadge)
+                // Subscriptions that need a look (a row in Settings), until
+                // Settings was open.
+                .badge(model.unseenTroubles)
                 .tag(AppTab.settings)
         }
         // Above the tab bar, clear of every page's navigation bar buttons.
