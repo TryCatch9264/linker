@@ -2,8 +2,10 @@ package daemon
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"net/http/httptest"
+	"net/netip"
 	"strings"
 	"testing"
 )
@@ -50,5 +52,63 @@ func TestProviderListsOnlyPublic(t *testing.T) {
 	req, _ = http.NewRequest(http.MethodGet, "http://cdn.example.net/a", nil)
 	if err := redir(req, []*http.Request{prev}); err == nil {
 		t.Error("https to http allowed")
+	}
+}
+
+// directCore answers LookupDirect, as the real core does with its direct
+// DNS server.
+type directCore struct {
+	fakeCore
+	addrs []netip.Addr
+	asked *int
+}
+
+func (c directCore) LookupDirect(_ context.Context, _ string) ([]netip.Addr, error) {
+	*c.asked++
+	return c.addrs, nil
+}
+
+// In enhanced mode the system answers with a fake address: the real one
+// comes from the core's direct DNS server and is checked like any other.
+func TestProviderAddrsFakeIP(t *testing.T) {
+	old := providerLookup
+	defer func() { providerLookup = old }()
+	answer := []netip.Addr{netip.MustParseAddr("198.18.0.7")}
+	providerLookup = func(context.Context, string) ([]netip.Addr, error) { return answer, nil }
+	off := false
+	asked := 0
+	ctx := context.Background()
+	for _, tc := range []struct {
+		real []netip.Addr
+		want string
+	}{
+		{[]netip.Addr{netip.MustParseAddr("93.184.216.34")}, "93.184.216.34"},
+		{[]netip.Addr{netip.MustParseAddr("127.0.0.1")}, "error"},
+		{[]netip.Addr{netip.MustParseAddr("10.0.0.1"), netip.MustParseAddr("2606:4700::1111")}, "2606:4700::1111"},
+	} {
+		s := &Service{core: directCore{fakeCore: fakeCore{on: &off}, addrs: tc.real, asked: &asked}}
+		got, err := s.providerAddrs(ctx, "lists.example.com")
+		if tc.want == "error" {
+			if !errors.Is(err, errNotPublic) {
+				t.Errorf("%v: %v, %v", tc.real, got, err)
+			}
+			continue
+		}
+		if err != nil || len(got) != 1 || got[0].String() != tc.want {
+			t.Errorf("%v: %v, %v", tc.real, got, err)
+		}
+	}
+	if asked != 3 {
+		t.Errorf("the core was asked %d times", asked)
+	}
+	// A core that cannot look up directly: refused, not fetched through it.
+	s := &Service{core: fakeCore{on: &off}}
+	if _, err := s.providerAddrs(ctx, "lists.example.com"); !errors.Is(err, errNoRealAddr) {
+		t.Errorf("fake answer without a direct lookup: %v", err)
+	}
+	// No fake answer: the system's public addresses, the others left out.
+	answer = []netip.Addr{netip.MustParseAddr("192.168.1.1"), netip.MustParseAddr("1.1.1.1")}
+	if got, err := s.providerAddrs(ctx, "lists.example.com"); err != nil || len(got) != 1 || got[0].String() != "1.1.1.1" {
+		t.Errorf("system answer: %v, %v", got, err)
 	}
 }

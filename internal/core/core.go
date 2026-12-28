@@ -6,6 +6,7 @@ package core
 import (
 	"context"
 	"errors"
+	"net/netip"
 	"time"
 )
 
@@ -285,6 +286,14 @@ type Downloader interface {
 // would see it.
 type DNSResolver interface {
 	QueryDNS(ctx context.Context, name, qtype string) (*DNSResponse, error)
+}
+
+// DirectLookup is implemented by cores that can resolve a name with their
+// direct DNS server alone: no DNS rules, no fake IPs. Linker uses it when
+// the system's answer is one of the core's fake addresses (enhanced mode)
+// and it must know the real one.
+type DirectLookup interface {
+	LookupDirect(ctx context.Context, name string) ([]netip.Addr, error)
 }
 
 // DNSResponse is the core's answer to one query.
