@@ -38,6 +38,11 @@ export interface ProfileGroup {
 export interface GroupConfigList {
   groups: ProfileGroup[];
   subscriptions: string[];
+  // Groups that subscriptions bring (rules_and_groups) as used now; not in
+  // groups, which are the profile's own.
+  subscription_groups?: { subscription: string; group: ProfileGroup }[];
+  // Group name -> the subscription whose group the person's own copy replaces.
+  detached?: Record<string, string>;
 }
 
 export interface GroupState {
@@ -55,6 +60,10 @@ export interface GroupState {
   // Smart groups: how many sites moved to a line faster for them in the
   // last hour (a count; never which sites).
   site_moves?: number;
+  // The subscription the group comes from (rules_and_groups).
+  subscription?: string;
+  // The subscription whose group of this name the person's own copy replaces.
+  detached?: string;
 }
 
 export interface MemberScore {
@@ -412,6 +421,13 @@ export interface Subscription {
   // Set when update_via is system_proxy but the last update went
   // automatically: "linker", "none", "pac" or "unreadable".
   update_via_note?: string;
+  // Also use the rules and policy groups of a Clash config it serves.
+  rules_and_groups?: boolean;
+  skip_groups?: string[]; // its groups the person removed
+  // Its last download had rules or groups (counted).
+  routing?: boolean;
+  routing_groups?: number;
+  routing_rules?: number;
   nodes: number;
   updated_at?: string; // last successful update
   last_attempt?: string;
@@ -433,6 +449,8 @@ export interface SubscriptionSet {
   flag?: boolean;
   user_agent?: string; // "" goes back to Linker's own
   update_via?: string; // "" (automatic) or "system_proxy"
+  rules_and_groups?: boolean;
+  skip_groups?: string[]; // [] brings removed groups back
   // Renames the subscription; groups, the lines setting and overrides that name it follow.
   new_name?: string;
   dry_run?: boolean;
@@ -949,7 +967,8 @@ export interface ModulePreview {
 export interface ModuleInfo {
   name: string;
   description?: string;
-  source: string; // "text", or the https address (masked)
+  source: string; // "text", "subscription", or the https address (masked)
+  subscription?: string; // source "subscription": the subscription it comes from
   remote: boolean;
   interval?: string;
   enabled: boolean;
@@ -1552,7 +1571,7 @@ export const api = {
     if (!s?.url) throw new Error(`no subscription named ${name}`);
     return s.url;
   },
-  addSubscription: (s: { name: string; url: string; filter?: string; interval?: string; group?: string; user_agent?: string; update_via?: string }) =>
+  addSubscription: (s: { name: string; url: string; filter?: string; interval?: string; group?: string; user_agent?: string; update_via?: string; rules_and_groups?: boolean }) =>
     call<Change>("POST", "/v1/subscriptions/add", { ...s, update: true }),
   updateSubscriptions: (names?: string[]) =>
     call<{ name: string; nodes: number; error?: string; error_code?: string; error_args?: Record<string, string> }[]>("POST", "/v1/subscriptions/update", { names }),

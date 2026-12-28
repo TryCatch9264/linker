@@ -452,6 +452,21 @@ type GroupSet struct {
 type GroupConfigList struct {
 	Groups        []profile.Group `json:"groups"`
 	Subscriptions []string        `json:"subscriptions"`
+	// SubscriptionGroups are the groups subscriptions bring with their
+	// rules (rules_and_groups), as used now. Editing one (POST
+	// /v1/groups/set under its name) saves a copy among Groups, which is
+	// used from then on and not updated: Detached names those copies
+	// (group -> subscription). Removing the copy (POST /v1/groups/remove)
+	// brings the subscription's back; removing a subscription's group
+	// leaves it out (the subscription's skip_groups).
+	SubscriptionGroups []SubscriptionGroup `json:"subscription_groups,omitempty"`
+	Detached           map[string]string   `json:"detached,omitempty"`
+}
+
+// SubscriptionGroup is a policy group a subscription brings.
+type SubscriptionGroup struct {
+	Subscription string        `json:"subscription"`
+	Group        profile.Group `json:"group"`
 }
 
 // GroupRemove is POST /v1/groups/remove. A group still referred to (by
@@ -560,9 +575,15 @@ type SubscriptionInstall struct {
 // the provider's token.
 type SubscriptionInfo struct {
 	profile.Subscription
-	Nodes     int    `json:"nodes"`
-	UpdatedAt string `json:"updated_at,omitempty"` // last successful update
-	LastError string `json:"last_error,omitempty"` // of the last attempt, if it failed
+	Nodes int `json:"nodes"`
+	// Routing: its last download was a Clash config with policy groups or
+	// rules, which rules_and_groups can use; RoutingGroups and
+	// RoutingRules count them as the provider wrote them.
+	Routing       bool   `json:"routing,omitempty"`
+	RoutingGroups int    `json:"routing_groups,omitempty"`
+	RoutingRules  int    `json:"routing_rules,omitempty"`
+	UpdatedAt     string `json:"updated_at,omitempty"` // last successful update
+	LastError     string `json:"last_error,omitempty"` // of the last attempt, if it failed
 	// LastErrorCode and LastErrorArgs: which known problem it was (Reasons).
 	LastErrorCode string            `json:"last_error_code,omitempty"`
 	LastErrorArgs map[string]string `json:"last_error_args,omitempty"`
@@ -604,7 +625,13 @@ type SubscriptionSet struct {
 	UserAgent *string `json:"user_agent,omitempty"`
 	// UpdateVia: "" (automatic) or "system_proxy" (Subscription.UpdateVia).
 	UpdateVia *string `json:"update_via,omitempty"`
-	DryRun    bool    `json:"dry_run,omitempty"`
+	// RulesAndGroups: also use the Clash config's rules, policy groups
+	// and rule lists (Subscription.RulesAndGroups).
+	RulesAndGroups *bool `json:"rules_and_groups,omitempty"`
+	// SkipGroups replaces the list of its groups left out
+	// (Subscription.SkipGroups); [] brings them all back.
+	SkipGroups *[]string `json:"skip_groups,omitempty"`
+	DryRun     bool      `json:"dry_run,omitempty"`
 }
 
 // SubscriptionPreview is POST /v1/subscriptions/preview: the cached nodes

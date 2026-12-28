@@ -646,6 +646,26 @@ lines_from: subscription:airport
 
 Switch it on the Lines page (Subscription), in the menu bar or tray menu, or with `linker sub use --name airport` (`manual` for the lines added by hand, `all` for every line). When the main group's line is not one of the source's, it moves to the source's fastest line (the first when none was tested). Removing that subscription goes back to every line; importing a Clash or Surge configuration keeps the current choice. It is part of the profile, so backups carry it.
 
+### Rules and groups from a subscription
+
+Some providers serve a whole Clash or mihomo configuration: lines, and also policy groups, rules and rule lists. By default Linker takes only the lines. With `rules_and_groups` on, it also uses the rest, and each update brings the provider's changes:
+
+```yaml
+subscriptions:
+  - {name: airport, url: "https://…", rules_and_groups: true}
+```
+
+Turn it on in the subscription's settings in the app (**Also use its rules and policy groups**), or with `linker sub add --rules-and-groups` or `linker sub set --name airport --rules-and-groups`. `--no-rules-and-groups` turns it off. It is off by default. Importing a Clash configuration file once (**Import a Clash config file**) is unchanged.
+
+- **Where it goes.** The provider's rules, groups and rule lists are not written into your profile. They are kept with the subscription's cached lines and laid over the profile like a module. The Modules page lists them as one entry, "Rules and policy groups from subscription airport". You can switch it off or move it among your modules, which apply before your own rules. It is not edited or removed there: it goes when the subscription stops bringing them. The provider's `MATCH` is not taken, so your final rule stays.
+- **Groups.** The provider's groups appear on the Policy groups page marked "from airport", with members renamed as your renames, filters and flags make them. Lines your filters leave out are left out of the groups, and a group left without lines is skipped. What you choose in a group is kept across updates by name. `relay` groups and members from the config's own `proxy-providers` (`use`) are skipped. Other unknown types work as `select`.
+- **Your edits win.** Editing one of these groups saves your own copy in the profile. Updates no longer change it ("detached from airport"). **Re-attach**, or removing your copy, goes back to the subscription's group. Removing one of the subscription's groups leaves it out from then on (`skip_groups`). Bring removed groups back in the subscription's settings or with `linker sub set --restore-groups`.
+- **Names.** A group with the name of one of yours, or of a line, is skipped: yours is used, and its rules go to it, and so do the subscription's groups that list it. When two subscriptions both have a group with the same name, the one added later gets its subscription's name after its own, `Auto (airport)`, and its rules and members follow. Switching the other subscription's rules and groups off, or moving modules, does not change that name, so choices, rules, edits and removals made under it stay, and a rule naming `Auto` never moves to another subscription's group.
+- **Group settings** are kept within reason: a test interval of at least a minute, a tolerance of at most 65535 ms, a timeout of at most a minute.
+- **When the core refuses them.** The provider's config is checked like your profile. If the core still refuses what it brings, that subscription's rules and groups are left out, the rest of Linker keeps working, and the module says why; the next update or change tries them again.
+- **Rule lists.** The config's `rule-providers` that its taken rules use, with a public http(s) `url`, are downloaded like your other rule lists: same size limit, updated at most hourly, at most 64 per subscription. Lists in mrs format, without an address, or at an address on this computer or its networks are skipped, and so are the rules that use them. They are downloaded directly, and only from public addresses: a name that resolves to this computer or its networks, or a redirect to one, fails the download (the list's rules match nothing until it works). In enhanced mode, where names resolve to Linker's own placeholder addresses, Linker asks its direct DNS server for the real address and checks that. Only when it cannot (with a Linker Helper too old to answer) does the download go through Linker's proxy. Your own rule lists may be on your network. A list of yours, or of a subscription earlier in the module list, with the same name and address is shared. With another address, the subscription's is skipped.
+- **What is skipped, and why**, is listed on the module's entry, as for modules: `linker module list`, or `GET /v1/modules`.
+
 ## Overrides
 
 `overrides` keeps your own changes apart from what subscriptions and imported configurations bring, so they survive subscription updates and a Clash or Surge import (design: [design-subscription-overrides.md](design-subscription-overrides.md)). Each override has a `name`, a `scope` (`all`, or `subscription:<name>`), `enabled` (on unless `false`) and any of:

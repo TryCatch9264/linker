@@ -251,6 +251,9 @@ type subCache struct {
 	LastErrorCode string             `yaml:"last_error_code,omitempty"`
 	LastErrorArgs map[string]string  `yaml:"last_error_args,omitempty"`
 	Skipped       []node.SkippedItem `yaml:"skipped,omitempty"`
+	// Routing is the config's own groups, rules and rule lists, kept for
+	// rules_and_groups (subrouting.go).
+	Routing *node.ClashRouting `yaml:"routing,omitempty"`
 	// LastAttempt is the last fetch, successful or not; Failures counts
 	// failed fetches in a row, for backing off (subRetryAfter).
 	LastAttempt time.Time `yaml:"last_attempt,omitempty"`
@@ -355,6 +358,8 @@ type Service struct {
 	// proxyReapplied: when checkSystemProxy turned the OS proxy back on.
 	proxyReapplied []time.Time
 	http           *http.Client
+	pub            *http.Client // providers' rule lists (publicClient)
+	pubOnce        sync.Once
 
 	// ctrl and secret address the core's private stats API.
 	ctrl, secret string
@@ -434,6 +439,30 @@ type Service struct {
 	// build used it, modPreviews modules waiting to be added (modules.go).
 	mods    map[string]*profile.Module
 	modView map[string]modView
+	// subSets are the rule lists the subscriptions' rules and groups
+	// bring, as of the last build: copies are kept like the profile's.
+	subSets []profile.RuleSet
+	// subGroups are the subscriptions' groups and subDetached the
+	// person's groups that replace one (name -> subscription), as of the
+	// last build.
+	subGroups   []api.SubscriptionGroup
+	subDetached map[string]string
+	// subOut are subscription modules whose rules and groups the core
+	// refused in the last build (module name -> why): left out until the
+	// next build, which tries them again. subOutNoted says it once.
+	subOut      map[string]string
+	subOutNoted map[string]string
+	// subRefused remembers, by module, the content (the subscription's
+	// cached routing) the core refused and why: the next build leaves it
+	// out first, rather than build once with it and again per module.
+	// A new download is tried again.
+	subRefused map[string]subRefusal
+	// trial: the build under way tries a profile that may not be kept (a
+	// dry run, a check, a change that may fail): it saves no state.
+	trial bool
+	// buildRefused: the last buildOnce failed because the compiler or the
+	// core refused the configuration, not the profile.
+	buildRefused bool
 	// goneRenames are the names the change being applied renames: a
 	// reference to something missing that it renames is not new
 	// (newlyGone).
@@ -846,6 +875,120 @@ func actFirst(e *api.Error) *api.Error {
 // build resolves, compiles and checks p, with the network policy's
 // overlay (mode, lines) on top.
 func (s *Service) build(p *profile.Profile) (*profile.Resolved, *compile.Result, []byte, error) {
+	// Content the core refused before is left out first: one build while
+	// it stays refused.
+	if known := s.knownRefused(); len(known) > 0 {
+		s.subOut = known
+		r, res, cfg, err := s.buildOnce(p)
+		if err == nil {
+			s.noteSubOut(res, slices.Sorted(maps.Keys(known)), known)
+			return r, res, cfg, nil
+		}
+	}
+	s.subOut = nil
+	r, res, cfg, err := s.buildOnce(p)
+	if err == nil || !s.buildRefused {
+		if err == nil {
+			s.noteSubOut(res, nil, nil)
+		}
+		return r, res, cfg, err
+	}
+	// The core (or the compiler) refused the configuration. A
+	// subscription's rules and groups come from afar and are checked only
+	// as a profile is: leave them out, then take back each the core
+	// accepts, rather than let one provider's config stop Linker.
+	var subs []string
+	for _, m := range s.st.Modules {
+		if _, used := s.modView[m.Name]; m.Sub != "" && m.Enabled && used {
+			subs = append(subs, m.Name)
+		}
+	}
+	if len(subs) == 0 {
+		return r, res, cfg, err
+	}
+	out := map[string]string{}
+	for _, m := range subs {
+		out[m] = err.Error()
+	}
+	s.subOut = out
+	if r, res, cfg, err = s.buildOnce(p); err != nil {
+		s.subOut = nil // not theirs
+		return r, res, cfg, err
+	}
+	for i, m := range subs {
+		delete(out, m)
+		r2, res2, cfg2, err2 := s.buildOnce(p)
+		if err2 != nil {
+			out[m] = err2.Error()
+			if i == len(subs)-1 { // the views are this trial's: build again
+				r, res, cfg, err = s.buildOnce(p)
+			}
+			continue
+		}
+		r, res, cfg = r2, res2, cfg2
+	}
+	if err != nil {
+		return r, res, cfg, err
+	}
+	s.noteSubOut(res, subs, out)
+	return r, res, cfg, nil
+}
+
+// subRefusal is content of a subscription module the core refused.
+type subRefusal struct {
+	routing *node.ClashRouting // the cached routing refused (a download replaces it)
+	why     string
+}
+
+// knownRefused are the enabled subscription modules whose content now is
+// what the core refused, with why.
+func (s *Service) knownRefused() map[string]string {
+	out := map[string]string{}
+	for _, m := range s.st.Modules {
+		if k, ok := s.subRefused[m.Name]; ok && m.Sub != "" && m.Enabled && s.loadSub(m.Sub).Routing == k.routing {
+			out[m.Name] = k.why
+		}
+	}
+	return out
+}
+
+// noteSubOut records which of the subscription modules tried (subs) the
+// core refused (out, with why), warns about them in res and says each
+// once in the event log. With subs nil every module was taken: the
+// refusals remembered are cleared.
+func (s *Service) noteSubOut(res *compile.Result, subs []string, out map[string]string) {
+	if subs == nil {
+		s.subRefused, s.subOutNoted = nil, nil
+		return
+	}
+	if s.subOutNoted == nil {
+		s.subOutNoted = map[string]string{}
+	}
+	if s.subRefused == nil {
+		s.subRefused = map[string]subRefusal{}
+	}
+	for _, m := range subs {
+		why, left := out[m]
+		if !left {
+			delete(s.subOutNoted, m)
+			delete(s.subRefused, m)
+			continue
+		}
+		if i := slices.IndexFunc(s.st.Modules, func(x moduleMeta) bool { return x.Name == m }); i >= 0 {
+			s.subRefused[m] = subRefusal{routing: s.loadSub(s.st.Modules[i].Sub).Routing, why: why}
+		}
+		res.Warnings = append(res.Warnings, fmt.Sprintf("module %q: the core refused its subscription's rules and groups; they are left out until the next update (%s)", m, why))
+		if s.subOutNoted[m] != why {
+			s.subOutNoted[m] = why
+			s.event("rules", "module %s: the core refused its subscription's rules and groups; left out (%s)", m, why)
+		}
+	}
+}
+
+// buildOnce is build without its retry: the profile with its overlay and
+// layers, compiled and checked by the core.
+func (s *Service) buildOnce(p *profile.Profile) (*profile.Resolved, *compile.Result, []byte, error) {
+	s.buildRefused = false
 	// Overrides' groups and rules are applied before the layers, so the
 	// applied copy no longer carries them: check them here.
 	if errs := p.CheckOverrides(); len(errs) > 0 {
@@ -934,6 +1077,7 @@ func (s *Service) build(p *profile.Profile) (*profile.Resolved, *compile.Result,
 		// An older Helper refuses no_drop on the refusals of IPv6 off.
 		NoRejectNoDrop: !s.mobile() && s.wantRemote(p) && !s.helperHas(core.FeatureRejectNoDrop)})
 	if err != nil {
+		s.buildRefused = true
 		return nil, nil, nil, errorf(api.CodeInvalid, "", "compile: %v", err)
 	}
 	s.builtGeo = res.GeoSets // recorded when this build is loaded (startCore)
@@ -971,6 +1115,7 @@ func (s *Service) build(p *profile.Profile) (*profile.Resolved, *compile.Result,
 		err = s.core.Check(cfg)
 	}
 	if err != nil {
+		s.buildRefused = true
 		return nil, nil, nil, errorf(api.CodeInvalid, "this build may lack a protocol (see build tags) or the config uses an unsupported option", "%v", err)
 	}
 	s.builtRuleLines = ruleLines(names, res.RuleOrigin, r.Rules, r.Mode == profile.ModeRule)
@@ -1024,9 +1169,15 @@ func (s *Service) applyConfig(p *profile.Profile, dry bool, sm summary, backupRe
 	n, known := s.Network()
 	s.netOv = overlayFor(p, n, known, prevOv)
 	safe := !dry && safeOff(s.prof, p)
-	r, res, cfg, err := s.build(p)
+	views := s.saveViews()
+	r, res, cfg, err := s.trialBuild(p)
 	if err == nil {
 		err = s.newlyGone(r)
+	}
+	if err != nil || dry {
+		// Nothing of this build is kept: the modules and what the last
+		// build laid over are the current profile's again.
+		s.restoreViews(views)
 	}
 	if err != nil {
 		s.netOv = prevOv
@@ -1073,6 +1224,9 @@ func (s *Service) applyConfig(p *profile.Profile, dry bool, sm summary, backupRe
 		s.rulesChanged(p)
 	}
 	s.prof, s.rev, s.warnings = p, ch.Revision, res.Warnings
+	if views.changedState(s) {
+		s.saveState() // the module list follows the profile's subscriptions
+	}
 	s.updateLogSecrets()
 	s.gatewayOn.Store(p.GatewayOn())
 	ch.Applied = true
@@ -1958,7 +2112,9 @@ func (s *Service) CheckProfile(yamlText string) (api.Change, error) {
 			return api.Change{}, err
 		}
 	}
-	r, res, _, err := s.build(p)
+	views := s.saveViews()
+	r, res, _, err := s.trialBuild(p)
+	s.restoreViews(views)
 	if err == nil && yamlText != "" {
 		err = s.newlyGone(r)
 	}
@@ -2431,9 +2587,10 @@ func (s *Service) groupsFrom(running bool, live []core.GroupState, liveErr error
 				}
 			}
 		}
+		s.markSubGroups(live)
 		return live, nil
 	}
-	r, err := s.resolve(s.prof)
+	r, err := s.resolve(s.layered())
 	if err != nil {
 		return nil, err
 	}
@@ -2452,7 +2609,17 @@ func (s *Service) groupsFrom(running bool, live []core.GroupState, liveErr error
 		}
 		out = append(out, gs)
 	}
+	s.markSubGroups(out)
 	return out, nil
+}
+
+// markSubGroups notes on each group whether a subscription brings it, or
+// the person's copy replaces one. Callers hold s.mu.
+func (s *Service) markSubGroups(gs []core.GroupState) {
+	for i := range gs {
+		gs[i].Subscription = s.subGroupOf(gs[i].Name)
+		gs[i].Detached = s.subDetached[gs[i].Name]
+	}
 }
 
 func contains(list []string, v string) bool {
@@ -2484,7 +2651,7 @@ func (s *Service) Groups() ([]core.GroupState, error) {
 func (s *Service) Select(req api.SelectRequest) (api.Change, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	r, err := s.resolve(s.prof)
+	r, err := s.resolve(s.layered()) // a subscription's groups too
 	if err != nil {
 		return api.Change{}, errorf(api.CodeInvalid, "", "%v", err)
 	}
@@ -2810,6 +2977,9 @@ func (s *Service) Subscriptions(secrets bool) []api.SubscriptionInfo {
 			sub.URL = MaskURL(sub.URL)
 		}
 		info := api.SubscriptionInfo{Subscription: sub, Nodes: len(c.Nodes), LastError: c.LastError, LastErrorCode: c.LastErrorCode, LastErrorArgs: c.LastErrorArgs, Failures: c.Failures}
+		if r := c.Routing; r != nil {
+			info.Routing, info.RoutingGroups, info.RoutingRules = true, len(r.ProxyGroups), len(r.Rules)
+		}
 		if !c.UpdatedAt.IsZero() {
 			info.UpdatedAt = c.UpdatedAt.Format(time.RFC3339)
 		}
@@ -3041,7 +3211,7 @@ func (s *Service) fetch(ctx context.Context, sub profile.Subscription) (*subCach
 		return nil, &fetchError{"not a subscription: " + a.text, a.code, a.args}
 	}
 	now := time.Now().UTC()
-	c := &subCache{FoundUA: found, Nodes: node.Dedupe(parsed.Nodes, nil), Format: parsed.Format, UpdatedAt: now, LastAttempt: now, Skipped: parsed.Skipped,
+	c := &subCache{FoundUA: found, Nodes: node.Dedupe(parsed.Nodes, nil), Format: parsed.Format, UpdatedAt: now, LastAttempt: now, Skipped: parsed.Skipped, Routing: parsed.Routing,
 		Suggested: parseUpdateInterval(hdr.Get("Profile-Update-Interval")), ViaNote: note}
 	if u, ok := parseUserinfo(hdr.Get("Subscription-Userinfo")); ok {
 		c.Usage = &u

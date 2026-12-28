@@ -410,15 +410,45 @@ func (s *Service) GroupConfig() api.GroupConfigList {
 	for _, sub := range s.prof.Subscriptions {
 		out.Subscriptions = append(out.Subscriptions, sub.Name)
 	}
+	s.layerFixup() // the subscriptions' groups as used now
+	out.SubscriptionGroups = slices.Clone(s.subGroups)
+	if len(s.subDetached) > 0 {
+		out.Detached = maps.Clone(s.subDetached)
+	}
 	return out
 }
 
 // RemoveGroup removes a policy group nothing refers to any more.
 func (s *Service) RemoveGroup(req api.GroupRemove) (api.Change, error) {
+	s.mu.Lock()
+	s.layerFixup() // which groups subscriptions bring now
+	sub, detached := s.subGroupOf(req.Name), s.subDetached[req.Name]
+	s.mu.Unlock()
 	return s.ChangeProfileWithBackup(sum(api.SumGroupRemoved, "group %s removed", "name", req.Name), req.DryRun, func(p *profile.Profile) error {
 		i := slices.IndexFunc(p.Groups, func(x profile.Group) bool { return x.Name == req.Name })
+		if i < 0 && sub != "" {
+			// A subscription's group: left out from now on. What names it
+			// would lose it, so it stays while anything of the person's does.
+			if refs := groupRefs(p, req.Name); len(refs) > 0 {
+				e := errorf(api.CodeInvalid, "change or remove these first", "group %q is still in use (%d reference(s))", req.Name, len(refs))
+				e.Details = refs
+				return reason(e, api.ReasonGroupInUse, "name", req.Name, "count", len(refs))
+			}
+			j := slices.IndexFunc(p.Subscriptions, func(x profile.Subscription) bool { return x.Name == sub })
+			if j < 0 {
+				return errorf(api.CodeNotFound, "", "no subscription %q", sub)
+			}
+			p.Subscriptions[j].SkipGroups = append(slices.Clone(p.Subscriptions[j].SkipGroups), req.Name)
+			return nil
+		}
 		if i < 0 {
 			return reason(errorf(api.CodeNotFound, "`linker group list` shows groups", "no group %q", req.Name), api.ReasonGroupNotFound, "name", req.Name)
+		}
+		if detached != "" {
+			// The person's copy of a subscription's group: what named it
+			// names the subscription's again.
+			p.Groups = slices.Delete(p.Groups, i, i+1)
+			return nil
 		}
 		if refs := groupRefs(p, req.Name); len(refs) > 0 {
 			e := errorf(api.CodeInvalid, "change or remove these first", "group %q is still in use (%d reference(s))", req.Name, len(refs))

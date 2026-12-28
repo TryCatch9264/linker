@@ -2441,6 +2441,13 @@ func init() {
 							line += " (last time automatically: " + why + ")"
 						}
 					}
+					if s.RulesAndGroups {
+						if s.Routing {
+							line += fmt.Sprintf(" · with its rules and groups (%d rules, %d groups)", s.RoutingRules, s.RoutingGroups)
+						} else {
+							line += " · rules and groups wanted, none in its last download"
+						}
+					}
 					if s.LastError != "" {
 						line += fmt.Sprintf(" · failing (%d in a row): %s", s.Failures, s.LastError)
 					}
@@ -2454,12 +2461,28 @@ func init() {
 			Flags: append(subEditFlags(),
 				FlagSpec{Name: "new-name", Kind: KindString, Usage: "rename the subscription; groups, the current subscription and overrides that use it follow (--dry-run lists them)"},
 				FlagSpec{Name: "user-agent", Kind: KindString, Usage: `User-Agent sent when downloading it, for providers that answer only some clients ("" for Linker's own)`},
-				FlagSpec{Name: "update-via", Kind: KindString, Usage: updateViaUsage}),
-			Example: `linker sub set --name airport --exclude "剩余|到期" --rename "^【.*?】=>" --flag; linker sub set --name airport --user-agent "clash-verge/v2.0.0"; linker sub set --name airport --update-via system-proxy`,
+				FlagSpec{Name: "update-via", Kind: KindString, Usage: updateViaUsage},
+				FlagSpec{Name: "rules-and-groups", Kind: KindBool, Usage: rulesAndGroupsUsage},
+				FlagSpec{Name: "no-rules-and-groups", Kind: KindBool, Usage: "stop using its rules and policy groups (its lines stay)"},
+				FlagSpec{Name: "restore-groups", Kind: KindBool, Usage: "bring back the policy groups of it that were removed"}),
+			Example: `linker sub set --name airport --exclude "剩余|到期" --rename "^【.*?】=>" --flag; linker sub set --name airport --user-agent "clash-verge/v2.0.0"; linker sub set --name airport --update-via system-proxy; linker sub set --name airport --rules-and-groups`,
 			Run: func(ctx context.Context, e *Env) (any, error) {
 				req, err := subEdit(e)
 				if err != nil {
 					return nil, err
+				}
+				switch {
+				case e.Bool("rules-and-groups") && e.Bool("no-rules-and-groups"):
+					return nil, &api.Error{Code: api.CodeBadRequest, Message: "--rules-and-groups and --no-rules-and-groups contradict each other"}
+				case e.Bool("rules-and-groups"):
+					t := true
+					req.RulesAndGroups = &t
+				case e.Bool("no-rules-and-groups"):
+					f := false
+					req.RulesAndGroups = &f
+				}
+				if e.Bool("restore-groups") {
+					req.SkipGroups = &[]string{}
 				}
 				req.DryRun = dry(e)
 				return do[api.Change](ctx, e, http.MethodPost, "/v1/subscriptions/set", req)
@@ -2512,6 +2535,7 @@ func init() {
 				{Name: "group", Kind: KindString, Usage: "add its nodes to this group (created as select)"},
 				{Name: "user-agent", Kind: KindString, Usage: "User-Agent sent when downloading it, for providers that answer only some clients (default: Linker's own, which asks for Clash YAML)"},
 				{Name: "update-via", Kind: KindString, Usage: updateViaUsage},
+				{Name: "rules-and-groups", Kind: KindBool, Usage: rulesAndGroupsUsage},
 				{Name: "no-update", Kind: KindBool, Usage: "do not fetch now"},
 			},
 			Example: `printf '%s\n' "$SUB_URL" | linker sub add --name airport --url - --group Proxy`,
@@ -2521,8 +2545,9 @@ func init() {
 					return nil, err
 				}
 				req := api.SubscriptionAdd{
-					Subscription: profile.Subscription{Name: e.Str("name"), URL: u, Filter: e.Str("filter"), Interval: e.Str("interval"), UserAgent: e.Str("user-agent"), UpdateVia: e.Str("update-via")},
-					Group:        e.Str("group"), Update: !e.Bool("no-update"), DryRun: dry(e),
+					Subscription: profile.Subscription{Name: e.Str("name"), URL: u, Filter: e.Str("filter"), Interval: e.Str("interval"), UserAgent: e.Str("user-agent"), UpdateVia: e.Str("update-via"),
+						RulesAndGroups: e.Bool("rules-and-groups")},
+					Group: e.Str("group"), Update: !e.Bool("no-update"), DryRun: dry(e),
 				}
 				return do[api.Change](ctx, e, http.MethodPost, "/v1/subscriptions/add", req)
 			},
@@ -3880,6 +3905,9 @@ var updateViaNotes = map[string]string{
 	"pac":        "the system proxy is a PAC file, which Linker does not read",
 	"unreadable": "the system proxy setting could not be read",
 }
+
+// rulesAndGroupsUsage is the --rules-and-groups flag of sub add and sub set.
+const rulesAndGroupsUsage = "when it serves a whole Clash/mihomo config, also use its rules, policy groups and rule lists, kept up to date with each update, as a module before your own rules (`linker module list`); your own groups and rules are never changed"
 
 // updateViaUsage is the --update-via flag of sub add and sub set.
 const updateViaUsage = "how it updates: automatic (directly, then through Linker while it runs; the default) or system-proxy (through this computer's proxy setting when it is another program's, else automatically)"

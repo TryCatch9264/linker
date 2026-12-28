@@ -321,7 +321,10 @@ func (s *Service) checkRestoreLocked(p *profile.Profile, selected map[string]str
 			return errorf(api.CodeInvalid, "refresh the required subscriptions before previewing again", "unavailable saved selection in group %q", name)
 		}
 	}
-	if _, _, _, err := s.build(p); err != nil {
+	views := s.saveViews()
+	_, _, _, err = s.trialBuild(p)
+	s.restoreViews(views)
+	if err != nil {
 		return errorf(api.CodeInvalid, "check node, group, rule and resource settings", "backup core validation failed")
 	}
 	return nil
@@ -594,7 +597,7 @@ func (s *Service) fetchPreviewSubscriptionsLocked(ctx context.Context, p *profil
 				issues = append(issues, "subscription has no usable nodes: "+sub.Name)
 				continue
 			}
-			fetched[sub.Name] = &subCache{Nodes: node.Dedupe(parsed.Nodes, nil), Format: parsed.Format, UpdatedAt: time.Now().UTC()}
+			fetched[sub.Name] = &subCache{Nodes: node.Dedupe(parsed.Nodes, nil), Format: parsed.Format, Routing: parsed.Routing, UpdatedAt: time.Now().UTC()}
 		}
 	}()
 	if base != s.backupBaseLocked() {
