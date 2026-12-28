@@ -1200,6 +1200,12 @@ export interface AssistantInfo {
   model: string;
   base_url?: string;
   effort?: string;
+  // openai only: auto, chat_completions or responses; the reasoning
+  // effort ("" for the service's default); the models auto sends to the
+  // Responses API.
+  openai_api?: string;
+  reasoning_effort?: string;
+  responses_models?: string[];
   key_set: boolean;
   key_sets: Record<string, boolean>;
   ready: boolean;
@@ -1217,6 +1223,8 @@ export interface AssistantSettings {
   model?: string;
   base_url?: string;
   effort?: string;
+  openai_api?: string;
+  reasoning_effort?: string;
   budget_usd_month?: number;
   lan_web?: boolean;
 }
