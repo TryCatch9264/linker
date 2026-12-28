@@ -760,6 +760,8 @@
 "reason.group.in_use.hint" = "Сначала измените или удалите то, что её использует.";
 "reason.group.not_found" = "Группы прокси {name} нет";
 "reason.helper.approval" = "Разрешите Linker Helper в «Системные настройки › Основные › Объекты входа и расширения» (уже открыто), затем снова включите расширенный режим.";
+"reason.import.linker_backup" = "Это резервная копия Linker";
+"reason.import.linker_backup.hint" = "Восстановите её в Linker на компьютере, в разделе резервных копий.";
 "reason.module.fetch" = "Не удалось прочитать модуль";
 "reason.module.fetch.hint" = "Проверьте адрес (он должен начинаться с https://) или повторите попытку позже.";
 "reason.module.invalid" = "Linker не может использовать такой модуль";

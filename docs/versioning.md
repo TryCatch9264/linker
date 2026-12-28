@@ -26,12 +26,12 @@ The **shared Go core** (`internal/...`, `mobile/linkerkit`) is one codebase used
 
 ### Android
 
-- **v0.8.0 is the last Linker release that ships APKs.** From then on Android has its own line, starting at **1.0.0** (`android-v1.0.0`).
+- **v0.7.30 was the last Linker release that ships APKs.** From then on Android has its own line, starting at **1.0.0** (`android-v1.0.0`).
 - `versionName` is the tag without `android-v`.
-- `versionCode = MAJOR * 1000000 + MINOR * 1000 + PATCH`. MINOR and PATCH stay below 1000. This is the formula `release.yml` already uses, so v0.8.0 ships 8000 and `android-v1.0.0` ships 1000000: the code keeps increasing, and Android accepts the new line as an update.
+- `versionCode = MAJOR * 1000000 + MINOR * 1000 + PATCH`. MINOR and PATCH stay below 1000. `scripts/android-release.sh info` works it out. It is the formula the joint releases used, so v0.7.30 has 7030 and `android-v1.0.0` ships 1000000: the code keeps increasing, and Android accepts the new line as an update.
 - A pre-release has the same `versionCode` as its final release (the suffix is dropped). Android installs an equal `versionCode` over the old one, so testers can move to the final release.
 - Android GitHub releases are **never** marked latest: desktop updaters read `releases/latest`.
-- The desktop updater only accepts `vX.Y.Z` tags. An Android update check (none exists yet) must read only `android-v` releases and never `releases/latest`.
+- The desktop updater only accepts `vX.Y.Z` tags. The Android app's update check reads only `android-v` releases and never `releases/latest`.
 - The signing key and `applicationId` (`dev.linker.android`) never change ([android-plan.md §6](android-plan.md#6-code-layout-build-and-release)).
 
 ### iPhone
@@ -94,7 +94,7 @@ The Linker Helper runs the core in enhanced mode, as root. App updates do not re
 - Used when a MINOR is large or risky and testers should try it first. A PATCH does not need one.
 - A pre-release counts as older than its final release, so testers are offered the final release when it ships.
 
-**Status today.** The desktop updater already ignores pre-releases (it reads `releases/latest` and refuses a release marked prerelease) and counts `v0.9.0-beta.1` as older than `v0.9.0`. The release workflow does **not** support pre-releases yet: its first check rejects any version with a suffix, and it publishes without `--prerelease` or `--latest=false`. Until it does, no beta or rc is published.
+**Status today.** The desktop updater already ignores pre-releases (it reads `releases/latest` and refuses a release marked prerelease) and counts `v0.9.0-beta.1` as older than `v0.9.0`. The Linker release workflow does **not** support pre-releases yet (the Android one does): its first check rejects any version with a suffix, and it publishes without `--prerelease` or `--latest=false`. Until it does, no beta or rc is published.
 
 The [Mac prerelease workflow](../.github/workflows/prerelease-mac.yml) is separate: it makes a signed test build of the Mac app for one person, from any branch, with a suffix such as `-tailnet.1`. It is a test build, not a release, and this policy does not cover it.
 
@@ -125,7 +125,7 @@ The [Mac prerelease workflow](../.github/workflows/prerelease-mac.yml) is separa
 2. **Pick the number** by the rules above: any feature or behaviour change means MINOR.
 3. **CHANGELOG.md** has a section for the version, newest first, in this format (the release workflow publishes this section as the release notes and fails without it):
    - `## vX.Y.Z`
-   - `**Downloads.**`, then bullets for Windows (the `.exe` link), Mac (the `.dmg` link) and **All files** (what each file is, and `SHA256SUMS`). Copy the block from the previous release and change the version. Up to v0.8.0 it also has an Android bullet; after v0.8.0 the Android bullet and the APK sentence go.
+   - `**Downloads.**`, then bullets for Windows (the `.exe` link), Mac (the `.dmg` link) and **All files** (what each file is, and `SHA256SUMS`). Copy the block from the previous release and change the version. Up to v0.7.30 it also had an Android bullet and a sentence on the APKs; from v0.8.0 on both go.
    - One sentence on what the release is about.
    - English bullets on user-facing changes, each starting with a bold topic (`- **Topic:** ...`). Breaking changes come first, under **Breaking changes**, with migration steps. A release that changes Helper code says "This version updates the Linker Helper."
    - A line `**中文**`, then the same in Chinese: the downloads block (headed `**下载。**`), the sentence and the bullets.
@@ -138,13 +138,13 @@ The [Mac prerelease workflow](../.github/workflows/prerelease-mac.yml) is separa
 6. **After publishing:** open the release and check the assets and `SHA256SUMS`; check that it is marked latest; install the update from the previous version on at least one desktop.
 7. **Announce** in the Telegram group and the usual promotion channels, in English and Chinese.
 
-### Android (`android-vX.Y.Z`, after v0.8.0)
+### Android (`android-vX.Y.Z`)
 
 1. CI green on `main` for the exact commit, as above.
 2. Pick the number by the rules above.
 3. CHANGELOG.md section `## android-vX.Y.Z`, same format, naming the core version it contains ("Linker core v0.9.2").
-4. Build and publish signed APKs (per ABI and universal) with `versionCode` from the formula. Publish as a GitHub release with `--latest=false`.
-5. Check the assets, checksums and signatures; install over the previous version on a phone.
+4. **Run the Android release workflow** (Actions → Release Android → Run workflow) on `main` with `version`: `X.Y.Z`. Pushing the tag starts it too; prefer the manual run. It refuses a commit that is not on `main` and a version lower than one released before. It runs the tests, builds the signed APKs (per ABI and universal), checks their version, code, signature and signing certificate, attests them, publishes them as a GitHub release with `--latest=false`, checks that `releases/latest` is still a `v` release, then downloads the files and checks them again. It publishes `-beta.N` and `-rc.N` as pre-releases.
+5. Install over the previous version on a phone.
 6. Announce, as above.
 
 ### iPhone (`ios-vX.Y.Z`)
@@ -167,7 +167,7 @@ The [Mac prerelease workflow](../.github/workflows/prerelease-mac.yml) is separa
 | Mac bundle version | `Makefile`: `APP_VERSION` → `cmd/linker-app/build/Info.plist` (`@VERSION@`) | From `VERSION` (`v1.2.3` → `1.2.3`) |
 | Windows file and product version | `Makefile` windows targets (`--file-version`, `--product-version`) | From `VERSION` |
 | Linux and OpenWrt packages | `scripts/linux-package.sh`, `scripts/openwrt-package.sh` | From `VERSION` |
-| Android `versionName`, `versionCode` | `android/app/build.gradle.kts`: Gradle properties `linkerVersion`, `linkerVersionCode` | Passed by the release workflow; dev default `0.0.0-dev` / `1` |
+| Android `versionName`, `versionCode` | `android/app/build.gradle.kts`: Gradle properties `linkerVersion`, `linkerVersionCode` | Passed by `release-android.yml` from the tag; dev default `0.0.0-dev` / `1` |
 | iOS version | `ios/project.yml`: `MARKETING_VERSION` | By hand, per upload |
 | iOS build number | `ios/scripts/testflight.sh`: `BUILD` → `CURRENT_PROJECT_VERSION` | Default UTC `YYYYMMDDHHMM` |
 | Core version in phone apps | `Makefile` `LDFLAGS` in `ios-framework` and `android-aar` | From `VERSION` |
@@ -177,13 +177,8 @@ The [Mac prerelease workflow](../.github/workflows/prerelease-mac.yml) is separa
 
 The policy above is ahead of the repository in these places. Each needs a change before the release that depends on it.
 
-- **Tag matching for dev builds.** `Makefile` uses `git describe --tags --always --dirty` (and `ci.yml` uses `git describe --tags --always` for the Linux package). Both must add `--match 'v[0-9]*'` before the first `android-v` or `ios-v` tag exists. Otherwise desktop dev builds and the core inside phone builds take a phone tag as their version. (Pull request #567, planned for v0.8.0.)
-- **Android release workflow.** Today `release.yml` builds the APKs inside the Linker release. After v0.8.0 that job must move to a workflow started by `android-v` tags. That workflow derives `versionCode` from the Android tag, builds the core with its `git describe --match 'v[0-9]*'` version, and publishes with `--latest=false`. `gh release create` otherwise lets GitHub choose latest by date and version.
-- **Android checks in verification.** `scripts/verify-release.sh` checks no APKs.
 - **Pre-releases** in `release.yml`: accept `-beta.N` and `-rc.N`, and publish them with `--prerelease --latest=false`.
-- **Desktop updater tag filter.** `internal/update` relies on `releases/latest` being a `v` release. It should also reject any tag that is not `vX.Y.Z`, so a wrongly marked Android release cannot hide desktop updates. (#567, planned for v0.8.0.)
-- **Android update check.** None exists (the daemon's mobile switch turns update checks off). When one is added, it reads only `android-v` releases. (#567, planned for v0.8.0.)
-- **`main` only.** `release.yml` does not check that it runs on `main`, and CI green on `main` is checked by hand.
+- **`main` only.** `release.yml` does not check that it runs on `main` (`release-android.yml` does), and CI green on `main` is checked by hand for both.
 
 ## Linker 1.0.0
 

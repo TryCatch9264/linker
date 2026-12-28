@@ -554,6 +554,27 @@ async function sweep(browser, base, theme, width, shots) {
       // Any file can be chosen: a filter greys out, on macOS, a .json
       // configuration or a subscription saved without an extension.
       if ((await dialog.locator("input[type=file]").getAttribute("accept")) !== null) throw new Error("the configuration file button filters files by extension");
+      // A Linker backup, whatever its name: said plainly, its content (which
+      // can hold credentials) not shown, with the way to its own page.
+      const note = dialog.locator("[data-linker-backup]");
+      for (const format of ["linker-backup-encrypted", "linker-backup"]) {
+        await dialog.locator("input[type=file]").setInputFiles({ name: "my.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify({ format, version: 1 })) });
+        await note.getByText("This is a Linker backup", { exact: true }).waitFor();
+        if (await dialog.locator("textarea").inputValue()) throw new Error("a backup's content fills the box");
+        if (await dialog.getByRole("button", { name: "Import", exact: true }).isEnabled()) throw new Error("a backup can be imported as lines");
+        await dialog.locator("textarea").fill("");
+        await dialog.locator("textarea").fill("trojan://secret@127.0.0.1:18443#A");
+        await until(async () => !(await note.count()), "the note goes when something else is typed");
+      }
+      await dialog.locator("textarea").fill('{"format":"linker-backup","version":1}');
+      await note.waitFor();
+      await page.screenshot({ path: path.join(shots, `import-backup-${theme}-${width}.png`) });
+      await note.getByRole("button", { name: "Manage backups", exact: true }).click();
+      await page.getByRole("heading", { name: "Backup & restore", exact: true }).first().waitFor();
+      if (await dialog.count()) throw new Error("the import dialog stays over the backups page");
+      await page.goto(`${base}/#locations`);
+      await page.reload();
+      await page.getByRole("button", { name: "Add", exact: true }).click();
       await dialog.locator("input[type=file]").setInputFiles({ name: "subscribe", mimeType: "application/octet-stream", buffer: Buffer.from("trojan://secret@127.0.0.1:18443#No Extension") });
       // The file is read asynchronously: wait for the box to fill.
       await until(async () => (await dialog.locator("textarea").inputValue()) === "trojan://secret@127.0.0.1:18443#No Extension", "a file without an extension filled the box");

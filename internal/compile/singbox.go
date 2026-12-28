@@ -260,6 +260,10 @@ type Options struct {
 	// certificate as plain AnyTLS lines (with a warning), for a core that
 	// does not know TypeAnyTLS (an older Linker Helper).
 	NoCertificatePin bool
+	// NoRejectNoDrop compiles the refusals of IPv6 off without no_drop,
+	// for an older Linker Helper that does not take it: as before, they
+	// turn to silent drops past 50 in 30 s (#573).
+	NoRejectNoDrop bool
 	// NoMieru turns mieru lines into lines that refuse connections (with
 	// a warning), for a core that does not run them (an older Linker
 	// Helper).
@@ -2665,7 +2669,16 @@ func (c *compiler) ipv6Reject(extra ...obj) obj {
 	if c.r.GatewayOn() && len(c.r.Gateway.ExcludeMAC) > 0 {
 		sub = append(sub, obj{"source_mac_address": c.r.Gateway.ExcludeMAC, "invert": true})
 	}
-	return obj{"type": "logical", "mode": "and", "rules": sub, "action": "reject"}
+	rule := obj{"type": "logical", "mode": "and", "rules": sub, "action": "reject"}
+	if !c.opt.NoRejectNoDrop {
+		// sing-box otherwise drops, without a word, from the 51st
+		// refusal in 30 s (all apps together), and an app then waits for
+		// its own timeout before it falls back to IPv4: on a network
+		// without IPv6, a stall of seconds on every IPv6 attempt (#573).
+		// A refusal here costs one local reset or ICMP message.
+		rule["no_drop"] = true
+	}
+	return rule
 }
 
 // ipv6Off: IPv6 is turned off here. The phone apps have no IPv6 switch,
