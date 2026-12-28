@@ -753,6 +753,8 @@
 "reason.group.in_use.hint" = "Change or remove what uses it first.";
 "reason.group.not_found" = "There is no policy group {name}";
 "reason.helper.approval" = "Allow the Linker Helper in System Settings › General › Login Items & Extensions (now open), then turn enhanced mode on again.";
+"reason.import.linker_backup" = "This is a Linker backup";
+"reason.import.linker_backup.hint" = "Restore it under Backup & restore in Linker on a computer.";
 "reason.module.fetch" = "Could not read the module";
 "reason.module.fetch.hint" = "Check the address (it must start with https://), or try again later.";
 "reason.module.invalid" = "This is not a module Linker can use";
