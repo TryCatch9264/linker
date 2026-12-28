@@ -1094,11 +1094,11 @@ night_shot() { night yes; shot "$1"; night no; }
 # Scrolls Settings down to the check and its switch in About. A theme change
 # recreates the screen and moves it, so this runs again after each one.
 update_rows() {
-	for _ in 1 2 3 4 5 6 7 8 9 10; do
-		python3 "$HERE/ui.py" has "Check for new versions automatically" && return 0
+	n=0
+	until python3 "$HERE/ui.py" has "Check for new versions automatically"; do
+		n=$((n + 1)); [ $n -gt 25 ] && return 1
 		adb shell input swipe 540 1600 540 1200 300; sleep 1
 	done
-	return 1
 }
 adb shell am force-stop $PKG; sleep 3
 adb exec-in "run-as $PKG sh -c 'cat > files/update-feed'" <<FEED
