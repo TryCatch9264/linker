@@ -353,6 +353,8 @@ type Service struct {
 	// proxyReapplied: when checkSystemProxy turned the OS proxy back on.
 	proxyReapplied []time.Time
 	http           *http.Client
+	pub            *http.Client // providers' rule lists (publicClient)
+	pubOnce        sync.Once
 
 	// ctrl and secret address the core's private stats API.
 	ctrl, secret string

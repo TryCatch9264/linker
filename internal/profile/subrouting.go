@@ -339,8 +339,7 @@ func publicListURL(u string) bool {
 		return false
 	}
 	if a, err := netip.ParseAddr(host); err == nil {
-		a = a.Unmap()
-		return a.IsGlobalUnicast() && !a.IsPrivate() && !cgnat.Contains(a) && !a.IsLinkLocalUnicast()
+		return PublicAddr(a)
 	}
 	if !strings.Contains(host, ".") {
 		return false // localhost, a machine on the network, a number
@@ -357,9 +356,49 @@ func publicListURL(u string) bool {
 	return true
 }
 
-// cgnat is the shared address space (RFC 6598), used inside carriers'
-// and VPNs' networks (Tailscale).
-var cgnat = netip.MustParsePrefix("100.64.0.0/10")
+// PublicListURL says whether a subscription's rule list may be fetched
+// from u (publicListURL), for each redirect too.
+func PublicListURL(u string) bool { return publicListURL(u) }
+
+// Address ranges that are not public, beyond what netip reports, or that
+// carry an IPv4 address inside (checked as that address).
+var (
+	cgnat       = netip.MustParsePrefix("100.64.0.0/10") // shared (RFC 6598): carriers', VPNs' (Tailscale)
+	thisNetwork = netip.MustParsePrefix("0.0.0.0/8")
+	ietfV4      = netip.MustParsePrefix("192.0.0.0/24")
+	benchV4     = netip.MustParsePrefix("198.18.0.0/15")
+	siteLocal   = netip.MustParsePrefix("fec0::/10")
+	nat64       = netip.MustParsePrefix("64:ff9b::/96")
+	nat64Local  = netip.MustParsePrefix("64:ff9b:1::/48")
+	sixToFour   = netip.MustParsePrefix("2002::/16")
+	teredo      = netip.MustParsePrefix("2001::/32")
+	discardV6   = netip.MustParsePrefix("100::/64")
+)
+
+// PublicAddr says whether a is a public address: not loopback, private,
+// link-local, shared (CGNAT), benchmarking, multicast or unspecified, in
+// IPv4 or IPv6, nor such an IPv4 address carried in IPv6 (mapped, NAT64,
+// 6to4). Site-local, local NAT64 and Teredo addresses are refused.
+func PublicAddr(a netip.Addr) bool {
+	a = a.Unmap()
+	if a.Is6() {
+		b := a.As16()
+		switch {
+		case nat64.Contains(a):
+			return PublicAddr(netip.AddrFrom4([4]byte(b[12:16])))
+		case sixToFour.Contains(a):
+			return PublicAddr(netip.AddrFrom4([4]byte(b[2:6])))
+		case nat64Local.Contains(a), siteLocal.Contains(a), teredo.Contains(a), discardV6.Contains(a):
+			return false
+		}
+	}
+	for _, p := range []netip.Prefix{cgnat, thisNetwork, ietfV4, benchV4} {
+		if p.Contains(a) {
+			return false
+		}
+	}
+	return a.IsGlobalUnicast() && !a.IsPrivate()
+}
 
 // withPolicy is r's line with another policy.
 func withPolicy(r Rule, policy string) string {

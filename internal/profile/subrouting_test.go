@@ -2,6 +2,7 @@ package profile
 
 import (
 	"fmt"
+	"net/netip"
 	"reflect"
 	"slices"
 	"testing"
@@ -383,6 +384,28 @@ func TestPublicListURL(t *testing.T) {
 		"http://0x7f.1/l":                        false,
 		"https://cafe.de/l":                      true,
 	} {
+		if got := publicListURL(u); got != want {
+			t.Errorf("publicListURL(%q) = %v", u, got)
+		}
+	}
+}
+
+func TestPublicAddr(t *testing.T) {
+	for a, want := range map[string]bool{
+		"1.1.1.1": true, "2606:4700::1111": true,
+		"127.0.0.1": false, "10.1.2.3": false, "192.168.1.1": false, "172.16.0.1": false,
+		"169.254.1.1": false, "100.64.0.1": false, "0.1.2.3": false, "192.0.0.8": false,
+		"198.18.0.1": false, "224.0.0.1": false, "::1": false, "fe80::1": false, "fd00::1": false,
+		"::ffff:127.0.0.1": false, "fec0::1": false,
+		"64:ff9b::7f00:1": false, "64:ff9b::101:101": true, "64:ff9b:1::1": false,
+		"2002:7f00:1::": false, "2002:c0a8:101::": false, "2002:101:101::": true,
+		"2001:0:4136:e378::1": false,
+	} {
+		if got := PublicAddr(netip.MustParseAddr(a)); got != want {
+			t.Errorf("PublicAddr(%s) = %v", a, got)
+		}
+	}
+	for u, want := range map[string]bool{"https://[64:ff9b::7f00:1]/x": false, "https://[2002:7f00:1::]/x": false, "https://[fec0::1]/x": false} {
 		if got := publicListURL(u); got != want {
 			t.Errorf("publicListURL(%q) = %v", u, got)
 		}

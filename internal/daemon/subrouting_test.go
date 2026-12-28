@@ -123,9 +123,14 @@ func TestSubscriptionRulesAndGroups(t *testing.T) {
 	}
 	s.mu.Lock()
 	sets := s.downloadSets(s.prof)
+	targets := s.ruleSetTargets(s.prof)
 	s.mu.Unlock()
 	if !slices.ContainsFunc(sets, func(rs profile.RuleSet) bool { return rs.Name == "ads" }) {
 		t.Fatalf("ads not downloaded: %+v", sets)
+	}
+	// It is fetched as a provider's list: only from public addresses.
+	if !slices.ContainsFunc(targets, func(t ruleSetTarget) bool { return t.key == "ads" && t.provider }) {
+		t.Fatalf("ads is not a provider's list: %+v", targets)
 	}
 	// Nothing of it is written into the profile.
 	b, _ := os.ReadFile(filepath.Join(s.home, "profile.yaml"))

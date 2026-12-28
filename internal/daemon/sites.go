@@ -588,6 +588,7 @@ func (s *Service) UpdateRuleLists(ctx context.Context, names []string) ([]api.Ru
 	defer s.updMu.Unlock()
 	s.mu.Lock()
 	var todo []profile.RuleSet
+	provider := s.providerSets(s.prof)
 	for _, rs := range s.downloadSets(s.prof) {
 		if len(names) == 0 || contains(names, rs.Name) {
 			todo = append(todo, rs)
@@ -600,7 +601,7 @@ func (s *Service) UpdateRuleLists(ctx context.Context, names []string) ([]api.Ru
 	results := make([]api.RuleListUpdateResult, 0, len(todo))
 	for _, rs := range todo {
 		res := api.RuleListUpdateResult{Name: rs.Name}
-		body, err := s.downloadAny(ctx, rs.URL)
+		body, err := s.downloadList(ctx, rs.URL, provider[rs.Name])
 		var l *ruleset.List
 		if err == nil && profile.IsASNRuleSet(rs.Name) {
 			_, err = ruleset.ASNPrefixes(body)
