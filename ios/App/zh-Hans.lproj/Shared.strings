@@ -575,6 +575,7 @@
 "phone.addCopied" = "添加已复制的内容";
 "phone.addCopiedBody" = "你复制的订阅地址、分享链接或配置。";
 "phone.addLinesHint" = "请在线路页添加线路。";
+"phone.appVersion" = "App 版本";
 "phone.autoAdded" = "已添加，点它即可使用最快的线路";
 "phone.bySite" = "按网站";
 "phone.cameraOff" = "相机权限已关闭";
@@ -584,6 +585,7 @@
 "phone.clearSites" = "清除网站记录";
 "phone.clearSitesBody" = "要清除每一天的网站流量记录吗？总流量和按线路的统计会保留。";
 "phone.clipboardEmpty" = "剪贴板里没有文字。";
+"phone.coreVersion" = "Linker 核心";
 "phone.filter" = "筛选";
 "phone.killSwitch" = "断网保护";
 "phone.killSwitch.error" = "无法更改断网保护：{err}";
