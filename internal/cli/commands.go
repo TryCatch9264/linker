@@ -451,8 +451,9 @@ func init() {
 		},
 		{
 			Noun: "skill", Verb: "install", Local: true, DryRun: true,
-			Summary: "install the Linker skill for Claude Code and Codex (~/.claude/skills, ~/.codex/skills)",
-			Flags:   []FlagSpec{{Name: "agent", Kind: KindStrings, Usage: "claude, codex or all (default: all agents found on this computer)", Enum: []string{"claude", "codex", "all"}}},
+			Summary: "install the Linker skill for Claude Code, Codex and agents that read ~/.agents/skills (~/.claude/skills, ~/.codex/skills, ~/.agents/skills)",
+			Flags: []FlagSpec{{Name: "agent", Kind: KindStrings, Enum: []string{"claude", "codex", "universal", "all"},
+				Usage: "claude, codex, universal (~/.agents/skills, read by several agents) or all (default: Claude Code and Codex found on this computer, plus universal when ~/.agents/skills exists)"}},
 			Run: func(ctx context.Context, e *Env) (any, error) {
 				home, err := os.UserHomeDir()
 				if err != nil {
