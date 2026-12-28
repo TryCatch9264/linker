@@ -434,6 +434,10 @@ type Service struct {
 	// build used it, modPreviews modules waiting to be added (modules.go).
 	mods    map[string]*profile.Module
 	modView map[string]modView
+	// goneRenames are the names the change being applied renames: a
+	// reference to something missing that it renames is not new
+	// (newlyGone).
+	goneRenames map[string]string
 	// fixedFor is layerKey when the last withLayers was layerFixupIfStale's
 	// fixup, else "".
 	fixedFor    string
@@ -1925,6 +1929,11 @@ func (s *Service) PutProfile(req api.Profile) (api.Change, error) {
 	if err := s.keepSecrets(p, kept); err != nil {
 		return api.Change{}, err
 	}
+	// A chain the save adds or renames cannot take a line's or group's
+	// name (a restore keeps what the backup had: it is not checked).
+	if err := s.chainNamesFree(p); err != nil {
+		return api.Change{}, err
+	}
 	return s.applyConfig(p, req.DryRun, sum(api.SumProfileReplaced, "profile replaced"), "before profile replacement")
 }
 
@@ -1943,6 +1952,9 @@ func (s *Service) CheckProfile(yamlText string) (api.Change, error) {
 			return api.Change{}, err
 		}
 		if err := s.keepSecrets(p, kept); err != nil {
+			return api.Change{}, err
+		}
+		if err := s.chainNamesFree(p); err != nil {
 			return api.Change{}, err
 		}
 	}
@@ -2211,7 +2223,13 @@ func (s *Service) Nodes(secrets bool) (api.NodeList, error) {
 		}
 		mark := r.NodeMarks[n.Name]
 		d := twin[n.Name]
-		out.Nodes = append(out.Nodes, api.NodeInfo{Node: n, Source: src, Via: r.Chains[n.Name], AddedBy: mark.Added, ChangedBy: mark.Changed, SameAs: d.twin, SameAsSubscription: d.sub})
+		info := api.NodeInfo{Node: n, Source: src, Via: r.Chains[n.Name], AddedBy: mark.Added, ChangedBy: mark.Changed, SameAs: d.twin, SameAsSubscription: d.sub}
+		if src == profile.LinesFromChain {
+			if i := r.ChainIndex(n.Name); i >= 0 {
+				info.Chain = &api.ChainHops{Entry: r.ChainedLines[i].Entry, Exit: r.ChainedLines[i].Exit}
+			}
+		}
+		out.Nodes = append(out.Nodes, info)
 	}
 	return out, nil
 }

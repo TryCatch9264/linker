@@ -302,9 +302,13 @@ type NodeList struct {
 // NodeInfo is a node plus where it came from.
 type NodeInfo struct {
 	node.Node
-	Source string `json:"source"` // "profile" or "subscription:<name>"
+	Source string `json:"source"` // "profile", "subscription:<name>" or "chain"
 	// Via is the node or group this node connects through, if any.
 	Via string `json:"via,omitempty"`
+	// Chain is set on a chained line (Source "chain"): its entry and
+	// exit. Such a line is not a server of its own: it cannot be shared,
+	// exported, edited or removed as a node (see /v1/chains).
+	Chain *ChainHops `json:"chain,omitempty"`
 	// AddedBy is the override that added the node (docs/profile.md,
 	// "Overrides"); ChangedBy are the overrides whose patches changed it,
 	// each with the fields it changed (names only, never values; "via"
@@ -1589,6 +1593,54 @@ type Nickname struct {
 type Via struct {
 	Name   string `json:"name"`
 	Via    string `json:"via"`
+	DryRun bool   `json:"dry_run,omitempty"`
+}
+
+// Chain is a chained line (GET /v1/chains): traffic goes to Entry first
+// and leaves through Exit. The line is named Name, which groups, rules
+// and selections use like any other line's.
+type Chain struct {
+	// Name is the line's name: the chain's own name, else
+	// "Entry → Exit" (Named is false then).
+	Name  string `json:"name"`
+	Named bool   `json:"named,omitempty"`
+	// Entry is a line, a group or another chain; Exit is a line.
+	Entry string `json:"entry"`
+	Exit  string `json:"exit"`
+	// Missing is the entry or exit that does not exist now (a
+	// subscription dropped it): the chain is unavailable until it is
+	// back, and what names the chain uses what it would for a gone line.
+	Missing string `json:"missing,omitempty"`
+	// Why is "wireguard" when Missing is an exit that is there but has
+	// become a WireGuard line, which cannot be chained.
+	Why string `json:"why,omitempty"`
+}
+
+// ChainList is GET /v1/chains, in profile order.
+type ChainList struct {
+	Chains []Chain `json:"chains"`
+}
+
+// ChainSet is POST /v1/chains/set: add a chained line, or change the one
+// named Old. An empty Name names it "Entry → Exit". A new name is
+// followed by what names the chain (groups, rules, selections).
+type ChainSet struct {
+	Old    string `json:"old,omitempty"`
+	Name   string `json:"name,omitempty"`
+	Entry  string `json:"entry"`
+	Exit   string `json:"exit"`
+	DryRun bool   `json:"dry_run,omitempty"`
+}
+
+// ChainHops are a chained line's entry and exit.
+type ChainHops struct {
+	Entry string `json:"entry"`
+	Exit  string `json:"exit"`
+}
+
+// ChainRemove is POST /v1/chains/remove.
+type ChainRemove struct {
+	Name   string `json:"name"`
 	DryRun bool   `json:"dry_run,omitempty"`
 }
 

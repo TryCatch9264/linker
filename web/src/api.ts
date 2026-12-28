@@ -229,13 +229,33 @@ export interface StartIssue {
 }
 
 
+// A chained line (GET /v1/chains): traffic goes to entry first and leaves
+// through exit. name is the line's name; named is false when it is the
+// default "<entry> → <exit>". missing is a member a subscription dropped:
+// the chain is unavailable until it is back.
+export interface Chain {
+  name: string;
+  named?: boolean;
+  entry: string;
+  exit: string;
+  missing?: string;
+  why?: "wireguard" | string; // missing is there, but a WireGuard line (cannot be chained)
+}
+
+export interface ChainList {
+  chains: Chain[];
+}
+
 export interface NodeInfo {
   name: string;
   type: string;
   server: string;
   port: number;
-  source: string;
+  source: string; // "profile", "subscription:<name>" or "chain"
   via?: string;
+  // A chained line (source "chain"): a copy of exit that goes via entry.
+  // Not a server of its own: it is not shared, exported or removed as one.
+  chain?: { entry: string; exit: string };
   missing_credentials?: boolean; // restored without its password or key: refuses connections until given
   tls?: { enabled: boolean; sni?: string; reality?: unknown };
   transport?: { type: string };
@@ -1375,6 +1395,11 @@ export const api = {
   diagnose: () => call<Diagnosis>("POST", "/v1/diagnose", {}),
   setNickname: (name: string, nickname: string) => call<Change>("POST", "/v1/nodes/nickname", { name, nickname }),
   setVia: (name: string, via: string) => call<Change>("POST", "/v1/nodes/via", { name, via }),
+  chains: () => call<ChainList>("GET", "/v1/chains"),
+  // old names the chain to change; leave it out to add one. An empty name
+  // names the line "<entry> → <exit>".
+  setChain: (req: { old?: string; name?: string; entry: string; exit: string; dry_run?: boolean }) => call<Change>("POST", "/v1/chains/set", req),
+  removeChain: (name: string, dry_run = false) => call<Change>("POST", "/v1/chains/remove", { name, dry_run }),
   routeApp: (name: string, via: string, tmp: Temporary = {}) => call<Change>("POST", "/v1/apps/route", { name, via, ...tmp }),
   appBlock: () => call<AppBlockStatus>("GET", "/v1/appblock"),
   blockApp: (name: string, on: boolean) => call<AppBlockChange>("POST", "/v1/appblock", { name, off: !on }),

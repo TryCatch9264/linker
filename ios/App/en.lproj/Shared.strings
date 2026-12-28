@@ -157,6 +157,9 @@
 "chg.assistant.key_removed" = "API key removed";
 "chg.assistant.key_set" = "API key saved";
 "chg.assistant.saved" = "Assistant settings saved";
+"chg.chain.added" = "Chained line {name} added: {entry} → {exit}";
+"chg.chain.changed" = "Chained line {name} is now {entry} → {exit}";
+"chg.chain.removed" = "Chained line {name} removed";
 "chg.conn.closed" = "Connection closed";
 "chg.conn.closed_all" = "All connections closed";
 "chg.core.started" = "Linker is on, at {listen}";
@@ -665,6 +668,7 @@
 "pol.shown" = "{n} of {total, plural, one {# member} other {# members}}";
 "pol.siteMoves" = "{n, plural, one {# site} other {# sites}} moved to a line faster for them in the last hour";
 "pol.sort" = "Fastest first";
+"pol.src.chain" = "Chain";
 "pol.src.profile" = "Added by you";
 "pol.src.sub" = "Subscription {name}";
 "pol.src.subAny" = "Subscription";
@@ -725,6 +729,9 @@
 "reason.backup.passphrase" = "Wrong passphrase";
 "reason.backup.passphrase.hint" = "Use the passphrase chosen when the backup was made.";
 "reason.backup.passphrase_short" = "Use at least {min} characters for the passphrase";
+"reason.chain.exists" = "There is already a chained line {name}";
+"reason.chain.in_use" = "Chained line {name} is still in use ({count, plural, one {# place} other {# places}})";
+"reason.chain.not_found" = "There is no chained line {name}";
 "reason.conn.closed" = "The connection was closed";
 "reason.conn.dns" = "Could not find the server (DNS)";
 "reason.conn.failed" = "Connection failed";
@@ -759,6 +766,7 @@
 "reason.module.fetch.hint" = "Check the address (it must start with https://), or try again later.";
 "reason.module.invalid" = "This is not a module Linker can use";
 "reason.module.invalid.hint" = "A module is a Surge .sgmodule or Linker's YAML, at most 1 MB and 5000 rules.";
+"reason.node.is_chain" = "{name} is a chained line, not a server: share its exit instead";
 "reason.node.not_found" = "There is no node {name}";
 "reason.node.via_cycle" = "These nodes and groups would connect through each other in a loop";
 "reason.node.via_cycle.hint" = "Pick a node or group that does not lead back here.";

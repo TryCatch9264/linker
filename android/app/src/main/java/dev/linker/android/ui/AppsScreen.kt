@@ -106,7 +106,7 @@ fun AppsScreen(state: AppState, labels: AppLabels) {
     val shown = searchApps(rows, query)
 
     // What the route menu offers: the countries the lines exit in, then the lines.
-    val lines = status?.let { s -> lineRows(s, state.regions, state.sources, lang, stringResource(R.string.lines_manual)) }.orEmpty()
+    val lines = status?.let { s -> lineRows(s, state.regions, state.sources, lang, stringResource(R.string.lines_manual), stringResource(R.string.pol_src_chain)) }.orEmpty()
     val countries = lines.filter { it.region != dev.linker.android.UNKNOWN_REGION }
         .groupBy { it.region }
         .map { (code, ls) -> Country(code, ls.first().flag, countryName(code, lang), ls.size) }

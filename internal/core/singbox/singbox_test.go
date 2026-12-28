@@ -137,7 +137,7 @@ groups:
   - {name: Auto US, type: url-test, country: US}
   - {name: Auto all, type: smart, include_all: true}
   - {name: Auto JP, type: smart, country: JP}
-  - {name: Spread, type: load-balance, proxies: [SS, TROJAN, Auto]}
+  - {name: Spread, type: load-balance, proxies: [SS, TROJAN, Auto, Double]}
   - {name: Sticky, type: load-balance, strategy: consistent-hashing, proxies: [VLESS, GRPC], url: "https://cp.cloudflare.com", interval: 3m}
   - {name: Deleted by override, type: select, proxies: [DIRECT]}
 via:
@@ -146,6 +146,9 @@ via:
   Restored: SS # a block outbound takes no detour
   XHTTP TLS: SS # an XHTTP line dials its server through another line
   MIERU UDP: SS # so does a mieru line
+chains: # chained lines: a copy of the exit that dials via the entry
+  - {entry: Backup, exit: HY2}
+  - {name: Double, entry: "Backup → HY2", exit: VMESS}
 listeners:
   - {name: work, type: mixed, listen: 127.0.0.1:17894, rules: work, limit: {down: 20, up: 0.5}}
   - {name: game, type: socks, listen: 0.0.0.0:17895, policy: Auto, users: [{username: u, password: p}]}
@@ -276,6 +279,21 @@ overrides:
 			profile.GeoRuleSetName("geosite-cn"): {Path: geoPath, Format: "binary"}}})
 	if err := c.Check(b); err != nil {
 		t.Fatalf("rich profile: %v\n%s", err, b)
+	}
+	var obs struct {
+		Outbounds []struct{ Tag, Type, Server, Detour string } `json:"outbounds"`
+	}
+	if err := json.Unmarshal(b, &obs); err != nil {
+		t.Fatal(err)
+	}
+	detour := map[string]string{}
+	for _, o := range obs.Outbounds {
+		detour[o.Tag] = o.Type + " " + o.Server + " via " + o.Detour
+	}
+	for tag, want := range map[string]string{"Backup → HY2": "hysteria2 h.example.com via Backup", "Double": "vmess v.example.com via Backup → HY2", "HY2": "hysteria2 h.example.com via "} {
+		if detour[tag] != want {
+			t.Errorf("chained line %q: %q, want %q", tag, detour[tag], want)
+		}
 	}
 	var limits struct {
 		L map[string]core.Limit `json:"linker_limits"`
