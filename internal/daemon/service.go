@@ -926,7 +926,9 @@ func (s *Service) build(p *profile.Profile) (*profile.Resolved, *compile.Result,
 		// Nor lines over a DNS tunnel.
 		NoDNSTT: !s.mobile() && s.wantRemote(p) && !s.helperHas(core.FeatureDNSTT),
 		// Nor mieru lines.
-		NoMieru: !s.mobile() && s.wantRemote(p) && !s.helperHas(core.FeatureMieru)})
+		NoMieru: !s.mobile() && s.wantRemote(p) && !s.helperHas(core.FeatureMieru),
+		// An older Helper refuses no_drop on the refusals of IPv6 off.
+		NoRejectNoDrop: !s.mobile() && s.wantRemote(p) && !s.helperHas(core.FeatureRejectNoDrop)})
 	if err != nil {
 		return nil, nil, nil, errorf(api.CodeInvalid, "", "compile: %v", err)
 	}

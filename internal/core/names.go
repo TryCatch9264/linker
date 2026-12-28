@@ -109,6 +109,10 @@ const FeatureMieru = "mieru"
 // FeatureDNSTT: the Helper runs TypeDNSTT lines (built with with_dnstt).
 const FeatureDNSTT = "dnstt"
 
+// FeatureRejectNoDrop: the Helper takes no_drop on a reject rule (the
+// refusals of IPv6 off, which then never turn to silent drops; #573).
+const FeatureRejectNoDrop = "reject_no_drop"
+
 // FeatureSystemProxy: the Helper sets and clears the system proxy when the
 // user may not (SystemProxySetter). macOS only.
 const FeatureSystemProxy = "system_proxy"
@@ -120,7 +124,7 @@ const HelperSetsSystemProxy = runtime.GOOS == "darwin"
 var HelperFeatures = helperFeatures()
 
 func helperFeatures() []string {
-	f := []string{FeatureLimits, FeatureDeviceMAC, FeatureUnboundDial, FeatureSystemDNS, FeatureCertificatePin}
+	f := []string{FeatureLimits, FeatureDeviceMAC, FeatureUnboundDial, FeatureSystemDNS, FeatureCertificatePin, FeatureRejectNoDrop}
 	f = append(f, xhttpFeature...)
 	f = append(f, mieruFeature...)
 	f = append(f, dnsttFeature...)
