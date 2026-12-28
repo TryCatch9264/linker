@@ -68,6 +68,56 @@ The Android app now has its own versions, apart from the desktop's, and tells yo
 - **DNS 隧道线路（DNSTT）：** 用于几乎只有 DNS 能通的网络。可以用 SlipNet 的 `slipnet://` 链接添加，速度较慢。
 - **32 位手机：** 通用安装包不再能装到 32 位手机上，以前装上也无法运行。
 
+## ios-v0.2.0 (build 202612280510)
+
+For testers on TestFlight. This build shows your connections and data by site, adds a kill switch and speaks Russian. It holds a Linker core newer than v0.7.30.
+
+**New**
+- **By site:** **Requests** and **Data usage** have a **By site** view: each site with its data, and how much of it went through which line. Tap a site in Requests to see only its requests. iOS does not tell Linker which app opened a connection, so there is no view by app.
+- **Kill switch:** in **Settings**, off by default. With it on, nothing reaches the internet around Linker while Linker is on, even when its connection drops. Some Apple services still go around it. A Wi-Fi sign-in page (hotel, airport) can't open until you turn it off.
+- **Where does it go?** On **Sites**, type a site to see which line it takes and which rule decides that.
+- **More kinds of lines:** XHTTP (VLESS), AmneziaWG and Mieru lines work. sing-box subscriptions can be added, and the text of a WireGuard `.conf` file can be pasted.
+- **Russian:** the app is in Russian when the iPhone is. New setups in Russia and Iran start with rules that open local sites directly.
+- **Versions:** **About** in Settings shows **App version** and **Linker core**.
+
+**Better**
+- **Test speed:** each line being tested, and the button, show a spinner until the results are in, and a failed test says why. You can turn Linker on or off meanwhile. After a test, the automatic group moves to the fastest line.
+- **Undo:** choosing another line and deleting a subscription can be undone. Deleting asks first.
+- **Subscriptions:** when a provider answers only certain apps, Linker asks again the way those apps do. If it still fails, the message says what came back.
+- **Long line names:** **Lines** and policy groups show them whole. **Home** shortens them in the middle, so the end stays visible.
+- **Data usage by month** is a table, and its numbers no longer break in two.
+- **Modules:** with no modules, the page says to add them in Linker on your computer.
+
+**Fixed**
+- When the VPN was not allowed or did not start, the app showed a technical message in English. It now says what happened and what to do, in your language.
+- The red badge on **Settings** goes away once you have opened Settings.
+- **Lines** could be empty after the main group was made automatic. **Show my lines** brings them back.
+
+**中文**
+
+给 TestFlight 测试用户。这一版可以按网站查看连接和流量，新增断网保护，并支持俄语。内置的 Linker 核心比 v0.7.30 更新。
+
+**新增**
+- **按网站：** **请求**和**流量统计**新增**按网站**视图，列出每个网站的流量，以及各条线路分别走了多少。在请求页点一个网站，就只看它的请求。iOS 不会告诉 Linker 连接来自哪个 App，所以没有按应用的视图。
+- **断网保护：** 在**设置**里，默认关闭。打开后，只要 Linker 开着，即使连接中断，也不会有流量绕过它上网。部分 Apple 服务仍会绕过。酒店、机场等 Wi-Fi 的登录页面，要先关掉它才能打开。
+- **它会走哪条线？** 在**网站**页输入一个网站，就能看到它走哪条线路、由哪条规则决定。
+- **支持更多线路：** XHTTP（VLESS）、AmneziaWG 和 Mieru 线路都能用了，还可以添加 sing-box 订阅，或粘贴 WireGuard `.conf` 文件的内容。
+- **俄语：** iPhone 的系统语言是俄语时，App 显示俄语。在俄罗斯和伊朗新装时，默认规则会让当地网站直连。
+- **版本号：** 设置里的**关于**会显示 **App 版本**和 **Linker 核心**。
+
+**改进**
+- **测速：** 正在测的线路和按钮都会转圈，直到结果出来；测速失败会说明原因。测速时也可以开关 Linker。测完后，自动组会切到最快的线路。
+- **撤销：** 换线路和删除订阅都可以撤销，删除前也会先确认。
+- **订阅：** 有些服务商只回应特定的客户端，Linker 会改用这些客户端的方式再试。如果还是失败，会说明对方返回了什么。
+- **长线路名：** **线路**页和策略组完整显示线路名。**首页**从中间省略，结尾仍然看得到。
+- **每月流量**改成了表格，数字不再折成两行。
+- **模块：** 没有模块时，页面会提示在电脑上的 Linker 里添加。
+
+**修复**
+- VPN 没有获得允许或没能启动时，以前显示英文的技术信息，现在会用你的语言说明原因和解决办法。
+- 打开过**设置**后，设置标签上的红点就会消失。
+- 主策略组改成自动后，**线路**页可能变空。点**恢复线路列表**就能找回来。
+
 ## v0.7.30
 
 **Downloads.**
