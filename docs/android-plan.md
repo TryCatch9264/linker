@@ -40,7 +40,7 @@ Everything that `mobile/linkerkit` gives iOS, Android uses unchanged:
 - **`vpnCore`**: the daemon's core is a `remote.Client` on a unix socket. Starting writes `tunnel.json` (mode 0600) and asks the host to start the VPN; `Select` bakes the choice into `tunnel.json`.
 - **`Tunnel`**: `StartTunnel(dir, platform)` runs `core/singbox` with a platform interface and serves `remote.Handler` on `l.sock`.
 - **The compiler's mobile output**: only a `tun` inbound, no local proxy ports, no `TUNDNS`, no Clash API.
-- **The daemon's mobile switch** (`daemon.Config.Platform` = `"ios"` or `"android"`, checked with `s.mobile()`): no system proxy, no Linker Helper, no update check, no migration, no network audit, no `exec`, and Shutdown leaves the VPN running. The network snapshot comes from the app (`Host.NetworkJSON`). On Android the `_linux.go` files are compiled too; the switch bypasses the Linux files that run commands (`sysproxy_linux.go`, `netinfo/current.go`, `update/install_linux.go`, `helper/install_linux.go`). `make vet` builds `mobile/...` and the daemon for `GOOS=android`.
+- **The daemon's mobile switch** (`daemon.Config.Platform` = `"ios"` or `"android"`, checked with `s.mobile()`): no system proxy, no Linker Helper, no update check (but see §6 for the Android APKs from GitHub), no migration, no network audit, no `exec`, and Shutdown leaves the VPN running. The network snapshot comes from the app (`Host.NetworkJSON`). On Android the `_linux.go` files are compiled too; the switch bypasses the Linux files that run commands (`sysproxy_linux.go`, `netinfo/current.go`, `update/install_linux.go`, `helper/install_linux.go`). `make vet` builds `mobile/...` and the daemon for `GOOS=android`.
 
 The interface was agreed with cloud-667gaqsv (iOS) over myco and is implemented in PR #52 (`claude/ios-linkerkit`); `docs/ios-plan.md` §3.1 is the reference. Summary of what Android uses from it:
 
@@ -286,7 +286,8 @@ scripts/android-aar.sh      gomobile bind -target android/arm64,android/amd64 -a
 Proposal: **GitHub Release APKs first**, signed with our own key, in the same release as the desktop builds.
 - Release files: `Linker-<version>-android-arm64-v8a.apk`, `...-x86_64.apk` and `...-universal.apk`.
 - Users in mainland China, the main audience, cannot use Google Play anyway.
-- An in-app update check can reuse `internal/update` against GitHub Releases, as the desktop does. It opens the download in the browser; Linker installs nothing itself.
+- The app from GitHub looks for a newer Android release: tags `android-vX.Y.Z`, which are separate from the desktop's `vX.Y.Z` (`update.LatestAndroid`). It asks once a day while it runs, and when the person taps Check for updates (Settings > About). A newer one shows as a row at the top of Settings that opens its page on GitHub; Linker downloads and installs nothing itself. "Check for new versions automatically" turns the daily check off. The app compares its own `versionName`, passed with `Linkerkit.setAppVersion`. A Play build (`-PlinkerPlay`) and development builds never ask. A debug build asks only with a test feed, the file `files/update-feed` (`scripts/android-e2e`).
+- The desktop never takes an `android-v` release as its update, even if GitHub marked one as the latest.
 
 Google Play later, if wanted. It needs:
 - a Play Console account (US$25 once);

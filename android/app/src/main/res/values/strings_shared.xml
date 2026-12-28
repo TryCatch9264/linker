@@ -226,6 +226,17 @@
     <string name="cancel">Cancel</string>
     <string name="close">Close</string>
     <string name="version">Version</string>
+    <string name="about_core_version">Linker core</string>
+    <string name="upd_new_version">New version %1$s</string>
+    <string name="upd_up_to_date">Up to date</string>
+    <string name="upd_check">Check for updates</string>
+    <string name="upd_checking">Checking…</string>
+    <string name="upd_unreachable">Can\'t reach GitHub</string>
+    <string name="upd_rate_limited">GitHub rate limit; try later</string>
+    <string name="upd_check_failed">Update check failed</string>
+    <string name="set_update_reminders">Check for new versions automatically</string>
+    <string name="upd_page">Opens its page on GitHub</string>
+    <string name="upd_hint">Linker asks GitHub once a day for the newest version of the Android app. Off, it looks only when you tap Check for updates.</string>
     <string name="save">Save</string>
     <string name="pol_title">Policy groups</string>
     <string name="pol_test">Test speed</string>

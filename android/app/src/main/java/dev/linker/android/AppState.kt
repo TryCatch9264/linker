@@ -173,6 +173,37 @@ class AppState(
         choosingAccent = null
     }
 
+    /** Newer versions of the app; null until asked. */
+    var update by mutableStateOf<Update?>(null)
+        private set
+    var checkingUpdate by mutableStateOf(false)
+        private set
+    /** The switch's new place while it is being saved. */
+    var choosingReminders by mutableStateOf<Boolean?>(null)
+        private set
+    private var updateLoad = 0
+
+    /** Reads whether a newer version is out; [check] asks GitHub now. The last one started wins. */
+    suspend fun refreshUpdate(check: Boolean = false) {
+        val mine = ++updateLoad
+        if (check) checkingUpdate = true
+        val r = try {
+            runCatching { api().update(check) }
+        } finally {
+            if (check) checkingUpdate = false
+        }
+        if (mine != updateLoad) return
+        r.onSuccess { update = it }.onFailure { if (check) fail(it) }
+    }
+
+    suspend fun setUpdateReminders(on: Boolean) {
+        choosingReminders = on
+        error = null
+        runCatching { api().setUpdateReminders(on) }.onFailure { fail(it) }
+        refreshUpdate()
+        choosingReminders = null
+    }
+
     /** Refreshes every second until cancelled (the screen went away). */
     suspend fun poll() {
         while (true) {

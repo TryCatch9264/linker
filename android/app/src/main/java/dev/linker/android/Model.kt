@@ -402,3 +402,34 @@ data class PerApp(val mode: String, val apps: List<String>) {
         }
     }
 }
+
+/**
+ * Whether a newer version of the app is out (GET /v1/update). [off]: this
+ * build does not look (a store updates it, or it is a development build).
+ */
+data class Update(
+    val off: Boolean,
+    val latest: String,
+    val newer: Boolean,
+    val url: String,
+    val checked: Boolean,
+    val failed: Boolean,
+    val errorKind: String,
+    val reminders: Boolean,
+) {
+    /** The version to offer, or null. */
+    val offer: String? get() = latest.takeIf { !off && newer && it.isNotEmpty() && url.startsWith("https://github.com/") }
+
+    companion object {
+        fun parse(o: JSONObject) = Update(
+            off = o.optString("disabled").isNotEmpty(),
+            latest = o.optString("latest"),
+            newer = o.optBoolean("newer"),
+            url = o.optString("url"),
+            checked = o.optString("checked_at").let { it.isNotEmpty() && !it.startsWith("0001-") },
+            failed = o.optString("error").isNotEmpty(),
+            errorKind = o.optString("error_kind"),
+            reminders = o.optBoolean("reminders"),
+        )
+    }
+}

@@ -226,6 +226,17 @@
     <string name="cancel">Отмена</string>
     <string name="close">Закрыть</string>
     <string name="version">Версия</string>
+    <string name="about_core_version">Ядро Linker</string>
+    <string name="upd_new_version">Новая версия %1$s</string>
+    <string name="upd_up_to_date">Обновлений нет</string>
+    <string name="upd_check">Проверить обновления</string>
+    <string name="upd_checking">Проверка…</string>
+    <string name="upd_unreachable">GitHub недоступен</string>
+    <string name="upd_rate_limited">Лимит запросов GitHub; попробуйте позже</string>
+    <string name="upd_check_failed">Не удалось проверить обновления</string>
+    <string name="set_update_reminders">Автоматически проверять новые версии</string>
+    <string name="upd_page">Откроется страница на GitHub</string>
+    <string name="upd_hint">Раз в день Linker узнаёт у GitHub о новой версии приложения для Android. Если выключить, проверка идёт только по кнопке «Проверить обновления».</string>
     <string name="save">Сохранить</string>
     <string name="pol_title">Группы прокси</string>
     <string name="pol_test">Проверить скорость</string>
