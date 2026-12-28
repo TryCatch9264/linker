@@ -92,10 +92,12 @@ Release APKs are signed only in CI, from repository secrets the owner sets
 (`docs/android-plan.md` §6). Never commit a keystore or put its password in
 a file in this repository.
 
-A release (`release.yml`) builds `Linker_<version>_android_arm64-v8a.apk`,
-`..._x86_64.apk` and `..._universal.apk`, checks their signatures with
-`apksigner` and publishes them with the desktop builds. The version name is
-the tag without its `v`; the version code is `major*1000000 + minor*1000 +
-patch`, so every release can update the one before. Until the four
-`ANDROID_*` secrets are set, releases go out without APKs and the run shows a
-warning. CI builds the same release APKs unsigned on every push.
+Android has releases of its own, tagged `android-vX.Y.Z`
+([versioning](../docs/versioning.md#android)). A release
+(`release-android.yml`) builds `Linker_v<version>_android_arm64-v8a.apk`,
+`..._x86_64.apk` and `..._universal.apk`, checks their version, signature
+and signing certificate (`scripts/android-release.sh`) and publishes them,
+never as the repository's latest release. The version name is the tag
+without `android-v`; the version code is `major*1000000 + minor*1000 +
+patch`, so every release can update the one before. Without the four
+`ANDROID_*` secrets the workflow fails and publishes nothing. CI builds the same release APKs unsigned on every push.
