@@ -43,7 +43,7 @@ The **shared Go core** (`internal/...`, `mobile/linkerkit`) is one codebase used
 
 ### Both phone apps
 
-- Each shows its own version and the version of the Linker core it contains (for example "1.2.0 (core v0.9.2)").
+- Each shows its own version and the version of the Linker core it contains, in Settings > About.
 - Each phone release names its core version in its release notes.
 
 ## What MAJOR, MINOR and PATCH mean
@@ -181,7 +181,6 @@ The policy above is ahead of the repository in these places. Each needs a change
 - **Pre-releases** in `release.yml`: accept `-beta.N` and `-rc.N`, and publish them with `--prerelease --latest=false`.
 - **Desktop updater tag filter.** `internal/update` relies on `releases/latest` being a `v` release. It should also reject any tag that is not `vX.Y.Z`, so a wrongly marked Android release cannot hide desktop updates. (#567, planned for v0.8.0.)
 - **Android update check.** None exists (the daemon's mobile switch turns update checks off). When one is added, it reads only `android-v` releases. (#567, planned for v0.8.0.)
-- **Version display in the phone apps.** Android shows only the core version (Settings, "Linker <version>"). iOS shows neither; #566 (planned for v0.8.0) adds both on iOS.
 - **`main` only.** `release.yml` does not check that it runs on `main` (`release-android.yml` does), and CI green on `main` is checked by hand for both.
 
 ## Linker 1.0.0

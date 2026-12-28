@@ -18,6 +18,8 @@ android {
         // minor*1000 + patch), as Android needs for updates.
         versionCode = (project.findProperty("linkerVersionCode") as String?)?.toInt() ?: 1
         versionName = (project.findProperty("linkerVersion") as String?) ?: "0.0.0-dev"
+        // Google Play updates its own build: that one never looks on GitHub.
+        buildConfigField("boolean", "PLAY", project.hasProperty("linkerPlay").toString())
     }
 
     // Release APKs: one per ABI and a universal one (docs/android-plan.md
@@ -72,6 +74,7 @@ android {
     }
     buildFeatures {
         compose = true
+        buildConfig = true
     }
     packaging {
         // Compress gomobile's stripped libraries in the APK. Android extracts

@@ -126,6 +126,10 @@ type Config struct {
 	// Server: the daemon runs as a service on a server without a desktop
 	// (`linker server install`); the web UI hides what needs one.
 	Server bool
+	// AppVersion is the Android app's own version, such as 1.0.0, when it
+	// comes from GitHub: Linker then looks for newer Android releases.
+	// Empty (a store installs it) or a development build's: it does not.
+	AppVersion string
 	// UpdateAPI overrides update.DefaultAPI (tests).
 	UpdateAPI string
 	// UpdateSums overrides the release-manifest fallback (tests/staging).
@@ -328,7 +332,8 @@ type Service struct {
 	// connections from LAN addresses are devices (like router mode).
 	lanGatewayOn atomic.Bool
 	noUpdates    string
-	server       bool // runs as a server's service (Config.Server)
+	appVersion   string // the Android app's, for its own releases
+	server       bool   // runs as a server's service (Config.Server)
 	// webLinks are the one-time sign-in codes for the LAN web UI (web.go).
 	webLinks webLinks
 	// webServing is where the web UI is served now (web.go).
@@ -621,6 +626,12 @@ func New(cfg Config) (*Service, error) {
 		}
 		if s.noUpdates == "" {
 			s.noUpdates = "Linker on phones is updated by the app store"
+			if s.platform == PlatformAndroid && cfg.AppVersion != "" {
+				s.noUpdates = "a development build"
+				if n, ok := update.Parse(cfg.AppVersion); ok && n != [3]int{} {
+					s.noUpdates, s.appVersion = "", "v"+strings.TrimPrefix(cfg.AppVersion, "v")
+				}
+			}
 		}
 		if cfg.MigrationSources == nil {
 			cfg.MigrationSources = migration.New(migration.Options{Platform: cfg.Platform})

@@ -15,7 +15,8 @@ IOS_TAGS ?= with_gvisor,with_quic,with_utls,with_wireguard,with_low_memory,with_
 # sets no 50 MiB limit on it; docs/android-plan.md).
 ANDROID_TAGS ?= with_gvisor,with_quic,with_utls,with_wireguard,with_xhttp,with_mieru
 SINGBOX_VERSION := $(shell go list -m -f '{{.Version}}' github.com/sagernet/sing-box)
-VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
+# Only Linker's own tags: the Android app's are android-v*.
+VERSION ?= $(shell git describe --tags --match 'v[0-9]*' --always --dirty 2>/dev/null || echo dev)
 # Info.plist wants a plain number: v0.1.0 -> 0.1.0, anything else -> 0.0.0.
 APP_VERSION ?= $(shell echo "$(VERSION)" | sed -nE 's/^v?([0-9]+\.[0-9]+\.[0-9]+).*/\1/p' | grep . || echo 0.0.0)
 LDFLAGS := -s -w \
