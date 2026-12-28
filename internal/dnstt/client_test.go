@@ -320,3 +320,103 @@ func mustDomain(t *testing.T, s string) dns.Name {
 	}
 	return n
 }
+
+// A resolver that never answers.
+func silentConfig(t *testing.T) Config {
+	priv, _ := noise.GeneratePrivkey()
+	return Config{Domain: "t.example.com", PublicKey: noise.PubkeyFromPrivkey(priv),
+		Exchange: func(ctx context.Context, q []byte) ([]byte, error) {
+			<-ctx.Done()
+			return nil, ctx.Err()
+		}}
+}
+
+// The core closes its lines on stop and on every reload: Close must not
+// wait for a handshake that a silent resolver holds up.
+func TestCloseEndsPendingHandshake(t *testing.T) {
+	c, err := New(silentConfig(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	errc := make(chan error, 1)
+	go func() {
+		_, err := c.Dial(context.Background())
+		errc <- err
+	}()
+	time.Sleep(300 * time.Millisecond) // the handshake is under way
+	start := time.Now()
+	c.Close()
+	if d := time.Since(start); d > time.Second {
+		t.Fatalf("Close took %v", d)
+	}
+	select {
+	case err := <-errc:
+		if !errors.Is(err, net.ErrClosed) {
+			t.Fatalf("Dial: %v", err)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("Dial still waiting after Close")
+	}
+	if c.Active() {
+		t.Fatal("a session after Close")
+	}
+}
+
+// A Dial waiting for another's handshake gives up with its own context.
+func TestDialWaitsWithItsOwnContext(t *testing.T) {
+	c, err := New(silentConfig(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c.Close()
+	go c.Dial(context.Background())
+	time.Sleep(200 * time.Millisecond)
+	ctx, cancel := context.WithTimeout(context.Background(), 300*time.Millisecond)
+	defer cancel()
+	start := time.Now()
+	if _, err := c.Dial(ctx); !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("Dial: %v", err)
+	}
+	if d := time.Since(start); d > time.Second {
+		t.Fatalf("Dial took %v", d)
+	}
+}
+
+// Dials at once share one session.
+func TestConcurrentDials(t *testing.T) {
+	tn := startTunnel(t)
+	c, err := New(tn.cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c.Close()
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	conns := make(chan net.Conn, 4)
+	errs := make(chan error, 4)
+	for range 4 {
+		go func() {
+			s, err := c.Dial(ctx)
+			if err != nil {
+				errs <- err
+				return
+			}
+			conns <- s
+		}()
+	}
+	var sess *session
+	for range 4 {
+		select {
+		case err := <-errs:
+			t.Fatal(err)
+		case s := <-conns:
+			sc := s.(*streamConn)
+			if sess != nil && sc.sess != sess {
+				t.Fatal("two sessions")
+			}
+			sess = sc.sess
+			roundTrip(t, s, 2000)
+			s.Close()
+		}
+	}
+}

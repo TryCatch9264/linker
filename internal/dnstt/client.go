@@ -52,9 +52,16 @@ type Client struct {
 	domain dns.Name
 	mtu    int
 
+	// ctx ends with Close, and with it a handshake under way.
+	ctx    context.Context
+	cancel context.CancelFunc
+
 	mu     sync.Mutex
 	sess   *session
 	closed bool
+	// dialing is closed when the session being made is ready or failed:
+	// one handshake at a time, made without holding mu.
+	dialing chan struct{}
 }
 
 // session is one KCP connection, with its Noise channel and smux session,
@@ -152,39 +159,67 @@ func New(cfg Config) (*Client, error) {
 	if cfg.IdleTimeout <= 0 {
 		cfg.IdleTimeout = DefaultIdleTimeout
 	}
-	return &Client{cfg: cfg, domain: domain, mtu: mtu}, nil
+	ctx, cancel := context.WithCancel(context.Background())
+	return &Client{cfg: cfg, domain: domain, mtu: mtu, ctx: ctx, cancel: cancel}, nil
 }
 
 // Dial opens a stream to the server's upstream.
 func (c *Client) Dial(ctx context.Context) (net.Conn, error) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	if c.closed {
-		return nil, net.ErrClosed
-	}
-	s := c.sess
-	if s != nil && s.mux.IsClosed() {
-		s.close()
-		s, c.sess = nil, nil
-	}
-	if s == nil {
-		var err error
-		if s, err = c.newSession(ctx); err != nil {
+	for {
+		c.mu.Lock()
+		if c.closed {
+			c.mu.Unlock()
+			return nil, net.ErrClosed
+		}
+		if s := c.sess; s != nil && s.mux.IsClosed() {
+			s.close()
+			c.sess = nil
+		}
+		if s := c.sess; s != nil {
+			defer c.mu.Unlock()
+			stream, err := s.mux.OpenStream()
+			if err != nil {
+				s.close()
+				c.sess = nil
+				return nil, fmt.Errorf("dnstt: open stream: %w", err)
+			}
+			s.streams++
+			if s.idle != nil {
+				s.idle.Stop()
+			}
+			return &streamConn{Stream: stream, client: c, sess: s}, nil
+		}
+		if ch := c.dialing; ch != nil {
+			// Another Dial is making the session: wait for it, then look
+			// again (and make one if it failed).
+			c.mu.Unlock()
+			select {
+			case <-ch:
+				continue
+			case <-ctx.Done():
+				return nil, ctx.Err()
+			}
+		}
+		ch := make(chan struct{})
+		c.dialing = ch
+		c.mu.Unlock()
+
+		s, err := c.newSession(ctx)
+
+		c.mu.Lock()
+		c.dialing = nil
+		close(ch)
+		if err == nil && c.closed {
+			s.close()
+			err = net.ErrClosed
+		}
+		if err != nil {
+			c.mu.Unlock()
 			return nil, err
 		}
 		c.sess = s
+		c.mu.Unlock()
 	}
-	stream, err := s.mux.OpenStream()
-	if err != nil {
-		s.close()
-		c.sess = nil
-		return nil, fmt.Errorf("dnstt: open stream: %w", err)
-	}
-	s.streams++
-	if s.idle != nil {
-		s.idle.Stop()
-	}
-	return &streamConn{Stream: stream, client: c, sess: s}, nil
 }
 
 func (c *Client) newSession(ctx context.Context) (*session, error) {
@@ -213,17 +248,22 @@ func (c *Client) newSession(ctx context.Context) (*session, error) {
 	// connection, not by a deadline on it. noise starts its reader as the
 	// handshake ends, and a read deadline still set then would end the
 	// session later.
+	// Close ends it too: the core closes its lines on every reload.
 	hctx, cancel := context.WithTimeout(ctx, handshakeTimeout)
 	defer cancel()
+	stopClient := context.AfterFunc(c.ctx, cancel)
+	defer stopClient()
 	stop := context.AfterFunc(hctx, func() { conn.Close() })
 	rw, err := noise.NewClient(conn, c.cfg.PublicKey)
 	if !stop() {
-		// Timed out or cancelled; the connection is closed.
-		if err == nil {
-			err = hctx.Err()
-		}
-		if ctx.Err() != nil {
+		// Timed out, cancelled or closed; the connection is closed.
+		switch {
+		case c.ctx.Err() != nil:
+			return fail(net.ErrClosed)
+		case ctx.Err() != nil:
 			err = ctx.Err()
+		case err == nil:
+			err = hctx.Err()
 		}
 		return fail(fmt.Errorf("dnstt: handshake with the server: %w", err))
 	}
@@ -283,6 +323,7 @@ func (c *Client) Active() bool {
 
 // Close closes the session and its streams; Dial fails afterwards.
 func (c *Client) Close() error {
+	c.cancel() // first: a handshake under way ends now
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.closed = true
