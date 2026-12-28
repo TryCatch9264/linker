@@ -181,6 +181,11 @@
     <string name="req_open_for">已持續 %1$s</string>
     <string name="req_closed_after">持續 %1$s 後結束</string>
     <string name="req_app">App</string>
+    <string name="req_view_list">連線</string>
+    <string name="req_view_apps">依應用程式</string>
+    <string name="req_sort_speed">速度</string>
+    <string name="req_sort_total">總量</string>
+    <string name="req_apps_note">每個應用程式：活躍連線、目前速度，以及所顯示請求的流量</string>
     <string name="conn_timeout">沒有及時回應</string>
     <string name="conn_refused">拒絕連線</string>
     <string name="conn_dns">網域解析失敗</string>
@@ -635,6 +640,9 @@
     </plurals>
     <plurals name="apps_nodes">
         <item quantity="other">%1$d 條線路</item>
+    </plurals>
+    <plurals name="req_app_counts">
+        <item quantity="other">%2$s 個活躍 · %1$d 個請求</item>
     </plurals>
     <plurals name="stats_days">
         <item quantity="other">%1$d 天</item>

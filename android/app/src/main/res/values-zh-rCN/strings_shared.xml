@@ -181,6 +181,11 @@
     <string name="req_open_for">已持续 %1$s</string>
     <string name="req_closed_after">持续 %1$s 后结束</string>
     <string name="req_app">App</string>
+    <string name="req_view_list">连接</string>
+    <string name="req_view_apps">按应用</string>
+    <string name="req_sort_speed">速度</string>
+    <string name="req_sort_total">总量</string>
+    <string name="req_apps_note">每个应用：活跃连接、当前速度，以及所显示请求的流量</string>
     <string name="conn_timeout">没有及时回应</string>
     <string name="conn_refused">拒绝连接</string>
     <string name="conn_dns">域名解析失败</string>
@@ -635,6 +640,9 @@
     </plurals>
     <plurals name="apps_nodes">
         <item quantity="other">%1$d 条线路</item>
+    </plurals>
+    <plurals name="req_app_counts">
+        <item quantity="other">%2$s 个活跃 · %1$d 个请求</item>
     </plurals>
     <plurals name="stats_days">
         <item quantity="other">%1$d 天</item>

@@ -181,6 +181,11 @@
     <string name="req_open_for">Открыто %1$s</string>
     <string name="req_closed_after">Завершено через %1$s</string>
     <string name="req_app">Приложение</string>
+    <string name="req_view_list">Соединения</string>
+    <string name="req_view_apps">По приложениям</string>
+    <string name="req_sort_speed">Скорость</string>
+    <string name="req_sort_total">Всего</string>
+    <string name="req_apps_note">По приложениям: открытые соединения, текущая скорость и трафик показанных запросов</string>
     <string name="conn_timeout">Ответ не пришёл вовремя</string>
     <string name="conn_refused">В соединении отказано</string>
     <string name="conn_dns">Не удалось найти сервер (DNS)</string>
@@ -650,6 +655,12 @@
         <item quantity="few">%1$d сервера</item>
         <item quantity="many">%1$d серверов</item>
         <item quantity="other">%1$d сервера</item>
+    </plurals>
+    <plurals name="req_app_counts">
+        <item quantity="one">открыто: %2$s · %1$d запрос</item>
+        <item quantity="few">открыто: %2$s · %1$d запроса</item>
+        <item quantity="many">открыто: %2$s · %1$d запросов</item>
+        <item quantity="other">открыто: %2$s · %1$d запроса</item>
     </plurals>
     <plurals name="stats_days">
         <item quantity="one">%1$d день</item>

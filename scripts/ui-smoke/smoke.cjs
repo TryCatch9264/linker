@@ -700,7 +700,7 @@ async function sweep(browser, base, theme, width, shots) {
     current = "Menu bar style (macOS app fixture)";
     await step(page, problems, shots, `Settings › Menu bar (${theme}, ${width})`, async () => {
       // Like the Dock icon: the macOS app's answer on top of the real one.
-      let app = { menu_bar_speed: true, menu_bar_style: "icon-speed", menu_bar_speed_lines: 2 };
+      let app = { menu_bar_speed: true, menu_bar_style: "icon-speed", menu_bar_speed_lines: 2, menu_bar_speed_traffic: "all" };
       let sent;
       const fixture = async (route) => {
         if (route.request().method() === "PATCH") {
@@ -729,17 +729,21 @@ async function sweep(browser, base, theme, width, shots) {
         if (await page.getByRole("switch", { name: "Speed in the menu bar", exact: true }).count()) throw new Error("the speed switch as well as the style");
         await one.click();
         await only({ menu_bar_speed_lines: 1 });
+        await page.getByRole("button", { name: "Through lines", exact: true }).click();
+        await only({ menu_bar_speed_traffic: "proxied" });
         await page.getByRole("button", { name: "Speed only", exact: true }).click();
         await only({ menu_bar_style: "speed" });
         // Without a speed there is nothing to lay out.
         await page.getByRole("button", { name: "Icon", exact: true }).click();
         await only({ menu_bar_style: "icon" });
         await one.waitFor({ state: "detached" });
+        if (await page.getByRole("button", { name: "Through lines", exact: true }).count()) throw new Error("what the speed counts, without a speed");
         // Elsewhere (Windows): the switch, no styles.
-        app = { menu_bar_speed: true };
+        app = { menu_bar_speed: true, menu_bar_speed_traffic: "all" };
         await page.reload();
         await page.getByRole("switch", { name: "Speed in the menu bar", exact: true }).waitFor();
         if (await page.getByRole("button", { name: "Speed only", exact: true }).count()) throw new Error("styles shown off macOS");
+        await page.getByRole("button", { name: "Through lines", exact: true }).waitFor();
       } finally {
         await page.unroute("**/v1/settings", fixture);
       }
