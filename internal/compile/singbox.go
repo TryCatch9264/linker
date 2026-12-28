@@ -254,6 +254,10 @@ type Options struct {
 	// certificate as plain AnyTLS lines (with a warning), for a core that
 	// does not know TypeAnyTLS (an older Linker Helper).
 	NoCertificatePin bool
+	// NoMieru turns mieru lines into lines that refuse connections (with
+	// a warning), for a core that does not run them (an older Linker
+	// Helper).
+	NoMieru bool
 	// Self are the paths of Linker's own executable (the app or the
 	// daemon, the CLI is the same file). With IPv6 off in enhanced mode
 	// its own connections are not refused: IPv6 off is for the apps, and
@@ -486,6 +490,21 @@ func (c *compiler) run() (*Result, error) {
 		blocked := n.MissingCredentials
 		if c.opt.NoXHTTP && xhttp(n) {
 			c.warn("node %q: the Linker Helper does not run XHTTP lines (update it); the line refuses connections until then", n.Name)
+			nc, blocked = &NodeObjects{Outbounds: []obj{{"type": "block", "tag": n.Name}}}, true
+		} else if c.opt.NoMieru && n.Type == node.TypeMieru {
+			c.warn("node %q: the Linker Helper does not run mieru lines (update it); the line refuses connections until then", n.Name)
+			nc, blocked = &NodeObjects{Outbounds: []obj{{"type": "block", "tag": n.Name}}}, true
+		} else if _, err := node.MieruServer(n.Server); n.Type == node.TypeMieru && err != nil {
+			// mieru refuses such a server, and with it the whole
+			// configuration: this line alone refuses connections.
+			c.warn("node %q: mieru %v; the line refuses connections", n.Name, err)
+			nc, blocked = &NodeObjects{Outbounds: []obj{{"type": "block", "tag": n.Name}}}, true
+		} else if c.opt.Platform == PlatformIOS && mieruUDP(n) {
+			// mieru remembers every UDP packet it receives for up to six
+			// minutes (its replay check, which Linker cannot bound): a
+			// steady 15-20 Mbit/s fills the Packet Tunnel's 50 MiB and
+			// iOS stops the VPN. Its TCP transport keeps far less.
+			c.warn("node %q: mieru's UDP transport needs more memory than the iOS VPN may use; the line refuses connections on iPhone and iPad (use the server's TCP port)", n.Name)
 			nc, blocked = &NodeObjects{Outbounds: []obj{{"type": "block", "tag": n.Name}}}, true
 		} else {
 			var err error
@@ -1963,6 +1982,26 @@ func xhttpExtra(extra map[string]any) (obj, []string) {
 // xhttp reports whether n is a line over the xhttp transport.
 func xhttp(n node.Node) bool { return n.Transport != nil && n.Transport.Type == "xhttp" }
 
+// mieruUDP: a mieru line over mieru's UDP transport.
+func mieruUDP(n node.Node) bool {
+	return n.Type == node.TypeMieru && n.Mieru != nil && strings.EqualFold(n.Mieru.Transport, "UDP")
+}
+
+// mieruPorts writes ports and ranges as mieru does: "2000-2010".
+func mieruPorts(ports []string) []string {
+	var out []string
+	for _, p := range ports {
+		if lo, hi, err := node.PortRange(p); err == nil {
+			if lo == hi {
+				out = append(out, strconv.Itoa(lo))
+			} else {
+				out = append(out, fmt.Sprintf("%d-%d", lo, hi))
+			}
+		}
+	}
+	return out
+}
+
 // serverPorts turns "20000-30000" into sing-box's "20000:30000".
 func serverPorts(ports []string) []string {
 	var out []string
@@ -2180,6 +2219,37 @@ func Outbound(n node.Node) (obj, error) {
 		if n.MinIdleSession > 0 {
 			o["min_idle_session"] = n.MinIdleSession
 		}
+	case node.TypeMieru:
+		// The embedded core runs mieru's client (core.TypeMieru).
+		o["type"] = core.TypeMieru
+		// An internationalized name goes to mieru in its ASCII form.
+		if server, err := node.MieruServer(n.Server); err == nil {
+			o["server"] = server
+		}
+		o["username"], o["password"] = n.Username, n.Password
+		if len(n.Ports) > 0 {
+			o["server_ports"] = mieruPorts(n.Ports)
+		}
+		m := n.Mieru
+		if m == nil {
+			m = &node.Mieru{}
+		}
+		o["transport"] = "TCP"
+		if strings.EqualFold(m.Transport, "UDP") {
+			o["transport"] = "UDP"
+		}
+		if m.Multiplexing != "" {
+			o["multiplexing"] = strings.ToUpper(m.Multiplexing)
+		}
+		if m.HandshakeMode != "" {
+			o["handshake_mode"] = strings.ToUpper(m.HandshakeMode)
+		}
+		if m.TrafficPattern != "" {
+			o["traffic_pattern"] = m.TrafficPattern
+		}
+		if m.MTU != 0 {
+			o["mtu"] = m.MTU
+		}
 	case node.TypeSnell:
 		o["type"] = "snell"
 		o["psk"] = n.Password
@@ -2248,7 +2318,8 @@ func Outbound(n node.Node) (obj, error) {
 	if n.TLS != nil && n.TLS.Enabled && node.TakesTLS(n.Type) {
 		o["tls"] = tlsOptions(n)
 	}
-	if n.Transport != nil {
+	// mieru has its own "transport" (TCP or UDP) and no other.
+	if n.Transport != nil && n.Type != node.TypeMieru {
 		t, err := transportOptions(n)
 		if err != nil {
 			return nil, err
