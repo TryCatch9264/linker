@@ -923,6 +923,10 @@ func (p *Profile) ResolveWith(subs SubscriptionNodes, countryOf CountryOf) (*Res
 		}
 		return added
 	}
+	chainNames := map[string]bool{}
+	for _, c := range p.ChainedLines {
+		chainNames[c.Line()] = true
+	}
 	subNodes := map[string][]string{}
 	subNames := map[string]bool{}
 	for _, s := range p.Subscriptions {
@@ -955,8 +959,10 @@ func (p *Profile) ResolveWith(subs SubscriptionNodes, countryOf CountryOf) (*Res
 			if !keep {
 				continue
 			}
-			// Subscription nodes are namespaced only when they collide.
-			if _, taken := names[n.Name]; taken {
+			// Subscription nodes are namespaced only when they collide,
+			// with a name taken so far or a chain's (claimed later, but
+			// the person's: a subscription must not take it).
+			if _, taken := names[n.Name]; taken || chainNames[n.Name] {
 				n.Name = s.Name + "/" + n.Name
 			}
 			if _, taken := names[n.Name]; taken {
@@ -1156,6 +1162,8 @@ func (p *Profile) ResolveWith(subs SubscriptionNodes, countryOf CountryOf) (*Res
 	}
 	if err := checkCycles(r.Groups, r.Chains); err != nil {
 		errs = append(errs, err)
+	} else if err := checkWrittenCycles(p, r); err != nil {
+		errs = append(errs, err)
 	}
 	fallback := r.goneFallback()
 	if p.Global != "" {
@@ -1328,6 +1336,32 @@ func checkCycles(groups []ResolvedGroup, via map[string]string) error {
 	}
 	order = append(order, slices.Sorted(maps.Keys(via))...)
 	return findCycle(order, next)
+}
+
+// checkWrittenCycles finds a loop that what is missing now hides: a group
+// listing a chain that is unavailable, whose entry is that group; a via to
+// a gone member. When the member comes back the loop is real and every
+// load fails, so it is refused now, as written: groups with every member
+// they list, each via, each chain's entry.
+func checkWrittenCycles(p *Profile, r *Resolved) error {
+	groups := slices.Clone(r.Groups)
+	written := map[string][]string{}
+	for _, g := range p.Groups {
+		written[g.Name] = g.Proxies
+	}
+	for i := range groups {
+		groups[i].Members = append(slices.Clone(groups[i].Members), written[groups[i].Name]...)
+	}
+	via := maps.Clone(r.Chains)
+	for n, v := range p.Via {
+		if v != PolicyDirect && v != PolicyReject && v != n {
+			via[n] = v
+		}
+	}
+	for _, c := range r.ChainStates {
+		via[c.Line] = c.Entry
+	}
+	return checkCycles(groups, via)
 }
 
 // ErrCycle: groups or proxy chains (via) refer to each other in a loop.

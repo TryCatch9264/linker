@@ -407,7 +407,7 @@ export default function Policies() {
         <ChainEditor
           chain={chainEdit === "new" ? undefined : chainEdit}
           entries={viaChoices(chainEdit === "new" ? "" : chainEdit.name)}
-          exits={(nodes?.nodes ?? []).filter((n) => !n.chain).map((n) => n.name)}
+          exits={(nodes?.nodes ?? []).filter((n) => !n.chain && n.type !== "wireguard").map((n) => n.name)}
           onClose={() => setChainEdit(undefined)}
           onDone={() => {
             setChainEdit(undefined);

@@ -2,8 +2,10 @@ package daemon
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"slices"
 	"strings"
 	"sync"
@@ -165,4 +167,94 @@ func groupMembers(s *Service, name string) []string {
 		}
 	}
 	return nil
+}
+
+// Picks of chains follow their renames: a chain renamed by itself, and
+// an unnamed chain renamed with the group it enters by.
+func TestChainRenamesMovePicks(t *testing.T) {
+	s, _ := chainService(t)
+	must := func(_ api.Change, err error) {
+		t.Helper()
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	must(s.SetChain(api.ChainSet{Entry: "Entry", Exit: "JP-1"}))
+	must(s.SetGroup(api.GroupSet{Group: profile.Group{Name: "Pick", Type: profile.GroupSelect, Proxies: []string{"Home", "Entry → JP-1"}}}))
+	must(s.Select(api.SelectRequest{Group: "Pick", Member: "Entry → JP-1"}))
+	picked := func() string {
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		return s.st.Selected["Pick"]
+	}
+	must(s.SetGroup(api.GroupSet{OldName: "Entry", Group: profile.Group{Name: "In", Type: profile.GroupSelect, Proxies: []string{"HK-1", "Home"}}}))
+	if got := picked(); got != "In → JP-1" {
+		t.Fatalf("after renaming the entry group the pick is %q", got)
+	}
+	must(s.SetChain(api.ChainSet{Old: "In → JP-1", Name: "Tokyo", Entry: "In", Exit: "JP-1"}))
+	if got := picked(); got != "Tokyo" {
+		t.Fatalf("after renaming the chain the pick is %q", got)
+	}
+}
+
+// Renames map each chain's hops once, from what they were.
+func TestRenameChainHopsOnce(t *testing.T) {
+	p := &profile.Profile{ChainedLines: []profile.Chain{
+		{Entry: "JP 1", Exit: "US 1"},
+		{Name: "Swap", Entry: "A", Exit: "B"},
+		{Entry: "JP 1 → US 1", Exit: "B"}, // through the first, unnamed
+	}}
+	renamed := map[string]string{"JP 1": "JP 2", "JP 2": "JP 3", "A": "B", "B": "A"}
+	renameChainHops(p, renamed)
+	got := []string{}
+	for _, c := range p.ChainedLines {
+		got = append(got, c.Entry+"|"+c.Exit)
+	}
+	want := []string{"JP 2|US 1", "B|A", "JP 2 → US 1|A"}
+	if !slices.Equal(got, want) {
+		t.Fatalf("hops %q, want %q", got, want)
+	}
+	if renamed["JP 1 → US 1"] != "JP 2 → US 1" || renamed["JP 1 → US 1 → B"] != "JP 2 → US 1 → A" {
+		t.Fatalf("renamed %v", renamed)
+	}
+}
+
+// An unavailable chain can be renamed; one a sub-rule table names is in
+// use; node list takes source chain.
+func TestChainUnavailableAndRefs(t *testing.T) {
+	s, serve := chainService(t)
+	must := func(_ api.Change, err error) {
+		t.Helper()
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	must(s.SetChain(api.ChainSet{Name: "Tok", Entry: "Entry", Exit: "JP-1"}))
+	must(s.SetGroup(api.GroupSet{Group: profile.Group{Name: "Pick", Type: profile.GroupSelect, Proxies: []string{"Home", "Tok"}}}))
+	serve("HK-1")
+	must(s.SetChain(api.ChainSet{Old: "Tok", Name: "Tokyo", Entry: "Entry", Exit: "JP-1"}))
+	if cs := chainsOf(t, s); cs["Tokyo"].Missing != "JP-1" {
+		t.Fatalf("chains %+v", cs)
+	}
+	serve("HK-1", "JP-1")
+
+	cur := s.GetProfile(true)
+	y := strings.Replace(cur.YAML, "rules:\n", "sub_rules:\n  web:\n    - DOMAIN,a.example,Tokyo\nrules:\n", 1)
+	if _, err := s.PutProfile(api.Profile{YAML: y, Revision: cur.Revision}); err != nil {
+		t.Fatalf("%v\n%s", err, y)
+	}
+	_, err := s.RemoveChain(api.ChainRemove{Name: "Tokyo"})
+	var e *api.Error
+	if !errors.As(err, &e) || e.ReasonCode != api.ReasonChainInUse || !strings.Contains(strings.Join(e.Details, ";"), "sub-rule web") {
+		t.Fatalf("remove a chain a sub-rule names: %v", err)
+	}
+
+	list, err := s.Nodes(false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	only, err := s.filterNodes(list, url.Values{"source": {"chain"}})
+	if err != nil || len(only.Nodes) != 1 || only.Nodes[0].Name != "Tokyo" {
+		t.Fatalf("source chain: %+v, %v", only, err)
+	}
 }

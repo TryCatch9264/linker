@@ -39,6 +39,12 @@ func (r *Resolved) resolveChains(names map[string]string, deleted func(string) b
 			fail(i, "the entry and the exit are the same line")
 		case line == PolicyDirect || line == PolicyReject:
 			fail(i, "%s is a built-in policy name", line)
+		case c.Entry == PolicyDirect || c.Entry == PolicyReject:
+			// The exit's own connection is direct already; REJECT would
+			// fail every connection.
+			fail(i, "the entry %s is not a proxy; use the exit line itself to connect directly", c.Entry)
+		case c.Exit == PolicyDirect || c.Exit == PolicyReject:
+			fail(i, "the exit %s is not a line; the exit must be a line", c.Exit)
 		}
 		if j, dup := index[line]; dup {
 			fail(i, "name already used by chain %d", j+1)
@@ -76,6 +82,11 @@ func (r *Resolved) resolveChains(names map[string]string, deleted func(string) b
 			fail(i, "unknown exit %q (an override deletes that group)", c.Exit)
 		case !isNode:
 			st.Missing = c.Exit
+		case exit.Type == node.TypeWireGuard:
+			// A copy would be a second WireGuard peer with the same key:
+			// the server keeps one address per key, so the two would take
+			// it from each other and both break.
+			fail(i, "the exit %q is a WireGuard line, which cannot be chained (use it as the entry, or set its via)", c.Exit)
 		}
 		if j, isChain := index[c.Entry]; isChain && !bad[i] {
 			settle(j, append(path, st.Line))

@@ -2,6 +2,7 @@ package daemon
 
 import (
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 
@@ -44,6 +45,7 @@ func (s *Service) SetChain(req api.ChainSet) (api.Change, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	p := s.prof.Clone()
+	renamed := map[string]string{}
 	sm := sum(api.SumChainAdded, "chain %q added: %s → %s", "name", line, "entry", c.Entry, "exit", c.Exit)
 	if req.Old == "" {
 		if p.ChainIndex(line) >= 0 {
@@ -61,16 +63,19 @@ func (s *Service) SetChain(req api.ChainSet) (api.Change, error) {
 		c.Unknown = p.ChainedLines[i].Unknown
 		p.ChainedLines[i] = c
 		if line != req.Old {
-			renameRefs(p, map[string]string{req.Old: line})
+			renamed[req.Old] = line // renameRefs adds chains renamed with it
+			renameRefs(p, renamed)
 		}
 		sm = sum(api.SumChainChanged, "chain %q: %s → %s", "name", line, "entry", c.Entry, "exit", c.Exit)
 	}
 	if _, err := s.resolve(p); err != nil {
 		return api.Change{}, errorf(api.CodeInvalid, "the entry is a line, group or chain; the exit is a line (`linker node list`)", "%v", err)
 	}
+	s.goneRenames = renamed
 	ch, err := s.apply(p, req.DryRun, sm)
-	if err == nil && req.Old != "" && line != req.Old && !req.DryRun {
-		s.renameSelections(map[string]string{req.Old: line})
+	s.goneRenames = nil
+	if err == nil && len(renamed) > 0 && !req.DryRun {
+		s.renameSelections(renamed)
 	}
 	return ch, err
 }
@@ -89,6 +94,13 @@ func (s *Service) RemoveChain(req api.ChainRemove) (api.Change, error) {
 		for _, w := range nodeRefs(p, req.Name) {
 			if !strings.HasPrefix(w, "group ") && w != "nickname" {
 				refs = append(refs, w)
+			}
+		}
+		for _, table := range slices.Sorted(maps.Keys(p.SubRules)) {
+			for _, line := range p.SubRules[table] {
+				if r, err := profile.ParseRule(line); err == nil && r.Policy == req.Name {
+					refs = append(refs, fmt.Sprintf("sub-rule %s: %s", table, line))
+				}
 			}
 		}
 		if len(refs) > 0 {
@@ -122,27 +134,47 @@ func chainRefs(p *profile.Profile, name string) []string {
 	return out
 }
 
-// renameChainHops points chains at renamed lines and groups. An unnamed
-// chain is named after its hops, so its name changes with them: renamed
-// gets that change too, for what names the chain.
+// renameChainHops points chains at renamed lines and groups. Each chain's
+// entry and exit are mapped once, from what they were: renamed holds old
+// names, so {A: B, B: A} swaps and {JP 1: JP 2, JP 2: JP 3} moves JP 1 to
+// JP 2 only. An unnamed chain is named after its hops, so its name
+// changes with them: renamed gets that change too, for what names the
+// chain, and a chain whose entry is that chain follows it.
 func renameChainHops(p *profile.Profile, renamed map[string]string) {
-	for range len(p.ChainedLines) + 1 { // a chain's entry can be a chain renamed just now
+	given := maps.Clone(renamed)
+	orig := slices.Clone(p.ChainedLines)
+	for i := range p.ChainedLines {
+		c := &p.ChainedLines[i]
+		if n, ok := given[orig[i].Entry]; ok {
+			c.Entry = n
+		}
+		if n, ok := given[orig[i].Exit]; ok {
+			c.Exit = n
+		}
+	}
+	// Chains renamed by their hops (old line -> new line), followed by the
+	// chains whose entry they are, until none changes.
+	chainRen := map[string]string{}
+	for range len(p.ChainedLines) + 1 {
 		changed := false
 		for i := range p.ChainedLines {
 			c := &p.ChainedLines[i]
-			old := c.Line()
-			if n, ok := renamed[c.Entry]; ok {
-				c.Entry, changed = n, true
+			if _, mapped := given[orig[i].Entry]; !mapped {
+				if n, ok := chainRen[orig[i].Entry]; ok && c.Entry != n {
+					c.Entry = n
+				}
 			}
-			if n, ok := renamed[c.Exit]; ok {
-				c.Exit, changed = n, true
-			}
-			if line := c.Line(); line != old {
-				renamed[old] = line
+			if old, line := orig[i].Line(), c.Line(); line != old && chainRen[old] != line {
+				chainRen[old], changed = line, true
 			}
 		}
 		if !changed {
-			return
+			break
+		}
+	}
+	for old, line := range chainRen {
+		if _, ok := given[old]; !ok {
+			renamed[old] = line
 		}
 	}
 }

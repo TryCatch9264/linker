@@ -161,3 +161,93 @@ func TestChainedLineErrors(t *testing.T) {
 		t.Errorf("via on a chain: %v", err)
 	}
 }
+
+// A loop through a chain that is unavailable now (its exit is gone) is
+// refused as written: it would be real, and fail every load, once the
+// exit is back.
+func TestChainedLineLoopWhileUnavailable(t *testing.T) {
+	for name, y := range map[string]string{
+		"group": `
+proxies:
+  - {name: Home, type: socks, server: 10.0.0.1, port: 1080}
+subscriptions:
+  - {name: air, url: "https://example.com/sub"}
+groups:
+  - {name: G, type: select, proxies: [A, Home]}
+chains:
+  - {name: A, entry: G, exit: JP-1}
+rules:
+  - MATCH,G
+`,
+		"via": `
+proxies:
+  - {name: Home, type: socks, server: 10.0.0.1, port: 1080}
+  - {name: X, type: socks, server: 10.0.0.3, port: 1080}
+subscriptions:
+  - {name: air, url: "https://example.com/sub"}
+via: {X: A}
+chains:
+  - {name: A, entry: X, exit: JP-1}
+rules:
+  - MATCH,Home
+`,
+	} {
+		p, err := Parse([]byte(y))
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, lines := range [][]string{nil, {"JP-1"}} {
+			if _, err := p.Resolve(airLines(lines...)); !errors.Is(err, ErrCycle) {
+				t.Errorf("%s, lines %q: %v, want a cycle", name, lines, err)
+			}
+		}
+	}
+}
+
+// DIRECT and REJECT are no hop: as the entry (every connection would
+// fail in the core) or the exit.
+func TestChainedLineBuiltins(t *testing.T) {
+	for chain, want := range map[string]string{
+		`{entry: DIRECT, exit: Exit US}`: "the entry DIRECT is not a proxy",
+		`{entry: REJECT, exit: Exit US}`: "the entry REJECT is not a proxy",
+		`{entry: Home, exit: DIRECT}`:    "the exit DIRECT is not a line",
+		`{entry: Home, exit: REJECT}`:    "the exit REJECT is not a line",
+	} {
+		p, err := Parse([]byte(chainedBase + "chains: [" + chain + "]\n"))
+		if err == nil {
+			_, err = p.Resolve(airLines("Relay"))
+		}
+		if err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("%s: %v, want %q", chain, err, want)
+		}
+	}
+}
+
+// A WireGuard exit would be a second peer with the same key.
+func TestChainedLineWireGuardExit(t *testing.T) {
+	y := strings.Replace(chainedBase, "  - {name: Exit US, type: socks, server: 10.0.0.2, port: 1080}",
+		"  - {name: Exit US, type: wireguard, server: 10.0.0.2, port: 51820, wireguard: {private_key: \"aGVsbG9oZWxsb2hlbGxvaGVsbG9oZWxsb2hlbGxvaGU=\", local_address: [10.9.0.2/32], peers: [{public_key: \"aGVsbG9oZWxsb2hlbGxvaGVsbG9oZWxsb2hlbGxvaGU=\", allowed_ips: [0.0.0.0/0]}]}}", 1)
+	p, err := Parse([]byte(y + "chains: [{entry: Home, exit: Exit US}]\n"))
+	if err == nil {
+		_, err = p.Resolve(airLines("Relay"))
+	}
+	if err == nil || !strings.Contains(err.Error(), "WireGuard line") {
+		t.Fatalf("WireGuard exit: %v", err)
+	}
+}
+
+// A subscription line with a chain's name takes the subscription's
+// prefix: the chain keeps its name and the profile loads.
+func TestChainedLineNameBeforeSubscriptionLines(t *testing.T) {
+	p, err := Parse([]byte(chainedBase + "chains: [{name: Relay, entry: Home, exit: Exit US}]\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	r, err := p.Resolve(airLines("Relay", "JP 1"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r.Sources["Relay"] != LinesFromChain || r.Sources["air/Relay"] != LinesFromSubscription+"air" {
+		t.Fatalf("sources %v", r.Sources)
+	}
+}

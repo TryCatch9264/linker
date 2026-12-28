@@ -637,7 +637,7 @@ var tools = []tool{
 		}},
 	{Name: "list_nodes", Description: "Nodes (proxy servers) with type, server and source (profile or subscription:<name>); secrets are masked. Names here are what select_node, route_site (node:<name>) and set_node_via take. Subscriptions can bring thousands: narrow with source, q and limit; total counts the matches and truncated says limit left some out. missing_credentials marks a node restored from a backup without its password or key: it refuses connections until the person imports its share link again.",
 		InputSchema: schema(map[string]any{
-			"source": str("only nodes from here: profile (added by hand) or subscription:<name>"),
+			"source": str("only nodes from here: profile (added by hand), chain (chained lines) or subscription:<name>"),
 			"q":      str("only nodes whose name contains this (any case), e.g. JP"),
 			"limit":  map[string]any{"type": "integer", "minimum": 0, "description": "at most this many nodes (0: all)"},
 		}), Annotations: readOnly, call: query("/v1/nodes")},

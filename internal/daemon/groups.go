@@ -173,7 +173,7 @@ func freeGroupName(r *profile.Resolved, base string) string {
 
 // renameGroup replaces group old with g, under g's new name, and points
 // what names old at it. Its saved choice (a select group's pick) moves too.
-func (s *Service) renameGroup(old string, g profile.Group, dry bool) (api.Change, error) {
+func (s *Service) renameGroup(old string, g profile.Group, dry bool) (ch api.Change, err error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	p := s.prof.Clone()
@@ -192,9 +192,17 @@ func (s *Service) renameGroup(old string, g profile.Group, dry bool) (api.Change
 	}
 	wasMain := mainGroupOf(p) == old
 	p.Groups[i] = g
-	renameGroupRefs(p, old, g.Name)
+	renamed := renameGroupRefs(p, old, g.Name)
+	s.goneRenames = maps.Clone(renamed)
+	defer func() { s.goneRenames = nil }()
+	delete(renamed, old) // its own pick moves below
+	defer func() {
+		if len(renamed) > 0 && err == nil && ch.Applied {
+			s.renameSelections(renamed) // picks of chains renamed with it
+		}
+	}()
 	if wasMain && g.Type != profile.GroupSelect {
-		ch, err := s.applyMainAuto(p, i, "", dry)
+		ch, err = s.applyMainAuto(p, i, "", dry)
 		if err == nil && ch.Applied {
 			delete(s.st.Selected, old)
 			delete(s.wantSel, old)
@@ -203,7 +211,7 @@ func (s *Service) renameGroup(old string, g profile.Group, dry bool) (api.Change
 		return ch, err
 	}
 	sm := sum(api.SumGroupRenamed, "group %s renamed to %s", "name", old, "to", g.Name)
-	ch, err := s.applyConfig(p, dry, sm, sm.text)
+	ch, err = s.applyConfig(p, dry, sm, sm.text)
 	if err != nil || dry {
 		return ch, err
 	}
@@ -263,8 +271,10 @@ func notNode(p *profile.Profile, name string) error {
 // renameRefs covers for nodes (group members, rules, sub-rule tables,
 // listeners, the global policy, network policies' choices, chains), plus
 // the network policies' choices made for the group itself.
-func renameGroupRefs(p *profile.Profile, old, name string) {
-	renameRefs(p, map[string]string{old: name})
+// It returns what was renamed: old, and the chains named after it.
+func renameGroupRefs(p *profile.Profile, old, name string) map[string]string {
+	renamed := map[string]string{old: name}
+	renameRefs(p, renamed)
 	for i := range p.NetworkPolicies {
 		if m, ok := p.NetworkPolicies[i].Select[old]; ok {
 			delete(p.NetworkPolicies[i].Select, old)
@@ -274,6 +284,7 @@ func renameGroupRefs(p *profile.Profile, old, name string) {
 	for i := range p.Overrides {
 		renameOverrideGroup(&p.Overrides[i], old, name)
 	}
+	return renamed
 }
 
 // renameOverrideGroup points what override o says about group old at

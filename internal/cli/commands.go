@@ -596,7 +596,7 @@ func init() {
 		{
 			Noun: "node", Verb: "list", Summary: "list nodes (secrets masked unless --secrets); --source, --q and --limit narrow a long list, and total counts the matches",
 			Flags: []FlagSpec{
-				{Name: "source", Kind: KindString, Usage: "only lines from here: manual (added by hand) or a subscription name"},
+				{Name: "source", Kind: KindString, Usage: "only lines from here: manual (added by hand), chain (chained lines) or a subscription name"},
 				{Name: "q", Kind: KindString, Usage: "only lines whose name contains this (any case)"},
 				{Name: "limit", Kind: KindInt, Usage: "at most this many lines (0: all); truncated says some were left out"},
 				{Name: "secrets", Kind: KindBool, Usage: "include passwords and UUIDs"},
@@ -3434,6 +3434,8 @@ func nodeSource(v string) string {
 	switch {
 	case v == "" || v == "all":
 		return ""
+	case v == "chain":
+		return "chain" // chained lines; a subscription named chain is subscription:chain
 	case v == "manual" || v == "profile" || strings.HasPrefix(v, "subscription:"):
 		if v == "manual" {
 			return "profile"

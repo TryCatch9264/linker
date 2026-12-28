@@ -425,6 +425,10 @@ type Service struct {
 	// build used it, modPreviews modules waiting to be added (modules.go).
 	mods    map[string]*profile.Module
 	modView map[string]modView
+	// goneRenames are the names the change being applied renames: a
+	// reference to something missing that it renames is not new
+	// (newlyGone).
+	goneRenames map[string]string
 	// fixedFor is layerKey when the last withLayers was layerFixupIfStale's
 	// fixup, else "".
 	fixedFor    string
