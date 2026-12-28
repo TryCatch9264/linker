@@ -225,6 +225,17 @@
     <string name="cancel">取消</string>
     <string name="close">关闭</string>
     <string name="version">版本</string>
+    <string name="about_core_version">Linker 核心</string>
+    <string name="upd_new_version">有新版本 %1$s</string>
+    <string name="upd_up_to_date">已是最新</string>
+    <string name="upd_check">检查更新</string>
+    <string name="upd_checking">正在检查…</string>
+    <string name="upd_unreachable">连不上 GitHub</string>
+    <string name="upd_rate_limited">GitHub 限流，稍后再试</string>
+    <string name="upd_check_failed">检查更新失败</string>
+    <string name="set_update_reminders">自动检查并提醒新版本</string>
+    <string name="upd_page">打开 GitHub 上的下载页面</string>
+    <string name="upd_hint">Linker 每天向 GitHub 查询一次 Android 版的最新版本。关掉后，只在你点「检查更新」时查询。</string>
     <string name="save">保存</string>
     <string name="pol_title">策略组</string>
     <string name="pol_test">测速</string>
