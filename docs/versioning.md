@@ -31,7 +31,7 @@ The **shared Go core** (`internal/...`, `mobile/linkerkit`) is one codebase used
 - `versionCode = MAJOR * 1000000 + MINOR * 1000 + PATCH`. MINOR and PATCH stay below 1000. `scripts/android-release.sh info` works it out. It is the formula the joint releases used, so v0.7.30 has 7030 and `android-v1.0.0` ships 1000000: the code keeps increasing, and Android accepts the new line as an update.
 - A pre-release has the same `versionCode` as its final release (the suffix is dropped). Android installs an equal `versionCode` over the old one, so testers can move to the final release.
 - Android GitHub releases are **never** marked latest: desktop updaters read `releases/latest`.
-- The desktop updater only accepts `vX.Y.Z` tags. An Android update check (none exists yet) must read only `android-v` releases and never `releases/latest`.
+- The desktop updater only accepts `vX.Y.Z` tags. The Android app's update check reads only `android-v` releases and never `releases/latest`.
 - The signing key and `applicationId` (`dev.linker.android`) never change ([android-plan.md §6](android-plan.md#6-code-layout-build-and-release)).
 
 ### iPhone
