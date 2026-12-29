@@ -635,6 +635,7 @@
 "phone.check.memory" = "Linker 占用内存";
 "phone.check.next.line" = "给线路测速，换一条更快的。";
 "phone.check.next.linker" = "先关闭 Linker 再打开。如果还是慢，请在下面分享问题报告。";
+"phone.check.next.linker.dns_direct" = "可以让「设置」里的 AI 助手把直连 DNS 改为“system”。";
 "phone.check.next.network" = "换线路没用。靠近路由器，或者换个网络试试。";
 "phone.check.next.network.dns" = "换个网络试试，或者重启路由器。";
 "phone.check.next.offline" = "请检查 Wi-Fi 或移动数据。";
@@ -645,6 +646,7 @@
 "phone.check.v.line.down" = "线路没有回应，你自己的网络没问题。";
 "phone.check.v.linker" = "是的，延迟来自 Linker。";
 "phone.check.v.linker.dns" = "是的，Linker 的 DNS 查询慢。";
+"phone.check.v.linker.dns_direct" = "是的。Linker 里设置的直连 DNS 服务器很慢或没有回应。";
 "phone.check.v.linker.fails" = "是的，经过 Linker 的连接失败，不经过时正常。";
 "phone.check.v.linker.memory" = "是的，Linker 的内存快用完了。";
 "phone.check.v.network" = "不是 Linker 的问题，是你的 Wi-Fi 或移动网络慢。";

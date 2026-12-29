@@ -635,6 +635,7 @@
 "phone.check.memory" = "Linker's memory";
 "phone.check.next.line" = "Test your lines and pick a faster one.";
 "phone.check.next.linker" = "Turn Linker off and on again. If it stays slow, share a problem report below.";
+"phone.check.next.linker.dns_direct" = "Ask the AI assistant in Settings to set direct DNS to “system”.";
 "phone.check.next.network" = "Switching lines won't help. Move closer to the router or try another network.";
 "phone.check.next.network.dns" = "Try another network, or restart the router.";
 "phone.check.next.offline" = "Check Wi-Fi or mobile data.";
@@ -645,6 +646,7 @@
 "phone.check.v.line.down" = "The line is not answering. Your own network is fine.";
 "phone.check.v.linker" = "Yes, Linker is adding the delay.";
 "phone.check.v.linker.dns" = "Yes, Linker's DNS lookups are slow.";
+"phone.check.v.linker.dns_direct" = "Yes. The DNS server set in Linker for direct sites is slow or not answering.";
 "phone.check.v.linker.fails" = "Yes, connections through Linker fail; without it they work.";
 "phone.check.v.linker.memory" = "Yes, Linker is short of memory.";
 "phone.check.v.network" = "No. Your Wi-Fi or mobile network is slow; Linker is not the cause.";

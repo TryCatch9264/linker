@@ -15,7 +15,7 @@ final class LinkerCheckTests: XCTestCase {
             XCTAssertEqual(try decode(#"{"verdict":"\#(v)"}"#).words.says, Words.text("phone.check.v.\(v)"))
         }
         // The codes in docs/api.md with words of their own.
-        for code in ["line.down", "linker.dns", "linker.memory", "linker.fails", "network.dns"] {
+        for code in ["line.down", "linker.dns", "linker.dns_direct", "linker.memory", "linker.fails", "network.dns"] {
             let v = code.prefix { $0 != "." }
             let w = try decode(#"{"verdict":"\#(v)","reason_code":"\#(code)"}"#).words
             XCTAssertEqual(w.says, Words.text("phone.check.v.\(code)"))

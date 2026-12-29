@@ -635,6 +635,7 @@
 "phone.check.memory" = "Память Linker";
 "phone.check.next.line" = "Проверьте серверы и выберите более быстрый.";
 "phone.check.next.linker" = "Выключите и снова включите Linker. Если не поможет, поделитесь отчётом о проблеме ниже.";
+"phone.check.next.linker.dns_direct" = "Попросите ИИ-ассистента в настройках установить прямой DNS «system».";
 "phone.check.next.network" = "Смена сервера не поможет. Подойдите ближе к роутеру или подключитесь к другой сети.";
 "phone.check.next.network.dns" = "Попробуйте другую сеть или перезагрузите роутер.";
 "phone.check.next.offline" = "Проверьте Wi-Fi или мобильные данные.";
@@ -645,6 +646,7 @@
 "phone.check.v.line.down" = "Сервер не отвечает. Ваша сеть в порядке.";
 "phone.check.v.linker" = "Да, задержку добавляет Linker.";
 "phone.check.v.linker.dns" = "Да, DNS-запросы Linker идут медленно.";
+"phone.check.v.linker.dns_direct" = "Да. DNS-сервер, заданный в Linker для прямых сайтов, медленный или не отвечает.";
 "phone.check.v.linker.fails" = "Да, через Linker подключиться не удаётся, а без него удаётся.";
 "phone.check.v.linker.memory" = "Да, Linker не хватает памяти.";
 "phone.check.v.network" = "Нет. Медленно работает Wi-Fi или мобильная сеть, Linker ни при чём.";
