@@ -54,4 +54,6 @@
     <string name="scan_open_settings">打开设置</string>
     <string name="scan_no_camera">这台手机没有可用的相机。</string>
     <string name="scan_not_linker">这个二维码里没有订阅地址或线路。</string>
+    <!-- Requests: routing a site while its app is routed on its own. -->
+    <string name="req_app_first">这个应用在「应用」页有自己的设置，会优先生效；临时的选择比两者都优先。</string>
 </resources>

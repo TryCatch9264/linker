@@ -57,4 +57,6 @@
     <string name="scan_open_settings">Открыть настройки</string>
     <string name="scan_no_camera">На этом телефоне нет камеры, доступной Linker.</string>
     <string name="scan_not_linker">В этом QR-коде нет ни адреса подписки, ни сервера.</string>
+    <!-- Requests: routing a site while its app is routed on its own. -->
+    <string name="req_app_first">У этого приложения есть свой выбор (страница «Приложения»), и он важнее. Временный выбор важнее обоих.</string>
 </resources>

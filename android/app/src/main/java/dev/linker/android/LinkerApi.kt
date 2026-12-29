@@ -130,6 +130,28 @@ class LinkerApi(private val manager: Manager) {
     suspend fun routeApp(pkg: String, via: String) =
         call("POST", "/v1/apps/route", JSONObject().put("name", pkg).put("matches", JSONArray(listOf(pkg))).put("via", via))
 
+    /** How a site goes now: its own rule and a temporary one. */
+    suspend fun siteRoute(site: String): SiteRoute = siteRoute(site, call("GET", "/v1/sites"), call("GET", "/v1/temporary"))
+
+    /**
+     * How a site goes from now on (POST /v1/sites/route): off, proxy, auto,
+     * direct, reject, a country code or node:<name>; for good or for a
+     * while. A choice for good also ends a temporary one, which would go
+     * before it.
+     */
+    suspend fun routeSite(site: String, via: String, lasting: RouteDuration) {
+        val body = JSONObject().put("domain", site).put("via", via)
+        lasting.limit()?.let { (key, value) -> body.put(key, value) }
+        call("POST", "/v1/sites/route", body)
+        if (lasting == RouteDuration.Always) siteRoute(site).temporary?.let { endTemporary(it.id) }
+    }
+
+    suspend fun endTemporary(id: String) = call("POST", "/v1/temporary/remove", JSONObject().put("id", id))
+
+    /** Lets a temporary rule last an hour longer. */
+    suspend fun extendTemporary(rule: TempRoute) =
+        call("POST", "/v1/temporary/extend", JSONObject().put("id", rule.id).put("until", rule.expires.plusHours(1).toInstant().toString()))
+
     /** Data used per day and month (GET /v1/stats). */
     suspend fun usage(days: Int = 31): Usage = Usage.parse(call("GET", "/v1/stats?days=$days"))
 
