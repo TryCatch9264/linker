@@ -1396,7 +1396,7 @@ func init() {
 		},
 		{
 			Noun: "chain", Verb: "add", DryRun: true,
-			Summary: "add a chained line: traffic goes to --entry first and leaves through --exit, so the exit's server sees the entry's address, not yours. It is a line named \"<entry> → <exit>\" (or --name) for groups, rules and selections",
+			Summary: "add a chained line: traffic goes to --entry first and leaves through --exit, so the exit's server sees the entry's address, not yours. It is a line named \"<entry> → <exit>\" (or --name) for groups, rules and selections, and it joins the main group so Home offers it",
 			Flags: []FlagSpec{
 				{Name: "entry", Kind: KindString, Required: true, Usage: "first hop: a line, a group or another chain"},
 				{Name: "exit", Kind: KindString, Required: true, Usage: "last hop: a line (not a group or chain)"},

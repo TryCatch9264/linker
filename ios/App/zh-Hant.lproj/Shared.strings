@@ -173,6 +173,7 @@
 "chg.assistant.key_set" = "API 金鑰已儲存";
 "chg.assistant.saved" = "助手設定已儲存";
 "chg.chain.added" = "已新增鏈式線路 {name}：{entry} → {exit}";
+"chg.chain.added_to" = "已新增鏈式線路 {name}：{entry} → {exit}，已加入 {group}";
 "chg.chain.changed" = "鏈式線路 {name} 改為 {entry} → {exit}";
 "chg.chain.removed" = "已刪除鏈式線路 {name}";
 "chg.conn.closed" = "已關閉連線";
