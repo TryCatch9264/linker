@@ -92,7 +92,7 @@ fun SettingsScreen(
     var adding by remember { mutableStateOf<AddLines?>(null) }
     // The subscription its row's button is updating: the button spins.
     var updating by remember { mutableStateOf<String?>(null) }
-    // A read-only subpage: rules or modules.
+    // A subpage: rules or modules.
     var page by rememberSaveable { mutableStateOf<String?>(null) }
     // Remembered before a subpage takes the screen, so Back returns to the
     // row the person left from, not to the top (V2EX #214).
@@ -176,6 +176,8 @@ fun SettingsScreen(
                     LinkButton(stringResource(R.string.sub_update_all), { updateSubscriptions(context, scope, state) }, enabled = !state.busy)
                 }
                 RowDivider(0.dp)
+                SubscriptionNotesRow(state)
+                RowDivider(0.dp)
             }
             Column(Modifier.padding(16.dp)) {
                 AddLinesButtons(enabled = !state.busy) { adding = it }
@@ -196,8 +198,8 @@ fun SettingsScreen(
             NavRow(stringResource(R.string.ag_title), icon = R.drawable.lc_sparkles) { page = "assistant" }
         }
 
-        // Advanced, as on the desktop: Requests, and the rules and modules,
-        // read only (edited on a computer).
+        // Advanced, as on the desktop: Requests, the rules, and the modules
+        // with their switches (added and removed on a computer).
         Section(stringResource(R.string.nav_advanced)) {
             NavRow(stringResource(R.string.stats_title), icon = R.drawable.lc_bar_chart) { page = "usage" }
             RowDivider(50.dp)

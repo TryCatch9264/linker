@@ -72,7 +72,10 @@ type vpnCore struct {
 	cfg []byte // last config written, for line choices (Select)
 }
 
-var _ core.Core = (*vpnCore)(nil)
+var (
+	_ core.Core          = (*vpnCore)(nil)
+	_ daemon.ConfigSaver = (*vpnCore)(nil)
+)
 
 func newVPNCore(dir string, host Host) *vpnCore {
 	return &vpnCore{Client: remote.Dial(filepath.Join(dir, SocketFile)), dir: dir, host: host, check: singbox.NewWithPlatform(newPlatform(checkOnly{}))}
@@ -107,6 +110,10 @@ func (v *vpnCore) writeConfig(config []byte) error {
 	v.cfg = append(v.cfg[:0], config...)
 	return nil
 }
+
+// SaveConfig implements daemon.ConfigSaver: the tunnel can start without the
+// app (the widget, connect on demand, Always-on VPN), from this file.
+func (v *vpnCore) SaveConfig(config []byte) error { return v.writeConfig(config) }
 
 // Start implements core.Core.
 func (v *vpnCore) Start(config []byte) error {

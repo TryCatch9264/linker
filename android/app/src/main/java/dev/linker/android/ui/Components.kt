@@ -571,11 +571,12 @@ fun NavRow(title: String, subtitle: String? = null, @DrawableRes icon: Int? = nu
 
 /** The desktop's switch: accent2 when on, a quiet grey track when off, a white knob. */
 @Composable
-fun LinkerSwitch(checked: Boolean, onCheckedChange: ((Boolean) -> Unit)?, enabled: Boolean = true) {
+fun LinkerSwitch(checked: Boolean, onCheckedChange: ((Boolean) -> Unit)?, enabled: Boolean = true, modifier: Modifier = Modifier) {
     val c = linkerColors
     Switch(
         checked = checked,
         onCheckedChange = onCheckedChange,
+        modifier = modifier,
         enabled = enabled,
         colors = SwitchDefaults.colors(
             checkedTrackColor = c.accent2,
