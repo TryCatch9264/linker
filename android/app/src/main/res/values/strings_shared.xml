@@ -585,6 +585,7 @@
     <string name="chg_node_via">%1$s now connects via %2$s</string>
     <string name="chg_node_via_direct">%1$s now connects directly</string>
     <string name="chg_chain_added">Chained line %1$s added: %2$s → %3$s</string>
+    <string name="chg_chain_added_to">Chained line %1$s added: %2$s → %3$s, in %4$s</string>
     <string name="chg_chain_changed">Chained line %1$s is now %2$s → %3$s</string>
     <string name="chg_chain_removed">Chained line %1$s removed</string>
     <string name="chg_profile_replaced">Configuration replaced</string>
@@ -871,6 +872,7 @@
     <string name="chg_node_via__args" translatable="false">name,via</string>
     <string name="chg_node_via_direct__args" translatable="false">name</string>
     <string name="chg_chain_added__args" translatable="false">name,entry,exit</string>
+    <string name="chg_chain_added_to__args" translatable="false">name,entry,exit,group</string>
     <string name="chg_chain_changed__args" translatable="false">name,entry,exit</string>
     <string name="chg_chain_removed__args" translatable="false">name</string>
     <string name="chg_rule_added__args" translatable="false">pos</string>
