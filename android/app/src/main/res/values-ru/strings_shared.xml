@@ -214,6 +214,11 @@
     <string name="sub_hour">%1$s ч назад</string>
     <string name="sub_day">%1$s дн. назад</string>
     <string name="sub_never_ok">Она ещё ни разу не обновилась успешно.</string>
+    <string name="plan_left">осталось %1$s из %2$s</string>
+    <string name="plan_expired">истёк %1$s</string>
+    <string name="plan_used">Израсходовано</string>
+    <string name="plan_alert_exhausted">Трафик закончился</string>
+    <string name="plan_alert_low">Трафик заканчивается</string>
     <string name="sub_added">Подписка «%1$s» добавлена</string>
     <string name="imp_title">Добавить серверы</string>
     <string name="imp_body">Вставьте ссылки, которые дал провайдер (они начинаются с vless://, ss://, trojan:// …). Можно сразу несколько. Конфигурации Surge и Clash распознаются автоматически.</string>
@@ -670,6 +675,12 @@
         <item quantity="few">%1$d сервера · обновлено: %2$s</item>
         <item quantity="many">%1$d серверов · обновлено: %2$s</item>
         <item quantity="other">%1$d сервера · обновлено: %2$s</item>
+    </plurals>
+    <plurals name="plan_expires">
+        <item quantity="one">истекает %2$s (%1$d день)</item>
+        <item quantity="few">истекает %2$s (%1$d дня)</item>
+        <item quantity="many">истекает %2$s (%1$d дней)</item>
+        <item quantity="other">истекает %2$s (%1$d дня)</item>
     </plurals>
     <plurals name="loc_test_n">
         <item quantity="one">Проверить %1$d сервер</item>
