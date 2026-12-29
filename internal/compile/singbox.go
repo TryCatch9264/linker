@@ -2693,6 +2693,18 @@ func (c *compiler) ipv6Reject(extra ...obj) obj {
 	return rule
 }
 
+// NoIPv6Rule is the route rule a phone's tunnel puts first while the
+// phone's network has no global IPv6 (mobile/linkerkit): connections to
+// public IPv6 addresses are refused before the handshake, so apps fall
+// back to IPv4 at once, rather than being accepted by the VPN and then
+// dropped because DIRECT cannot reach the address (#520 on Android). DNS
+// and private addresses (the fake IPv6 range among them) are left alone.
+// The tunnel keeps its IPv6 route, so no IPv6 leaves outside it.
+func NoIPv6Rule() map[string]any {
+	c := &compiler{r: &profile.Resolved{Profile: &profile.Profile{}}}
+	return c.ipv6Reject(obj{"port": 53, "invert": true})
+}
+
 // ipv6Off: IPv6 is turned off here. The phone apps have no IPv6 switch,
 // so ipv6: false (from a restored backup, say) does not apply there.
 func (c *compiler) ipv6Off() bool { return c.r.IPv6Off() && !c.mobile() }
