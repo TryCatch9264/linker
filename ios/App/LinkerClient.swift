@@ -564,6 +564,11 @@ struct ModuleList: Decodable {
     var modules: [ModuleInfo]
 }
 
+/// POST /v1/modules/enable, /disable.
+struct NameRequest: Encodable {
+    var name: String
+}
+
 struct ModuleInfo: Decodable {
     var name: String
     var description: String?

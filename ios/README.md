@@ -147,6 +147,10 @@ Settings > Advanced > Requests lists open and recent connections, by request or 
 
 Home, Lines, Sites and Settings: the desktop's main pages ([docs/design/ui-standard.md](../docs/design/ui-standard.md) §5.2). Subscriptions is the first row in Settings. Requests, Policy groups, Rules and Modules are Advanced on the desktop, so they are rows in Settings > Advanced. Failed actions show as toasts (red title and the next step), not system alerts.
 
+## Rules and modules
+
+Settings > Advanced > Rules lists the rules in the order they are checked, read only. Modules lists each module with a switch (`POST /v1/modules/enable`, `/disable`); its page shows its rules and what Linker left out. Modules are added and removed on a computer.
+
 ## Data usage
 
 Settings > Data usage (also Home's total in the status card) shows what Linker counted, as the desktop's Data usage page: today, the last 7 or 30 days and this month, a chart per hour or day, the lines that used the most, and per month (`GET /v1/stats`, `GET /v1/stats/series`). A phone breaks usage down by line only: iOS does not say which app made a connection.
