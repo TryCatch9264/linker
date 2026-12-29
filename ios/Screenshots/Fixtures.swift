@@ -149,10 +149,18 @@ enum Fixtures {
     }
 
     static let rules: [RuleInfo] = decode("""
-    [{"type": "DOMAIN-SUFFIX", "value": "openai.com", "policy": "🇯🇵 Tokyo 01", "line": "DOMAIN-SUFFIX,openai.com", "source": "site"},
-     {"type": "GEOSITE", "value": "category-ai-!cn", "policy": "Auto", "line": "GEOSITE,category-ai-!cn", "source": "category"},
-     {"type": "GEOSITE", "value": "cn", "policy": "DIRECT", "line": "GEOSITE,cn", "source": "category"},
-     {"type": "MATCH", "policy": "Proxy", "line": "MATCH", "source": "final"}]
+    [{"type": "DOMAIN-SUFFIX", "value": "openai.com", "policy": "🇯🇵 Tokyo 01", "line": "DOMAIN-SUFFIX,openai.com,🇯🇵 Tokyo 01", "source": "site"},
+     {"type": "GEOSITE", "value": "category-ai-!cn", "policy": "Auto", "line": "GEOSITE,category-ai-!cn,Auto", "source": "category"},
+     {"type": "GEOSITE", "value": "cn", "policy": "DIRECT", "line": "GEOSITE,cn,DIRECT", "source": "category"},
+     {"type": "MATCH", "policy": "Proxy", "line": "MATCH,Proxy", "source": "final"}]
+    """)
+
+    static let ruleTypes: RuleTypes = decode("""
+    {"types": [{"type": "DOMAIN", "kind": "domain", "example": "www.example.com"},
+               {"type": "DOMAIN-SUFFIX", "kind": "domain", "example": "example.com"},
+               {"type": "IP-CIDR", "kind": "cidr", "example": "10.0.0.0/8", "no_resolve": true},
+               {"type": "MATCH", "kind": "final"}],
+     "policies": ["DIRECT", "REJECT", "Proxy", "Auto"], "rule_sets": []}
     """)
 
     /// One on, one off, and one with an update and rules left out.

@@ -149,7 +149,7 @@ Home, Lines, Sites and Settings: the desktop's main pages ([docs/design/ui-stand
 
 ## Rules and modules
 
-Settings > Advanced > Rules lists the rules in the order they are checked, read only. Modules lists each module with a switch (`POST /v1/modules/enable`, `/disable`); its page shows its rules and what Linker left out. Modules are added and removed on a computer.
+Settings > Advanced > Rules lists the rules in the order they are checked. + writes a new one, a tap edits one, dragging or its menu moves it, a swipe removes it (`/v1/rules/add`, `update`, `move`, `remove`). `RuleEdit.swift` decides what the form can edit (the rest, such as `AND`, is edited as text) and where a rule may go; Linker checks a rule as it is written (`/v1/rules/check`). Rules an override adds are read only. Modules lists each module with a switch (`POST /v1/modules/enable`, `/disable`); its page shows its rules and what Linker left out. Modules are added and removed on a computer.
 
 ## Data usage
 

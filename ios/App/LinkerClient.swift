@@ -557,6 +557,57 @@ struct RuleInfo: Decodable {
     var error: String?
     /// The override that takes this rule out of the rules in force.
     var removedBy: String?
+    var noResolve: Bool?
+}
+
+/// GET /v1/rules/types: what a rule can be made of.
+struct RuleTypes: Decodable {
+    var types: [RuleTypeInfo]
+    /// DIRECT, REJECT, groups, then lines.
+    var policies: [String]
+    var ruleSets: [String]
+}
+
+struct RuleTypeInfo: Decodable {
+    var type: String
+    /// What the value is: domain, cidr, ruleset, ...
+    var kind: String
+    var example: String?
+    var noResolve: Bool?
+}
+
+/// POST /v1/rules/check: whether a rule is valid, saving nothing; index:
+/// in place of that rule.
+struct RuleCheckRequest: Encodable {
+    var rule: String
+    var index: Int?
+}
+
+struct RuleCheckResult: Decodable {
+    var ok: Bool
+    var error: String?
+    var suggestion: String?
+}
+
+/// POST /v1/rules/add: position 0 is the top (after the device rules), -1
+/// before the final rule.
+struct RuleAddRequest: Encodable {
+    var rule: String
+    var position: Int
+}
+
+struct RuleUpdateRequest: Encodable {
+    var index: Int
+    var rule: String
+}
+
+struct RuleMoveRequest: Encodable {
+    var from: Int
+    var to: Int
+}
+
+struct RuleRemoveRequest: Encodable {
+    var index: Int
 }
 
 /// GET /v1/modules.

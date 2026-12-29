@@ -1,10 +1,18 @@
 import SwiftUI
 
-/// Settings > Rules: the rules in the order they are checked, read only
-/// (web/src/pages/Rules.tsx edits them on the desktop).
+/// Settings > Rules: the rules in the order they are checked. A tap edits
+/// one (RuleEditorView); dragging or its menu moves it, a swipe removes it.
 struct RulesView: View {
     @EnvironmentObject private var model: AppModel
     @State private var query = ""
+    @State private var editing: Edited?
+
+    /// What the editor is open for: a rule and its place, or a new one.
+    private struct Edited: Identifiable {
+        var index: Int?
+        var rule: RuleInfo?
+        var id: Int { index ?? -1 }
+    }
 
     /// A row of the list: a rule (numbered by its place in the rules) or
     /// a rule an override adds, in the place it goes (no number).
@@ -43,12 +51,13 @@ struct RulesView: View {
                 Section {
                     ForEach(Array(shown.enumerated()), id: \.offset) { _, row in
                         switch row {
-                        case let .rule(n, rule): RuleRow(index: n, rule: rule)
-                        case let .added(o): OverrideRuleRow(rule: o)
+                        case let .rule(n, rule): own(n - 1, rule)
+                        case let .added(o): OverrideRuleRow(rule: o).moveDisabled(true)
                         }
                     }
+                    .onMove(perform: query.isEmpty ? move : nil)
                 } footer: {
-                    Text(Words.ui("phone.rulesReadOnly"))
+                    Text(Words.ui("phone.rulesHint"))
                 }
                 .panelRows()
             }
@@ -58,8 +67,55 @@ struct RulesView: View {
         .contentMargins(.bottom, tabBarClearance, for: .scrollContent)
         .navigationTitle(Words.ui("rules.title"))
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            Button {
+                editing = Edited()
+            } label: {
+                Label(Words.ui("rules.new"), systemImage: "plus")
+            }
+            .disabled(model.rules == nil)
+        }
+        .sheet(item: $editing) { e in RuleEditorView(rule: e.rule, index: e.index) }
         .refreshable { await model.loadRules() }
         .onAppear { model.loadRules() }
+    }
+
+    /// One of the person's rules, with what can be done to it.
+    private func own(_ i: Int, _ rule: RuleInfo) -> some View {
+        let range = RuleEdit.range(model.rules ?? [], i)
+        let last = rule.type == "MATCH"
+        return Button {
+            editing = Edited(index: i, rule: rule)
+        } label: {
+            RuleRow(index: i + 1, rule: rule).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .contextMenu {
+            Button { editing = Edited(index: i, rule: rule) } label: { Label(Words.ui("rules.editBtn"), systemImage: "pencil") }
+            if !last {
+                Button { model.moveRule(from: i, to: i - 1) } label: { Label(Words.ui("rules.up"), systemImage: "arrow.up") }
+                    .disabled(i <= range.lowerBound)
+                Button { model.moveRule(from: i, to: i + 1) } label: { Label(Words.ui("rules.down"), systemImage: "arrow.down") }
+                    .disabled(i >= range.upperBound)
+                Button(role: .destructive) { model.removeRule(at: i) } label: { Label(Words.ui("rules.remove"), systemImage: "trash") }
+            }
+        }
+        .swipeActions(edge: .trailing) {
+            if !last {
+                Button(role: .destructive) { model.removeRule(at: i) } label: { Label(Words.ui("rules.remove"), systemImage: "trash") }
+            }
+        }
+        .moveDisabled(last || model.busy)
+    }
+
+    private func move(_ from: IndexSet, _ drop: Int) {
+        let rows = shown.map { row -> Int? in
+            if case let .rule(n, _) = row { return n - 1 }
+            return nil
+        }
+        guard let row = from.first, rows.indices.contains(row), let i = rows[row],
+              let to = RuleEdit.target(rows: rows, from: row, drop: drop, in: model.rules ?? []) else { return }
+        model.moveRule(from: i, to: to)
     }
 }
 
