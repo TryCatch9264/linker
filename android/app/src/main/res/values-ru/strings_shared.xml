@@ -666,6 +666,8 @@
     <string name="reason_core_vpn_denied_hint">Включите Linker снова и разрешите VPN, когда телефон спросит.</string>
     <string name="reason_core_vpn_timeout">VPN не запустился</string>
     <string name="reason_core_vpn_timeout_hint">Отключите другие VPN-приложения и включите Linker снова.</string>
+    <string name="reason_core_vpn_held">iOS снова выключила Linker</string>
+    <string name="reason_core_vpn_held_hint">Если эта сеть Wi-Fi есть в списке (Настройки, «Выключать в этих сетях Wi-Fi»), Linker сам включится, когда вы из неё выйдете. Если нет, отключите другие VPN-приложения и попробуйте снова.</string>
     <string name="reason_profile_conflict">Тем временем конфигурацию изменили в другом месте</string>
     <string name="reason_profile_conflict_hint">Перезагрузите страницу и внесите изменение ещё раз.</string>
     <string name="reason_assistant_not_setup">Для ассистента ещё не заданы API-ключ или модель</string>

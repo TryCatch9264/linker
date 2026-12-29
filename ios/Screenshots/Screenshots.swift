@@ -35,7 +35,7 @@ final class Screenshots: XCTestCase {
         case .connected, .usageByLine:
             m.useFixture(status: Fixtures.status(running: true), traffic: Fixtures.traffic(running: true), delays: Fixtures.delays,
                          regions: Fixtures.regions, nodes: Fixtures.nodes, subscriptions: Fixtures.subscriptions, requests: Fixtures.requests,
-                         sites: Fixtures.sites, temporary: Fixtures.temporary, rules: Fixtures.rules, modules: [], usage: Fixtures.usage,
+                         sites: Fixtures.sites, temporary: Fixtures.temporary, rules: Fixtures.rules, modules: Fixtures.modules, usage: Fixtures.usage,
                          usageSeries: f == .usageByLine ? Fixtures.usageSeries : Fixtures.usageSites, tab: tab)
         // A speed test under way: the first lines and the Auto group are
         // being measured (a spinner in place of their old results).
@@ -167,6 +167,11 @@ final class Screenshots: XCTestCase {
         try await shoot("09-settings", { _ in ContentView() }, model: { self.model(.connected, tab: .settings) })
         // The whole page, down to About.
         try await shoot("09-settings-about", size: CGSize(width: 393, height: 1700), { _ in ContentView() }, model: { self.model(.connected, tab: .settings) })
+        // The Wi-Fi networks where Linker is off: none yet; two, on one of them.
+        try await shoot("09-wifi-off-empty", { _ in NavigationStack { WiFiOffView() } }, model: { self.model(.connected) })
+        WiFiOff.names = ["Home 5G", "Office"]
+        try await shoot("09-wifi-off", { _ in NavigationStack { WiFiOffView(waiting: true) } }, model: { self.model(.off) })
+        UserDefaults.standard.removeObject(forKey: WiFiOff.key)
         try await shoot("10-subscriptions", { _ in NavigationStack { SubscriptionsView() } }, model: { self.model(.connected) })
         try await shoot("11-requests", { _ in NavigationStack { RequestsView() } }, model: { self.model(.connected) })
         // A request's details: a site with a rule of its own; one that goes
@@ -181,6 +186,8 @@ final class Screenshots: XCTestCase {
         try await shoot("12-policy-groups", { _ in NavigationStack { PolicyGroupsView() } }, model: { self.model(.connected) })
         try await shoot("13-group", { _ in NavigationStack { GroupView(name: "Auto") } }, model: { self.model(.connected) })
         try await shoot("14-rules", { _ in NavigationStack { RulesView() } }, model: { self.model(.connected) })
+        try await shoot("15-modules", { _ in NavigationStack { ModulesView() } }, model: { self.model(.connected) })
+        try await shoot("15-module", { _ in NavigationStack { ModuleDetail(name: "Work") } }, model: { self.model(.connected) })
         try await shoot("18-data-usage", { _ in NavigationStack { DataUsageView() } }, model: { self.model(.connected) })
         try await shoot("18-data-usage-by-line", { _ in NavigationStack { DataUsageView(by: "line") } }, model: { self.model(.usageByLine) })
         // Long names that differ only at the end (V2EX #346): whole in the

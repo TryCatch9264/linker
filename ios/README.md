@@ -51,6 +51,16 @@ Set the team, either in Xcode or with `xcodebuild DEVELOPMENT_TEAM=...`, and bui
 
 Settings > About > Share a problem report hands the diagnostics zip (`GET /v1/diagnostics`; no passwords or server addresses) to the share sheet. `ProblemReport.swift` makes it when the person picks where it goes.
 
+## Updating subscriptions in the background
+
+iOS wakes the app now and then (`BGAppRefreshTask`, asked for about every six hours; iOS picks the time and may wait much longer). `SubscriptionRefresh.swift` then has Linker update what is due (linkerkit `BackgroundUpdate`) and shows the notifications it returns: a plan runs low, is about to end or has ended, or updates have failed for a day. Each is told once. Settings > Subscriptions has the switch, which also asks for permission to notify. The task's name is in `Info.plist` too.
+
+To run it at once on a phone attached to Xcode, send the app to the background, pause it in the debugger and enter:
+
+```
+e -l objc -- (void)[[BGTaskScheduler sharedScheduler] _simulateLaunchForTaskWithIdentifier:@"dev.linker.ios.subscriptions"]
+```
+
 ## Releasing to TestFlight
 
 `ios/scripts/testflight.sh` archives a signed Release build (the app, `LinkerTunnel` and `LinkerWidgets`) and uploads it to App Store Connect. It runs on a Mac with Xcode, XcodeGen and Go:
@@ -151,6 +161,10 @@ Settings > Advanced > Requests lists open and recent connections, by request or 
 
 Home, Lines, Sites and Settings: the desktop's main pages ([docs/design/ui-standard.md](../docs/design/ui-standard.md) §5.2). Subscriptions is the first row in Settings. Requests, Policy groups, Rules and Modules are Advanced on the desktop, so they are rows in Settings > Advanced. Failed actions show as toasts (red title and the next step), not system alerts.
 
+## Rules and modules
+
+Settings > Advanced > Rules lists the rules in the order they are checked, read only. Modules lists each module with a switch (`POST /v1/modules/enable`, `/disable`); its page shows its rules and what Linker left out. Modules are added and removed on a computer.
+
 ## Data usage
 
 Settings > Data usage (also Home's total in the status card) shows what Linker counted, as the desktop's Data usage page: today, the last 7 or 30 days and this month, a chart per hour or day, the lines that used the most, and per month (`GET /v1/stats`, `GET /v1/stats/series`). A phone breaks usage down by line only: iOS does not say which app made a connection.
@@ -169,6 +183,16 @@ The app reads `GET /v1/overrides` and `GET /v1/rules` and never changes override
 The app offers Shortcuts actions (App Intents, `App/Intents.swift`): **Turn On Linker**, **Turn Off Linker**, **Turn Linker On or Off**, **Set Linker Mode** (rule, global, direct) and **Choose Linker Line** (a line of the main group, or of another group picked by hand when Group is set). They match the desktop's `linker://` links ([docs/links.md](../docs/links.md)) plus on and off, run without opening the app, and answer with what changed in the desktop's words. Turn on, turn off, set mode and choose line are also ready-made in Spotlight and Siri ("Turn on Linker").
 
 The app's screens and its actions share one Linker in the app process (`LinkerClient.shared()`).
+
+## Off on these Wi-Fi networks
+
+Settings > Off on these Wi-Fi networks keeps Linker off on the Wi-Fi networks listed there and turns it on again elsewhere, also with the app closed: iOS does it (connect on demand, `NEOnDemandRuleDisconnect` with the names, then `NEOnDemandRuleConnect`). `WiFiOff.swift` holds the list and makes the rules, `OnDemand` in `VPNController.swift` puts them, together with the kill switch's, into the VPN configuration.
+
+- The rules act from when Linker is turned on until it is turned off (in the app, the widget, Control Center or Shortcuts). Turned off by hand, it stays off on every network.
+- On a listed network the kill switch does not apply: the tunnel is off.
+- While iOS keeps Linker off, the page says so and offers Keep it off. If iOS stops the tunnel right after Turn on, the app says why (`core.vpn_held`).
+- The app cannot read the Wi-Fi's name, so people write it. Case matters; both kinds of apostrophe match.
+- The Simulator has no VPN: this needs a real iPhone.
 
 ## Widget and Control Center
 

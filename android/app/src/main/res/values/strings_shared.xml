@@ -666,6 +666,8 @@
     <string name="reason_core_vpn_denied_hint">Turn Linker on again and allow the VPN when your phone asks.</string>
     <string name="reason_core_vpn_timeout">The VPN did not start</string>
     <string name="reason_core_vpn_timeout_hint">Turn off other VPN apps, then turn Linker on again.</string>
+    <string name="reason_core_vpn_held">iOS turned Linker off again</string>
+    <string name="reason_core_vpn_held_hint">If this Wi-Fi is on your list (Settings, Off on these Wi-Fi networks), Linker turns on by itself when you leave it. If not, turn off other VPN apps and try again.</string>
     <string name="reason_profile_conflict">The configuration was changed elsewhere meanwhile</string>
     <string name="reason_profile_conflict_hint">Reload the page and make your change again.</string>
     <string name="reason_assistant_not_setup">The assistant has no API key or model yet</string>

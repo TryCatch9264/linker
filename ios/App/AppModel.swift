@@ -42,6 +42,11 @@ final class AppModel: ObservableObject {
     /// The overrides, read only (edited in Linker on a computer).
     @Published private(set) var overrides: [OverrideInfo]?
     @Published private(set) var modules: [ModuleInfo]?
+    /// Modules being switched, and to what: their switch shows it already.
+    @Published private(set) var switchingModules: [String: Bool] = [:]
+    /// Whether Linker tells about subscriptions with a problem; nil until
+    /// read (SubscriptionNotesToggle).
+    @Published private(set) var subscriptionNotes: Bool?
     /// Routing by site and service (Sites & services).
     @Published private(set) var sites: SitesInfo?
     /// The rules that end by themselves, for a request's details.
@@ -260,6 +265,20 @@ final class AppModel: ObservableObject {
 
     func loadModules() {
         load("modules", "/v1/modules", as: ModuleList.self) { model, list in model.modules = list.modules }
+    }
+
+    /// Turns a module on or off; one that cannot be switched goes back.
+    func setModule(_ name: String, on: Bool) {
+        guard let client, switchingModules[name] == nil else { return }
+        switchingModules[name] = on
+        perform({
+            let ch = try client.post(on ? "/v1/modules/enable" : "/v1/modules/disable", NameRequest(name: name))
+            let list = try client.get("/v1/modules", as: ModuleList.self)
+            return { model in
+                model.modules = list.modules
+                model.notice = ch.text
+            }
+        }, after: { $0.switchingModules[name] = nil })
     }
 
     func closeConnection(_ id: String) {
@@ -652,6 +671,23 @@ final class AppModel: ObservableObject {
 
     func loadSubscriptions() {
         load("subscriptions", "/v1/subscriptions", as: [SubscriptionInfo].self) { model, list in model.subscriptions = list }
+    }
+
+    func loadSubscriptionNotes() {
+        load("notifications", "/v1/notifications", as: NotificationSwitches.self) { model, n in
+            model.subscriptionNotes = n.settings["subscription"] ?? true
+        }
+    }
+
+    /// The switch moves at once and goes back when the change fails.
+    func setSubscriptionNotes(_ on: Bool) {
+        guard let client else { return }
+        subscriptionNotes = on
+        perform({
+            let body = NotificationSwitches(settings: ["subscription": on])
+            _ = try client.patch("/v1/notifications", body, as: NotificationSwitches.self)
+            return nil
+        }, after: { $0.loadSubscriptionNotes() })
     }
 
     /// Adds and fetches a subscription. Its lines join the main group, it
