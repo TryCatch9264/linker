@@ -62,7 +62,8 @@ struct LinkerCheck: Decodable, Equatable {
         }
         if let p = direct { out.append(row("net.local", nil, p)) }
         if let p = line { out.append(row("net.line", node, p)) }
-        if let m = memory, let used = m.used, used > 0 {
+        // Off: what the last tunnel used, not now.
+        if verdict != "off", let m = memory, let used = m.used, used > 0 {
             let limit = m.limit ?? 0
             let value = limit > 0 ? Words.ui("phone.check.of", ["used": bytes(used), "limit": bytes(limit)]) : bytes(used)
             out.append(Row(title: "phone.check.memory", value: value))

@@ -40,7 +40,7 @@ final class LinkerCheckTests: XCTestCase {
     }
 
     func testOffShowsOnlyTheNetwork() throws {
-        let c = try decode(#"{"verdict":"off","direct":{"samples":10,"lost":1,"avg_ms":14}}"#)
+        let c = try decode(#"{"verdict":"off","direct":{"samples":10,"lost":1,"avg_ms":14},"memory":{"used":31,"limit":45}}"#)
         XCTAssertEqual(c.rows { _ in "" }.map(\.title), ["net.local"])
     }
 }
