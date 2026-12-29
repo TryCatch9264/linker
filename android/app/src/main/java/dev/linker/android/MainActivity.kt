@@ -260,6 +260,7 @@ private fun App(state: AppState, labels: AppLabels, mode: ThemeMode, onMode: (Th
                                     if (state.error == null) Toasts.ok(said)
                                 }
                             },
+                            onAddLines = { adding = it },
                             onOpenGroup = { openGroup = it },
                             list = linesList,
                         )
