@@ -587,6 +587,7 @@
     <string name="chg_node_via">%1$s 改为经由 %2$s 连接</string>
     <string name="chg_node_via_direct">%1$s 改为直接连接</string>
     <string name="chg_chain_added">已添加链式线路 %1$s：%2$s → %3$s</string>
+    <string name="chg_chain_added_to">已添加链式线路 %1$s：%2$s → %3$s，已加入 %4$s</string>
     <string name="chg_chain_changed">链式线路 %1$s 改为 %2$s → %3$s</string>
     <string name="chg_chain_removed">已删除链式线路 %1$s</string>
     <string name="chg_profile_replaced">已替换配置</string>
