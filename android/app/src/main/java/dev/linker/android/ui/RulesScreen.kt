@@ -34,6 +34,8 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -52,10 +54,12 @@ import dev.linker.android.rulesInPlace
 import dev.linker.android.ruleSourceTag
 import dev.linker.android.ruleText
 import dev.linker.android.searchRules
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 
-// Settings → Rules and Settings → Modules, read only: they are edited in
-// Linker on a computer (web/src/pages/Rules.tsx, components/Modules.tsx),
-// as on iOS (ios/App/Views/RulesModulesView.swift).
+// Settings → Rules, read only, and Settings → Modules, each with its switch;
+// the rest is edited in Linker on a computer (web/src/pages/Rules.tsx,
+// components/Modules.tsx), as on iOS (ios/App/Views/RulesModulesView.swift).
 
 /** A subpage's title row, with Back (the system's back does the same). */
 @Composable
@@ -172,11 +176,25 @@ fun ModulesScreen(state: AppState, onBack: () -> Unit) {
     var open by rememberSaveable { mutableStateOf<String?>(null) }
     // Before the module's page takes the screen: Back keeps the place.
     val list = rememberLazyListState()
+    // The module being switched, and to what: its switch shows it already.
+    // One at a time.
+    var switching by remember { mutableStateOf<Pair<String, Boolean>?>(null) }
+    val switch: (Module, Boolean) -> Unit = { m, on -> if (switching == null) switching = m.name to on }
     LaunchedEffect(Unit) { modules = state.modules() ?: emptyList() }
+    LaunchedEffect(switching) {
+        val (name, on) = switching ?: return@LaunchedEffect
+        // Leaving the page does not cut it short.
+        withContext(NonCancellable) {
+            state.run { setModule(name, on) }
+            state.modules()?.let { modules = it }
+            switching = null
+        }
+    }
+    fun isOn(m: Module) = switching?.takeIf { it.first == m.name }?.second ?: m.enabled
 
     val shown = open?.let { name -> modules?.firstOrNull { it.name == name } }
     if (shown != null) {
-        ModuleScreen(shown) { open = null }
+        ModuleScreen(shown, isOn(shown), switching == null, { switch(shown, it) }) { open = null }
         return
     }
     LazyColumn(state = list, contentPadding = PaddingValues(bottom = 24.dp)) {
@@ -190,45 +208,50 @@ fun ModulesScreen(state: AppState, onBack: () -> Unit) {
                 itemsIndexed(all, key = { _, m -> m.name }) { i, m ->
                     val c = linkerColors
                     Column(Modifier.padding(horizontal = PageGutter).cardItem(i == 0, i == all.lastIndex, c.panel, c.line)) {
-                        ModuleRow(m) { open = m.name }
+                        ModuleRow(m, isOn(m), switching == null, { switch(m, it) }) { open = m.name }
                         if (i != all.lastIndex) RowDivider()
                     }
                 }
-                item { Hint(stringResource(R.string.mod_hint) + "\n" + stringResource(R.string.mod_never_run) + "\n" + stringResource(R.string.read_only_here)) }
+                item { Hint(stringResource(R.string.mod_hint) + "\n" + stringResource(R.string.mod_never_run) + "\n" + stringResource(R.string.mod_on_computer)) }
             }
         }
     }
 }
 
+/** A module and its switch; a tap elsewhere opens its page. */
 @Composable
-private fun ModuleRow(m: Module, onClick: () -> Unit) {
+private fun ModuleRow(m: Module, on: Boolean, enabled: Boolean, onSwitch: (Boolean) -> Unit, onClick: () -> Unit) {
     val tones = LocalTones.current
-    Column(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(m.name, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-            if (m.hasUpdate) Tag(stringResource(R.string.mod_update_available), tones.warn)
-            Tag(
-                stringResource(if (m.enabled) R.string.module_on else R.string.module_off),
-                if (m.enabled) linkerColors.good else linkerColors.muted,
+    val label = stringResource(R.string.mod_switch, m.name)
+    Row(
+        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(m.name, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                if (m.hasUpdate) Tag(stringResource(R.string.mod_update_available), tones.warn)
+            }
+            m.description?.let {
+                Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            }
+            Text(
+                counts(m) + " · " + (if (m.remote) m.source else stringResource(R.string.mod_pasted)),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
+            m.lastError?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = tones.bad, maxLines = 2) }
         }
-        m.description?.let {
-            Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
-        }
-        Text(
-            counts(m) + " · " + (if (m.remote) m.source else stringResource(R.string.mod_pasted)),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-        m.lastError?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = tones.bad, maxLines = 2) }
+        LinkerSwitch(on, onSwitch, enabled, Modifier.semantics { contentDescription = label })
     }
 }
 
 /** One module: where its unknown policies go, its rules, those not used now, and what it skipped. */
 @Composable
-private fun ModuleScreen(m: Module, onBack: () -> Unit) {
+private fun ModuleScreen(m: Module, on: Boolean, enabled: Boolean, onSwitch: (Boolean) -> Unit, onBack: () -> Unit) {
     val rulesTitle = stringResource(R.string.mod_show_rules, m.name)
     val leftOutTitle = pluralLeftOut(m.leftOut.size)
     val skippedTitle = stringResource(R.string.mod_skipped)
@@ -236,6 +259,8 @@ private fun ModuleScreen(m: Module, onBack: () -> Unit) {
         item { PageTitle(m.name, onBack) }
         item {
             LinkerCard(Modifier.fillMaxWidth().padding(horizontal = PageGutter, vertical = 8.dp)) {
+                SwitchRow(stringResource(R.string.mod_switch, m.name), null, on, onSwitch, enabled)
+                RowDivider()
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     SectionLabel(stringResource(R.string.mod_via))
                     Text(viaText(m.via), style = MaterialTheme.typography.bodyLarge)

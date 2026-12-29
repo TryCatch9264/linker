@@ -322,6 +322,7 @@
     <string name="mod_via_auto">最快</string>
     <string name="mod_via_direct">直连</string>
     <string name="mod_show_rules">展开「%1$s」的规则</string>
+    <string name="mod_switch">模块「%1$s」</string>
     <string name="mod_skipped">已跳过</string>
     <string name="mod_skip_line">[%1$s] 第 %2$s 行</string>
     <string name="mod_reason_mitm">MITM 要安装信任的根证书；Linker 不解密 HTTPS</string>

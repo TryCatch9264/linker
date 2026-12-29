@@ -322,6 +322,7 @@
     <string name="mod_via_auto">Fastest</string>
     <string name="mod_via_direct">Direct</string>
     <string name="mod_show_rules">Show the rules of %1$s</string>
+    <string name="mod_switch">Module %1$s</string>
     <string name="mod_skipped">Skipped</string>
     <string name="mod_skip_line">[%1$s] line %2$s</string>
     <string name="mod_reason_mitm">MITM needs a trusted root certificate; Linker does not decrypt HTTPS</string>
