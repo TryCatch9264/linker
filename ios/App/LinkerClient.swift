@@ -661,6 +661,9 @@ struct SiteRouteRequest: Encodable {
     var `final`: Bool?
     var exact: Bool?
     var via: String
+    /// For a while only: a duration ("1h") or an end (RFC 3339).
+    var `for`: String?
+    var until: String?
 }
 
 /// POST /v1/rulelists.
