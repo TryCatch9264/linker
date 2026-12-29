@@ -72,7 +72,17 @@ final class LinkerClient {
     /// PATCH: changes only the fields in body (PATCH /v1/settings).
     @discardableResult
     func patch(_ path: String, _ body: some Encodable) throws -> Change {
-        try call("PATCH", path, body: try encoder.encode(body), as: Change.self)
+        try patch(path, body, as: Change.self)
+    }
+
+    func patch<T: Decodable>(_ path: String, _ body: some Encodable, as type: T.Type) throws -> T {
+        try call("PATCH", path, body: try encoder.encode(body), as: type)
+    }
+
+    /// Updates what is due for at most seconds; the notifications to show, as
+    /// JSON (SubscriptionRefresh). tell: whether iOS lets Linker show them.
+    func backgroundUpdate(languages: [String], tell: Bool, seconds: Int) -> String {
+        manager.backgroundUpdate(languages.joined(separator: ","), tell: tell, seconds: seconds)
     }
 
     private func call<T: Decodable>(_ method: String, _ path: String, body: Data?, as type: T.Type) throws -> T {
@@ -557,6 +567,11 @@ struct RuleInfo: Decodable {
     var error: String?
     /// The override that takes this rule out of the rules in force.
     var removedBy: String?
+}
+
+/// GET and PATCH /v1/notifications: what Linker tells about, by kind.
+struct NotificationSwitches: Codable {
+    var settings: [String: Bool]
 }
 
 /// GET /v1/modules.

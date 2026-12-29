@@ -15,7 +15,7 @@ import { PHONE_WORDS } from "../../scripts/phone-words.mjs";
 const root = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 
 const PREFIXES = ["reason.", "chg.", "sub.", "plan.", "req.", "pol.", "group.", "rules.", "mod.", "onb.", "imp.", "loc.", "sites.", "phone.", "asst.", "stats.", "dur.", "temp."];
-const KEYS = ["ag.title", "subdel.title", "ov.where", "ov.check", "ov.matched", "ov.modeOnly", "ov.uncertain", "ovr.undo", "ovr.undoChanged", "ovr.undoFailed", "q.timeout", "q.down", "subEdit.manual", "home.auto", "home.addSub", "home.noLine", "sites.r.reject",
+const KEYS = ["ag.title", "set.note.denied", "subdel.title", "ov.where", "ov.check", "ov.matched", "ov.modeOnly", "ov.uncertain", "ovr.undo", "ovr.undoChanged", "ovr.undoFailed", "q.timeout", "q.down", "subEdit.manual", "home.auto", "home.addSub", "home.noLine", "sites.r.reject",
   // Subscription overrides, shown read-only (LNK-86); the editor's texts stay desktop-only.
   // Home, the tab bar and Settings > Appearance, in the desktop's words (docs/ios-design.md).
   "nav.home", "nav.locations", "nav.requests", "nav.settings",
