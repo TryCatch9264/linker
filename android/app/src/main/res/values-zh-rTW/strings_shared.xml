@@ -664,6 +664,8 @@
     <string name="reason_core_vpn_denied_hint">再次開啟 Linker，在手機詢問時選擇允許。</string>
     <string name="reason_core_vpn_timeout">VPN 沒有啟動</string>
     <string name="reason_core_vpn_timeout_hint">先關掉其他 VPN 應用程式，再重新開啟 Linker。</string>
+    <string name="reason_core_vpn_held">iOS 又關閉了 Linker</string>
+    <string name="reason_core_vpn_held_hint">如果目前的 Wi-Fi 在你的清單裡（設定 &gt; 在這些 Wi-Fi 下關閉），離開後 Linker 會自動開啟。如果不在，請先關掉其他 VPN 應用程式再試。</string>
     <string name="reason_profile_conflict">設定檔已在別處被修改</string>
     <string name="reason_profile_conflict_hint">請重新載入後再改一次。</string>
     <string name="reason_assistant_not_setup">AI 助手還沒有設定 API 金鑰或模型</string>

@@ -658,6 +658,15 @@
 "phone.undoChanged" = "之后配置又有改动，所以没有撤销。";
 "phone.vpnOnce" = "iOS 会请你允许一次 Linker 的 VPN 配置。";
 "phone.whereHint" = "输入网站，按现在的规则看它会命中哪条规则、走哪条线路。";
+"phone.wifiOff" = "在这些 Wi-Fi 下关闭";
+"phone.wifiOff.add" = "添加";
+"phone.wifiOff.error" = "无法更改：{err}";
+"phone.wifiOff.hint" = "连上这些网络时，iOS 会关闭 Linker，离开后再自动开启，App 没打开也有效。断网保护在这些网络下不起作用。需要先开启 Linker；如果你自己关闭了 Linker，它在哪里都保持关闭。名称要和系统“设置 > 无线局域网”里显示的完全一致。";
+"phone.wifiOff.listed" = "这个网络已在列表中。";
+"phone.wifiOff.name" = "Wi-Fi 名称";
+"phone.wifiOff.stayOff" = "保持关闭";
+"phone.wifiOff.tooLong" = "Wi-Fi 名称没有这么长。";
+"phone.wifiOff.waiting" = "Linker 暂时关闭，换到其他网络时会自动开启。";
 "plan.alert.exhausted" = "流量已用完";
 "plan.alert.expired" = "套餐已到期";
 "plan.alert.expiring" = "快到期了";
@@ -792,6 +801,8 @@
 "reason.core.port_busy.hint" = "退出占用它的程序（常见是另一个代理软件），或在「配置文件」页把 listen 改成空闲端口。";
 "reason.core.vpn_denied" = "没有允许 Linker 设置 VPN";
 "reason.core.vpn_denied.hint" = "再次开启 Linker，在手机询问时选择允许。";
+"reason.core.vpn_held" = "iOS 又关闭了 Linker";
+"reason.core.vpn_held.hint" = "如果当前 Wi-Fi 在你的列表里（设置 > 在这些 Wi-Fi 下关闭），离开后 Linker 会自动开启。如果不在，请先关掉其他 VPN 应用再试。";
 "reason.core.vpn_timeout" = "VPN 没有启动";
 "reason.core.vpn_timeout.hint" = "先关掉其他 VPN 应用，再重新开启 Linker。";
 "reason.delay.closed" = "服务器断开了连接";
