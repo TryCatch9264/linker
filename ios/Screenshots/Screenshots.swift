@@ -166,12 +166,19 @@ final class Screenshots: XCTestCase {
         try await shoot("08-sites", { _ in ContentView() }, model: { self.model(.connected, tab: .sites) })
         try await shoot("09-settings", { _ in ContentView() }, model: { self.model(.connected, tab: .settings) })
         // The whole page, down to About.
-        try await shoot("09-settings-about", size: CGSize(width: 393, height: 1700), { _ in ContentView() }, model: { self.model(.connected, tab: .settings) })
+        try await shoot("09-settings-about", size: CGSize(width: 393, height: 2000), { _ in ContentView() }, model: { self.model(.connected, tab: .settings) })
         // The Wi-Fi networks where Linker is off: none yet; two, on one of them.
         try await shoot("09-wifi-off-empty", { _ in NavigationStack { WiFiOffView() } }, model: { self.model(.connected) })
         WiFiOff.names = ["Home 5G", "Office"]
         try await shoot("09-wifi-off", { _ in NavigationStack { WiFiOffView(waiting: true) } }, model: { self.model(.off) })
         UserDefaults.standard.removeObject(forKey: WiFiOff.key)
+        // Is Linker slowing me down: before, while it runs, and answers.
+        try await shoot("09-check", { _ in NavigationStack { LinkerCheckView() } }, model: { self.model(.connected) })
+        try await shoot("09-check-off", { _ in NavigationStack { LinkerCheckView(result: Fixtures.check("off")) } }, model: { self.model(.off) })
+        try await shoot("09-check-running", { _ in NavigationStack { LinkerCheckView(running: true) } }, model: { self.model(.connected) })
+        for verdict in ["ok", "linker", "line", "network"] {
+            try await shoot("09-check-\(verdict)", { _ in NavigationStack { LinkerCheckView(result: Fixtures.check(verdict)) } }, model: { self.model(.connected) })
+        }
         try await shoot("10-subscriptions", { _ in NavigationStack { SubscriptionsView() } }, model: { self.model(.connected) })
         try await shoot("11-requests", { _ in NavigationStack { RequestsView() } }, model: { self.model(.connected) })
         // A request's details: a site with a rule of its own; one that goes
@@ -201,6 +208,7 @@ final class Screenshots: XCTestCase {
         // The README hero's Chinese phones (scripts/readme-hero.py).
         Words.useLanguage("zh-Hans")
         try await shoot("31-zh-home-connected", { _ in ContentView() }, model: { self.model(.connected) })
+        try await shoot("32-zh-check", { _ in NavigationStack { LinkerCheckView(result: Fixtures.check("network")) } }, model: { self.model(.connected) })
         try await shoot("32-zh-data-usage", { _ in NavigationStack { DataUsageView() } }, model: { self.model(.connected) })
         // Text must fit in every language, on the SE and on a normal phone.
         for (lang, tag) in [(nil, "en"), ("zh-Hans", "zh"), ("ru", "ru")] as [(String?, String)] {
@@ -222,6 +230,7 @@ final class Screenshots: XCTestCase {
         try await shoot("53-se-settings-ru", size: small, { _ in ContentView() }, model: { self.model(.connected, tab: .settings) })
         try await shoot("54-se-subscriptions-ru", size: small, { _ in NavigationStack { SubscriptionsView() } }, model: { self.model(.connected) })
         try await shoot("55-se-policy-groups-ru", size: small, { _ in NavigationStack { PolicyGroupsView() } }, model: { self.model(.connected) })
+        try await shoot("56-se-check-ru", size: small, { _ in NavigationStack { LinkerCheckView(result: Fixtures.check("line")) } }, model: { self.model(.connected) })
         try await shoot("56-se-data-usage-ru", size: small, { _ in NavigationStack { DataUsageView() } }, model: { self.model(.connected) })
         try await shoot("57-se-home-alert-ru", size: small, { _ in ContentView() }, model: { self.model(.alert) })
         try await shoot("58-se-requests-ru", size: small, { _ in NavigationStack { RequestsView() } }, model: { self.model(.connected) })
