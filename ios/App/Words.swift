@@ -127,6 +127,15 @@ enum Words {
         return (text, Words.text("reason.\(code).hint", args))
     }
 
+    /// Why a request failed, after the line it failed on when Linker names
+    /// one (connFailure in web/src/errors.ts); nil when it did not fail.
+    static func requestFailure(_ r: RequestEntry) -> String? {
+        guard let error = r.error, !error.isEmpty else { return nil }
+        guard let why = reason(r.errorCode, nil)?.text else { return error }
+        if !r.line.isEmpty, error.hasPrefix("\(r.line): ") { return "\(r.line): \(why)" }
+        return why
+    }
+
     /// What a change did, when this app knows its summary code.
     static func change(_ code: String?, _ args: [String: String]?) -> String? {
         guard let code, !code.isEmpty else { return nil }
