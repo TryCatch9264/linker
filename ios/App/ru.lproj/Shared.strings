@@ -831,7 +831,7 @@
 "reason.conn.closed" = "Соединение было закрыто";
 "reason.conn.dns" = "Не удалось найти сервер (DNS)";
 "reason.conn.failed" = "Не удалось установить соединение";
-"reason.conn.ipv6_off" = "IPv6 выключен";
+"reason.conn.ipv6_off" = "В этой сети нет IPv6";
 "reason.conn.refused" = "В соединении отказано";
 "reason.conn.timeout" = "Ответ не пришёл вовремя";
 "reason.conn.tls" = "Ошибка TLS-рукопожатия";
