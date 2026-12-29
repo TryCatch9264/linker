@@ -104,6 +104,9 @@
     <string name="loc_undone">已换回 %1$s</string>
     <string name="loc_undo_stale">之后又换过线路，所以没有撤销</string>
     <string name="undo">撤销</string>
+    <string name="sub_notes">有问题时通知我</string>
+    <string name="sub_notes_hint">Linker 关闭时也会更新订阅；流量快用完、快到期或一直更新失败时会通知你。</string>
+    <string name="sub_notes_denied">系统不允许 Linker 显示通知，请在系统设置里允许。</string>
     <string name="phone_sub_back">已加回订阅 %1$s，它的线路会重新下载</string>
     <string name="phone_sub_undo_failed">现在没能加回这个订阅：它的地址可能没有响应。</string>
     <string name="phone_undo_changed">之后配置又有改动，所以没有撤销。</string>

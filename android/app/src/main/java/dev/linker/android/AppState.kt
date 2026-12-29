@@ -157,6 +157,9 @@ class AppState(
     /** The rules, or null while they cannot be read. */
     suspend fun rules(): RuleList? = runCatching { api().rules() }.getOrNull()
 
+    /** Whether Linker tells about subscriptions with a problem, or null while it cannot be read. */
+    suspend fun subscriptionNotes(): Boolean? = runCatching { api().subscriptionNotes() }.getOrNull()
+
     /** What a rule can be made of, or null while it cannot be read. */
     suspend fun ruleTypes(): RuleTypes? = runCatching { api().ruleTypes() }.getOrNull()
 

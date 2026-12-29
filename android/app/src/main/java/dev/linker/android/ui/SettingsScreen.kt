@@ -176,6 +176,8 @@ fun SettingsScreen(
                     LinkButton(stringResource(R.string.sub_update_all), { updateSubscriptions(context, scope, state) }, enabled = !state.busy)
                 }
                 RowDivider(0.dp)
+                SubscriptionNotesRow(state)
+                RowDivider(0.dp)
             }
             Column(Modifier.padding(16.dp)) {
                 AddLinesButtons(enabled = !state.busy) { adding = it }

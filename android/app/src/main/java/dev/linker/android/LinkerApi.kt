@@ -170,6 +170,13 @@ class LinkerApi(private val manager: Manager) {
     suspend fun setUpdateReminders(on: Boolean) =
         call("PATCH", "/v1/settings", JSONObject().put("update_reminders", on))
 
+    /** Whether Linker tells about subscriptions with a problem. */
+    suspend fun subscriptionNotes(): Boolean =
+        call("GET", "/v1/notifications").optJSONObject("settings")?.optBoolean("subscription") == true
+
+    suspend fun setSubscriptionNotes(on: Boolean) =
+        call("PATCH", "/v1/notifications", JSONObject().put("settings", JSONObject().put("subscription", on)))
+
     /** Tests latency of the named nodes (or a group's members). */
     suspend fun test(names: List<String>) =
         call("POST", "/v1/test", JSONObject().put("names", JSONArray(names)))

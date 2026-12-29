@@ -265,6 +265,8 @@ type subCache struct {
 	// Alerted is the plan alert last put in the event log, to note each
 	// once.
 	Alerted string `yaml:"alerted,omitempty"`
+	// Noted is the trouble a phone was last told about (BackgroundUpdate).
+	Noted string `yaml:"noted,omitempty"`
 	// ViaNote: the subscription is set to update through the system
 	// proxy, and its last update went automatically instead, for this
 	// reason (viaNoteLinker, …).
@@ -277,6 +279,8 @@ type Service struct {
 	// numbers the requests, so one replaced while waiting is skipped.
 	modeRun sync.Mutex
 	modeSeq atomic.Uint64
+	// autoRun lets one AutoUpdate run at a time, outside mu.
+	autoRun sync.Mutex
 	// coreStarts counts the core's successful starts (reloads included),
 	// so a download through Linker cut by a reload is told apart.
 	coreStarts          atomic.Uint64
@@ -553,6 +557,9 @@ type Service struct {
 	st              state
 	subs            map[string]*subCache
 	lastErr         string
+	// subsUnapplied: the last subscription update could not be applied, so
+	// the running core may not have the lines in the cache.
+	subsUnapplied bool
 	// lastDiagnosis is the last Diagnose result, for Diagnostics.
 	lastDiagnosis *api.Diagnosis
 	startIssue    *api.StartIssue
@@ -3378,9 +3385,12 @@ func (s *Service) UpdateSubscriptions(ctx context.Context, names []string) ([]ap
 			linesBefore[name] = append(linesBefore[name], n.Name, name+"/"+n.Name)
 		}
 	}
+	same := true // every answer brought what is in use already
 	for _, res := range results {
 		if c, ok := fetched[res.Name]; ok {
-			c.Alerted = s.loadSub(res.Name).Alerted
+			before := s.loadSub(res.Name)
+			same = same && c.FoundUA == "" && sameLines(before, c)
+			c.Alerted, c.Noted = before.Alerted, before.Noted
 			if c.Usage != nil {
 				if a := subAlert(*c.Usage, time.Now()); a != c.Alerted {
 					if a != "" {
@@ -3405,6 +3415,11 @@ func (s *Service) UpdateSubscriptions(ctx context.Context, names []string) ([]ap
 			s.event("subscription", "%s: update failed (%s); still using its %d cached node(s)", res.Name, res.Error, len(old.Nodes))
 		}
 	}
+	if same && s.core.Running() && !s.subsUnapplied {
+		// The core would start over with the config it has, and cut every
+		// open connection for it.
+		return results, nil
+	}
 	if len(fetched) > 0 {
 		// A subscription that answered only another client's User-Agent
 		// keeps that one for its next updates.
@@ -3422,7 +3437,8 @@ func (s *Service) UpdateSubscriptions(ctx context.Context, names []string) ([]ap
 				}
 			}
 		}
-		if _, err := s.apply(p, false, sum(api.SumSubsUpdated, "subscriptions updated")); err != nil {
+		_, err := s.apply(p, false, sum(api.SumSubsUpdated, "subscriptions updated"))
+		if s.subsUnapplied = err != nil; err != nil {
 			return results, err
 		}
 		if r, err := s.resolve(s.prof); err == nil {
@@ -3443,9 +3459,31 @@ func (s *Service) UpdateSubscriptions(ctx context.Context, names []string) ([]ap
 	return results, nil
 }
 
+// sameLines reports whether two fetches of a subscription make the same
+// config: its lines and its own groups, rules and rule lists. Compared as
+// they are stored, since a read cache has nil where a fresh one has empty.
+func sameLines(a, b *subCache) bool {
+	enc := func(c *subCache) []byte {
+		out, err := yaml.Marshal(&subCache{Nodes: c.Nodes, Format: c.Format, Routing: c.Routing})
+		if err != nil {
+			return nil
+		}
+		return out
+	}
+	x, y := enc(a), enc(b)
+	return x != nil && bytes.Equal(x, y)
+}
+
 // AutoUpdate refreshes subscriptions whose interval has elapsed. Call it
 // periodically.
 func (s *Service) AutoUpdate(ctx context.Context) {
+	// One at a time: a phone waking Linker asks for one (BackgroundUpdate)
+	// as the loop's own comes due.
+	s.autoRun.Lock()
+	defer s.autoRun.Unlock()
+	if ctx.Err() != nil {
+		return
+	}
 	s.mu.Lock()
 	var due []string
 	now := time.Now()
