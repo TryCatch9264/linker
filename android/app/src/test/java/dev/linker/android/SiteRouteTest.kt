@@ -51,10 +51,12 @@ class SiteRouteTest {
     fun aRequestsSite() {
         val rs = parseRequests(JSONObject("""{"requests": [
           {"id": "1", "host": "www.example.com", "site": "example.com", "rule": "PROCESS-NAME,org.example,Auto"},
-          {"id": "2", "host": "", "dest_ip": "203.0.113.5", "rule": "MATCH"}]}"""))
+          {"id": "2", "host": "", "dest_ip": "203.0.113.5", "rule": "MATCH"},
+          {"id": "3", "host": "a.com", "site": "a.com", "rule": "PROCESS-NAME,org.example,Auto", "layer": "module:Work"}]}"""))
         assertEquals("example.com", rs[0].site)
         assertTrue(rs[0].byApp)
         assertNull(rs[1].site)
         assertFalse(rs[1].byApp)
+        assertFalse(rs[2].byApp) // a module's rule, not the person's
     }
 }

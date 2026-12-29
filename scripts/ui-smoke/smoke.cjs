@@ -2035,6 +2035,32 @@ async function interactions(browser, base, api, shots) {
       }
     });
 
+    await step(page, problems, shots, "Requests: details say when an app's own choice goes before the site's", async () => {
+      const at = new Date(Date.now() - 60000).toISOString();
+      const one = (id, more) => ({ id, network: "tcp", host: `${id}.example`, app: "Slack", process: "/Applications/Slack.app/Contents/MacOS/Slack", rule: "PROCESS-NAME,Slack", chain: ["Proxy", "Tokyo 01"], upload: 1000, download: 1000, start: at, end: at, via: "proxy", ...more });
+      // By the app's rule; by the site's; by a module's rule about the app.
+      const requests = [one("app"), one("site", { rule: "DOMAIN-SUFFIX,site.example" }), one("module", { layer: "module:Work" })];
+      const stub = (route) => route.fulfill({ json: { total: requests.length, requests } });
+      await page.route("**/v1/requests?*", stub);
+      try {
+        await page.evaluate(() => {
+          for (const k of ["linker.req.q", "linker.req.state", "linker.req.app", "linker.req.line", "linker.req.rule", "linker.req.view"]) localStorage.removeItem(k);
+        });
+        await go("requests");
+        for (const [id, want] of [["app", 1], ["site", 0], ["module", 0]]) {
+          await page.locator(`main [data-request=${id}] button`).first().click();
+          const panel = page.locator("main aside", { hasText: `${id}.example` });
+          await panel.locator("[data-route-site]").waitFor({ timeout: 8000 });
+          const note = panel.locator("[data-app-first]");
+          if ((await note.count()) !== want) throw new Error(`${id}: ${await note.count()} notes, want ${want}`);
+          if (want && !(await note.innerText()).includes("Slack has a choice of its own")) throw new Error(`note: ${await note.innerText()}`);
+          if (want) await page.screenshot({ path: path.join(shots, "requests-app-first.png") });
+        }
+      } finally {
+        await page.unroute("**/v1/requests?*", stub);
+      }
+    });
+
     await step(page, problems, shots, "Requests: By app sums open connections and live speed per app, sorts by speed or total, and a click shows that app's connections with their speed", async () => {
       // Live speeds need traffic that lasts; this run has none, so the
       // history is a fixture: Chrome downloading fast on two connections,
