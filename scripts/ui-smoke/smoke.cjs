@@ -2764,6 +2764,27 @@ async function interactions(browser, base, api, shots) {
         await line.locator("[data-chain-via]").waitFor();
         if (!(await line.innerText()).includes("Chain")) throw new Error("no Chain source");
         if (await line.locator('button[aria-label^="Share"]').count()) throw new Error("a chain can be shared");
+        // It joined the main group (#602), so the Lines page offers it.
+        const proxy = async () => (await api("GET", "/v1/groups/config")).groups.find((g) => g.name === "Proxy").proxies || [];
+        if (!(await proxy()).includes("Tokyo 01 → US West")) throw new Error(`not in the main group: ${(await proxy()).join()}`);
+        await go("locations");
+        await page.locator('main [data-line="Tokyo 01 → US West"]').first().waitFor();
+        await go("policies");
+        // A group takes it as a member like any line, straight after it is
+        // made: offered in New group's members, and saved there.
+        await page.locator("main button", { hasText: "New group" }).click();
+        const dlg = page.locator("[role=dialog]");
+        await dlg.locator("[data-group-name]").fill("Smoke chained");
+        const member = dlg.locator("label", { hasText: "Tokyo 01 → US West" }).locator("input[type=checkbox]");
+        if (!(await member.count())) throw new Error("the chain is not offered as a group member");
+        await member.check();
+        const save = dlg.locator("button.btn-primary", { hasText: "Save" });
+        await until(async () => !(await save.isDisabled()), "Save on for a group with the chain");
+        await save.click();
+        await dlg.waitFor({ state: "detached" });
+        const chained = async () => (await api("GET", "/v1/groups/config")).groups.find((g) => g.name === "Smoke chained");
+        const made = await until(chained, "the group with the chain in the profile");
+        if ((made.proxies || []).join() !== "Tokyo 01 → US West") throw new Error(`group saved as ${JSON.stringify(made.proxies)}`);
         // A second chain, through a subscription line that then goes away.
         await api("POST", "/v1/chains/set", { name: "Home via Tokyo", entry: "Tokyo 01", exit: "Chain Exit" });
         body = lines(["Another Line"], 26210);
@@ -2780,6 +2801,8 @@ async function interactions(browser, base, api, shots) {
         await page.locator("[data-chain-name]").press("Enter");
         await row("US via Tokyo").waitFor();
         if (!(await row("US via Tokyo").innerText()).includes("Tokyo 01 → US West")) throw new Error("no hops under a named chain");
+        await until(async () => ((await chained())?.proxies || []).join() === "US via Tokyo", "the group following the chain's new name");
+        if (!(await proxy()).includes("US via Tokyo")) throw new Error("the main group did not follow the chain's new name");
         // Remove it from its row.
         await row("US via Tokyo").hover();
         await row("US via Tokyo").locator("[data-chain-delete-button]").click();
@@ -2788,9 +2811,33 @@ async function interactions(browser, base, api, shots) {
         await until(async () => (await row("US via Tokyo").count()) === 0, "the chain removed");
       } finally {
         await theme(was).catch(() => {});
+        await api("POST", "/v1/groups/remove", { name: "Smoke chained" }).catch(() => {});
         for (const c of (await api("GET", "/v1/chains")).chains) await api("POST", "/v1/chains/remove", { name: c.name }).catch(() => {});
         srv.close();
         if ((await api("GET", "/v1/subscriptions")).some((x) => x.name === "Smoke Chain")) await api("POST", "/v1/subscriptions/remove", { names: ["Smoke Chain"] });
+      }
+    });
+
+    await step(page, problems, shots, "Policies: every Via menu is one width, pointed at or not (#602)", async () => {
+      // A select is as wide as its widest option, and a Via menu lists its
+      // choices only once pointed at: with a long line name, the rows the
+      // pointer crossed grew and the rest stayed narrow.
+      const long = "Smoke line with a long name for the via menus 01";
+      await api("POST", "/v1/nodes/import", { text: lines([long], 26300) });
+      try {
+        await go("policies");
+        const vias = page.locator('main [data-all-nodes] select[aria-label^="Via: "]');
+        await vias.first().waitFor();
+        if ((await vias.count()) < 3) throw new Error(`only ${await vias.count()} via menus`);
+        for (let i = 0; i < 2; i++) await vias.nth(i).hover();
+        await until(async () => (await vias.first().locator("option").count()) > 1, "the pointed-at menu listing its choices");
+        await page.mouse.move(0, 0);
+        await page.locator("main [data-all-nodes]").scrollIntoViewIfNeeded();
+        await page.screenshot({ path: path.join(shots, "policies-via-widths.png") });
+        const widths = await vias.evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().width)));
+        if (Math.max(...widths) - Math.min(...widths) > 1) throw new Error(`via menus of different widths: ${widths.join(", ")}`);
+      } finally {
+        await api("POST", "/v1/nodes/remove", { names: [long] }).catch(() => {});
       }
     });
 

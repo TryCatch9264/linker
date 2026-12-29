@@ -733,7 +733,7 @@ The value must be a node or group, not `DIRECT` or `REJECT` (remove the entry to
 
 ### Chained lines
 
-A chained line is a line made of two: traffic goes to the **entry** first and leaves the internet through the **exit**, so the exit's server sees the entry's address, not yours (a home line reached through a fast relay, say). Unlike `via`, the exit itself is left as it is: the chain is a new line beside it, which groups, rules, Home and selections use like any other line.
+A chained line is a line made of two: traffic goes to the **entry** first and leaves the internet through the **exit**, so the exit's server sees the entry's address, not yours (a home line reached through a fast relay, say). Unlike `via`, the exit itself is left as it is: the chain is a new line beside it, which groups, rules, Home and selections use like any other line. A chain added on the Policies page or with `linker chain add` joins the main group (the first select group: what Home and the Lines page offer), so it can be chosen at once; it does not when its entry is that group or leads to it, as that would be a loop. Add it to other groups like any line (Edit group, or `linker group set`).
 
 ```yaml
 chains:
