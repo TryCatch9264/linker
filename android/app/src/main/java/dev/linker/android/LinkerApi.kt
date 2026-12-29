@@ -170,18 +170,48 @@ class LinkerApi(private val manager: Manager) {
     suspend fun setUpdateReminders(on: Boolean) =
         call("PATCH", "/v1/settings", JSONObject().put("update_reminders", on))
 
+    /** Whether Linker tells about subscriptions with a problem. */
+    suspend fun subscriptionNotes(): Boolean =
+        call("GET", "/v1/notifications").optJSONObject("settings")?.optBoolean("subscription") == true
+
+    suspend fun setSubscriptionNotes(on: Boolean) =
+        call("PATCH", "/v1/notifications", JSONObject().put("settings", JSONObject().put("subscription", on)))
+
     /** Tests latency of the named nodes (or a group's members). */
     suspend fun test(names: List<String>) =
         call("POST", "/v1/test", JSONObject().put("names", JSONArray(names)))
 
-    /** The rules in match order (read only). */
+    /** The rules in match order. */
     suspend fun rules(): RuleList = parseRuleList(call("GET", "/v1/rules"))
+
+    /** What a rule can be made of. */
+    suspend fun ruleTypes(): RuleTypes = RuleTypes.parse(call("GET", "/v1/rules/types"))
+
+    /** Whether a rule is valid, saving nothing; [index]: in place of that rule. */
+    suspend fun checkRule(line: String, index: Int?): RuleCheck =
+        RuleCheck.parse(call("POST", "/v1/rules/check", JSONObject().put("rule", line).also { o -> index?.let { o.put("index", it) } }))
+
+    /** Adds a rule at the top (after the device rules) or before the final rule. */
+    suspend fun addRule(line: String, top: Boolean) =
+        call("POST", "/v1/rules/add", JSONObject().put("rule", line).put("position", if (top) 0 else -1))
+
+    suspend fun updateRule(index: Int, line: String) =
+        call("POST", "/v1/rules/update", JSONObject().put("index", index).put("rule", line))
+
+    suspend fun moveRule(from: Int, to: Int) =
+        call("POST", "/v1/rules/move", JSONObject().put("from", from).put("to", to))
+
+    suspend fun removeRule(index: Int) = call("POST", "/v1/rules/remove", JSONObject().put("index", index))
 
     /** The subscription overrides in the order they apply (read only; never with secrets). */
     suspend fun overrides(): List<Override> = parseOverrides(call("GET", "/v1/overrides"))
 
-    /** The modules in the order they apply (read only; addresses masked). */
+    /** The modules in the order they apply (addresses masked). */
     suspend fun modules(): List<Module> = parseModules(call("GET", "/v1/modules"))
+
+    /** Turns a module on or off. */
+    suspend fun setModule(name: String, on: Boolean) =
+        call("POST", if (on) "/v1/modules/enable" else "/v1/modules/disable", JSONObject().put("name", name))
 
     /** Tests latency of every member of a group. */
     suspend fun testGroup(group: String) =
