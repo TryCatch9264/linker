@@ -14,9 +14,6 @@ struct LinkerCheckView: View {
         _running = State(initialValue: running)
     }
 
-    /// Off, there is nothing to compare.
-    private var on: Bool { model.status?.running == true }
-
     var body: some View {
         Form {
             if let result, !running {
@@ -39,13 +36,12 @@ struct LinkerCheckView: View {
                     .accessibilityElement(children: .combine)
                 } else {
                     Button(Words.ui(result == nil ? "phone.check.start" : "net.again"), action: check)
-                        .disabled(!on)
                 }
             } footer: {
                 if !problem.isEmpty {
                     Text(problem).foregroundStyle(Palette.warn)
                 } else {
-                    Text(Words.ui(on ? "phone.check.hint" : "phone.check.off"))
+                    Text(Words.ui("phone.check.hint"))
                 }
             }
             .panelRows()

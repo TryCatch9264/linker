@@ -174,7 +174,7 @@ final class Screenshots: XCTestCase {
         UserDefaults.standard.removeObject(forKey: WiFiOff.key)
         // Is Linker slowing me down: before, while it runs, and answers.
         try await shoot("09-check", { _ in NavigationStack { LinkerCheckView() } }, model: { self.model(.connected) })
-        try await shoot("09-check-off", { _ in NavigationStack { LinkerCheckView() } }, model: { self.model(.off) })
+        try await shoot("09-check-off", { _ in NavigationStack { LinkerCheckView(result: Fixtures.check("off")) } }, model: { self.model(.off) })
         try await shoot("09-check-running", { _ in NavigationStack { LinkerCheckView(running: true) } }, model: { self.model(.connected) })
         for verdict in ["ok", "linker", "line", "network"] {
             try await shoot("09-check-\(verdict)", { _ in NavigationStack { LinkerCheckView(result: Fixtures.check(verdict)) } }, model: { self.model(.connected) })
