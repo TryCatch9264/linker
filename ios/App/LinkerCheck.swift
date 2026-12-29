@@ -13,6 +13,8 @@ struct LinkerCheck: Decodable, Equatable {
     struct Memory: Decodable, Equatable {
         var used: Int64?
         var limit: Int64?
+        /// An old sample: the tunnel did not answer, or Linker is off.
+        var stale: Bool?
     }
 
     /// ok, linker, line, network, offline, off (Linker is off: only the
@@ -62,8 +64,8 @@ struct LinkerCheck: Decodable, Equatable {
         }
         if let p = direct { out.append(row("net.local", nil, p)) }
         if let p = line { out.append(row("net.line", node, p)) }
-        // Off: what the last tunnel used, not now.
-        if verdict != "off", let m = memory, let used = m.used, used > 0 {
+        // Only what the tunnel uses now.
+        if verdict != "off", let m = memory, m.stale != true, let used = m.used, used > 0 {
             let limit = m.limit ?? 0
             let value = limit > 0 ? Words.ui("phone.check.of", ["used": bytes(used), "limit": bytes(limit)]) : bytes(used)
             out.append(Row(title: "phone.check.memory", value: value))
