@@ -173,6 +173,7 @@
 "chg.assistant.key_set" = "API-ключ сохранён";
 "chg.assistant.saved" = "Настройки ассистента сохранены";
 "chg.chain.added" = "Добавлена цепочка {name}: {entry} → {exit}";
+"chg.chain.added_to" = "Добавлена цепочка {name}: {entry} → {exit}, в группе {group}";
 "chg.chain.changed" = "Цепочка {name} теперь {entry} → {exit}";
 "chg.chain.removed" = "Цепочка {name} удалена";
 "chg.conn.closed" = "Соединение закрыто";
