@@ -1781,6 +1781,9 @@ func (s *Service) startLocked(req api.StartRequest) (api.Change, error) {
 		case api.ReasonVPNTimeout:
 			e.Suggestion = "turn off other VPN apps, then start again"
 			reason(actFirst(e), api.ReasonVPNTimeout)
+		case api.ReasonVPNHeld:
+			e.Suggestion = "if this Wi-Fi is on the phone's list of networks where Linker is off, take it off the list or use another network"
+			reason(actFirst(e), api.ReasonVPNHeld)
 		}
 		return api.Change{}, e
 	}
@@ -1806,6 +1809,11 @@ func (s *Service) startLocked(req api.StartRequest) (api.Change, error) {
 	return ch, nil
 }
 
+// ErrVPNHeld: iOS turned the VPN off again right after it was started, as
+// on a Wi-Fi network where the person wants Linker off (mobile/linkerkit).
+// Not in internal/core with the others: the Linker Helper is built from it.
+var ErrVPNHeld = errors.New("the system turned the VPN off again")
+
 // vpnReason is the reason code of a start that failed because the phone's
 // VPN did not come up, or "".
 func vpnReason(text string) string {
@@ -1814,6 +1822,9 @@ func vpnReason(text string) string {
 		return api.ReasonVPNDenied
 	case core.ErrVPNTimeout:
 		return api.ReasonVPNTimeout
+	}
+	if strings.Contains(text, ErrVPNHeld.Error()) {
+		return api.ReasonVPNHeld
 	}
 	return ""
 }
