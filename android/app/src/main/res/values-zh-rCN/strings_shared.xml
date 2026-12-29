@@ -104,6 +104,8 @@
     <string name="loc_undone">已换回 %1$s</string>
     <string name="loc_undo_stale">之后又换过线路，所以没有撤销</string>
     <string name="undo">撤销</string>
+    <string name="report_title">分享问题报告</string>
+    <string name="report_hint">包含版本、设置、线路名称和最近的日志。不含密码和服务器地址，但日志里可能有你访问过的网站。</string>
     <string name="sub_notes">有问题时通知我</string>
     <string name="sub_notes_hint">Linker 关闭时也会更新订阅；流量快用完、快到期或一直更新失败时会通知你。</string>
     <string name="sub_notes_denied">系统不允许 Linker 显示通知，请在系统设置里允许。</string>
@@ -664,6 +666,8 @@
     <string name="reason_core_vpn_denied_hint">再次开启 Linker，在手机询问时选择允许。</string>
     <string name="reason_core_vpn_timeout">VPN 没有启动</string>
     <string name="reason_core_vpn_timeout_hint">先关掉其他 VPN 应用，再重新开启 Linker。</string>
+    <string name="reason_core_vpn_held">iOS 又关闭了 Linker</string>
+    <string name="reason_core_vpn_held_hint">如果当前 Wi-Fi 在你的列表里（设置 &gt; 在这些 Wi-Fi 下关闭），离开后 Linker 会自动开启。如果不在，请先关掉其他 VPN 应用再试。</string>
     <string name="reason_profile_conflict">配置已在别处被修改</string>
     <string name="reason_profile_conflict_hint">请重新加载后再改一次。</string>
     <string name="reason_assistant_not_setup">AI 助手还没有设置 API 密钥或模型</string>

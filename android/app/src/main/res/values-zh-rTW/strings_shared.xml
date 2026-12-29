@@ -104,6 +104,8 @@
     <string name="loc_undone">已換回 %1$s</string>
     <string name="loc_undo_stale">之後又換過線路，所以沒有復原</string>
     <string name="undo">復原</string>
+    <string name="report_title">分享問題報告</string>
+    <string name="report_hint">包含版本、設定、線路名稱和最近的記錄。不含密碼和伺服器位址，但記錄裡可能有你造訪過的網站。</string>
     <string name="sub_notes">有問題時通知我</string>
     <string name="sub_notes_hint">Linker 關閉時也會更新訂閱；流量快用完、快到期或一直更新失敗時會通知你。</string>
     <string name="sub_notes_denied">系統不允許 Linker 顯示通知，請在系統設定裡允許。</string>
@@ -664,6 +666,8 @@
     <string name="reason_core_vpn_denied_hint">再次開啟 Linker，在手機詢問時選擇允許。</string>
     <string name="reason_core_vpn_timeout">VPN 沒有啟動</string>
     <string name="reason_core_vpn_timeout_hint">先關掉其他 VPN 應用程式，再重新開啟 Linker。</string>
+    <string name="reason_core_vpn_held">iOS 又關閉了 Linker</string>
+    <string name="reason_core_vpn_held_hint">如果目前的 Wi-Fi 在你的清單裡（設定 &gt; 在這些 Wi-Fi 下關閉），離開後 Linker 會自動開啟。如果不在，請先關掉其他 VPN 應用程式再試。</string>
     <string name="reason_profile_conflict">設定檔已在別處被修改</string>
     <string name="reason_profile_conflict_hint">請重新載入後再改一次。</string>
     <string name="reason_assistant_not_setup">AI 助手還沒有設定 API 金鑰或模型</string>

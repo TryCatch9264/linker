@@ -104,6 +104,8 @@
     <string name="loc_undone">Back to %1$s</string>
     <string name="loc_undo_stale">The line has changed since, so this was not undone</string>
     <string name="undo">Undo</string>
+    <string name="report_title">Share a problem report</string>
+    <string name="report_hint">Version, settings, line names and recent logs. No passwords or server addresses, but logs can name sites you opened.</string>
     <string name="sub_notes">Tell me about problems</string>
     <string name="sub_notes_hint">Linker also updates subscriptions while it is closed, and notifies you when a plan runs low or is about to end, or updates keep failing.</string>
     <string name="sub_notes_denied">The system does not allow Linker to show notifications. Allow them in the system settings.</string>
@@ -664,6 +666,8 @@
     <string name="reason_core_vpn_denied_hint">Turn Linker on again and allow the VPN when your phone asks.</string>
     <string name="reason_core_vpn_timeout">The VPN did not start</string>
     <string name="reason_core_vpn_timeout_hint">Turn off other VPN apps, then turn Linker on again.</string>
+    <string name="reason_core_vpn_held">iOS turned Linker off again</string>
+    <string name="reason_core_vpn_held_hint">If this Wi-Fi is on your list (Settings, Off on these Wi-Fi networks), Linker turns on by itself when you leave it. If not, turn off other VPN apps and try again.</string>
     <string name="reason_profile_conflict">The configuration was changed elsewhere meanwhile</string>
     <string name="reason_profile_conflict_hint">Reload the page and make your change again.</string>
     <string name="reason_assistant_not_setup">The assistant has no API key or model yet</string>

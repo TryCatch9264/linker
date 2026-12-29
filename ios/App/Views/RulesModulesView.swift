@@ -1,11 +1,15 @@
 import SwiftUI
 
 /// Settings > Rules: the rules in the order they are checked. A tap edits
-/// one (RuleEditorView); dragging or its menu moves it, a swipe removes it.
+/// one (RuleEditorView), its menu moves or removes it, a swipe removes it.
+/// The order button shows drag handles: a plain drag would be taken for the
+/// long press that opens the menu.
 struct RulesView: View {
     @EnvironmentObject private var model: AppModel
     @State private var query = ""
     @State private var editing: Edited?
+    /// Active: the rows have handles to drag them by, and do nothing else.
+    @State private var order = EditMode.inactive
 
     /// What the editor is open for: a rule and its place, or a new one.
     private struct Edited: Identifiable {
@@ -55,7 +59,7 @@ struct RulesView: View {
                         case let .added(o): OverrideRuleRow(rule: o).moveDisabled(true)
                         }
                     }
-                    .onMove(perform: query.isEmpty ? move : nil)
+                    .onMove(perform: move)
                 } footer: {
                     Text(Words.ui("phone.rulesHint"))
                 }
@@ -63,17 +67,30 @@ struct RulesView: View {
             }
         }
         .linkerList()
+        .environment(\.editMode, $order)
         .quietSearch(text: $query, prompt: Words.ui("phone.searchRules"))
+        // The rows found are not next to each other: no order to change.
+        .onChange(of: query) { if !query.isEmpty { order = .inactive } }
         .contentMargins(.bottom, tabBarClearance, for: .scrollContent)
         .navigationTitle(Words.ui("rules.title"))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            Button {
-                editing = Edited()
-            } label: {
-                Label(Words.ui("rules.new"), systemImage: "plus")
+            if order.isEditing {
+                Button(Words.ui("onb.finish")) { withAnimation { order = .inactive } }
+            } else {
+                Button {
+                    withAnimation { order = .active }
+                } label: {
+                    Label(Words.ui("phone.rulesOrder"), systemImage: "arrow.up.arrow.down")
+                }
+                .disabled((model.rules?.count ?? 0) < 3 || !query.isEmpty) // two can move, and the final one
+                Button {
+                    editing = Edited()
+                } label: {
+                    Label(Words.ui("rules.new"), systemImage: "plus")
+                }
+                .disabled(model.rules == nil)
             }
-            .disabled(model.rules == nil)
         }
         .sheet(item: $editing) { e in RuleEditorView(rule: e.rule, index: e.index) }
         .refreshable { await model.loadRules() }
@@ -81,31 +98,41 @@ struct RulesView: View {
     }
 
     /// One of the person's rules, with what can be done to it.
+    @ViewBuilder
     private func own(_ i: Int, _ rule: RuleInfo) -> some View {
-        let range = RuleEdit.range(model.rules ?? [], i)
         let last = rule.type == "MATCH"
-        return Button {
-            editing = Edited(index: i, rule: rule)
-        } label: {
-            RuleRow(index: i + 1, rule: rule).contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .contextMenu {
-            Button { editing = Edited(index: i, rule: rule) } label: { Label(Words.ui("rules.editBtn"), systemImage: "pencil") }
-            if !last {
-                Button { model.moveRule(from: i, to: i - 1) } label: { Label(Words.ui("rules.up"), systemImage: "arrow.up") }
-                    .disabled(i <= range.lowerBound)
-                Button { model.moveRule(from: i, to: i + 1) } label: { Label(Words.ui("rules.down"), systemImage: "arrow.down") }
-                    .disabled(i >= range.upperBound)
-                Button(role: .destructive) { model.removeRule(at: i) } label: { Label(Words.ui("rules.remove"), systemImage: "trash") }
+        if order.isEditing {
+            RuleRow(index: i + 1, rule: rule).moveDisabled(last)
+        } else {
+            Button {
+                editing = Edited(index: i, rule: rule)
+            } label: {
+                RuleRow(index: i + 1, rule: rule).contentShape(Rectangle())
             }
-        }
-        .swipeActions(edge: .trailing) {
-            if !last {
-                Button(role: .destructive) { model.removeRule(at: i) } label: { Label(Words.ui("rules.remove"), systemImage: "trash") }
+            .buttonStyle(.plain)
+            .contextMenu { menu(i, rule, last: last) }
+            .swipeActions(edge: .trailing) {
+                if !last { remove(i) }
             }
+            .moveDisabled(true)
         }
-        .moveDisabled(last || model.busy)
+    }
+
+    @ViewBuilder
+    private func menu(_ i: Int, _ rule: RuleInfo, last: Bool) -> some View {
+        let range = RuleEdit.range(model.rules ?? [], i)
+        Button { editing = Edited(index: i, rule: rule) } label: { Label(Words.ui("rules.editBtn"), systemImage: "pencil") }
+        if !last {
+            Button { model.moveRule(from: i, to: i - 1) } label: { Label(Words.ui("rules.up"), systemImage: "arrow.up") }
+                .disabled(i <= range.lowerBound)
+            Button { model.moveRule(from: i, to: i + 1) } label: { Label(Words.ui("rules.down"), systemImage: "arrow.down") }
+                .disabled(i >= range.upperBound)
+            remove(i)
+        }
+    }
+
+    private func remove(_ i: Int) -> some View {
+        Button(role: .destructive) { model.removeRule(at: i) } label: { Label(Words.ui("rules.remove"), systemImage: "trash") }
     }
 
     private func move(_ from: IndexSet, _ drop: Int) {
