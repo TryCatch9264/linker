@@ -1,10 +1,22 @@
 import SwiftUI
 
-/// Settings > Rules: the rules in the order they are checked, read only
-/// (web/src/pages/Rules.tsx edits them on the desktop).
+/// Settings > Rules: the rules in the order they are checked. A tap edits
+/// one (RuleEditorView), its menu moves or removes it, a swipe removes it.
+/// The order button shows drag handles: a plain drag would be taken for the
+/// long press that opens the menu.
 struct RulesView: View {
     @EnvironmentObject private var model: AppModel
     @State private var query = ""
+    @State private var editing: Edited?
+    /// Active: the rows have handles to drag them by, and do nothing else.
+    @State private var order = EditMode.inactive
+
+    /// What the editor is open for: a rule and its place, or a new one.
+    private struct Edited: Identifiable {
+        var index: Int?
+        var rule: RuleInfo?
+        var id: Int { index ?? -1 }
+    }
 
     /// A row of the list: a rule (numbered by its place in the rules) or
     /// a rule an override adds, in the place it goes (no number).
@@ -43,23 +55,97 @@ struct RulesView: View {
                 Section {
                     ForEach(Array(shown.enumerated()), id: \.offset) { _, row in
                         switch row {
-                        case let .rule(n, rule): RuleRow(index: n, rule: rule)
-                        case let .added(o): OverrideRuleRow(rule: o)
+                        case let .rule(n, rule): own(n - 1, rule)
+                        case let .added(o): OverrideRuleRow(rule: o).moveDisabled(!order.isEditing)
                         }
                     }
+                    .onMove(perform: move)
                 } footer: {
-                    Text(Words.ui("phone.rulesReadOnly"))
+                    Text(Words.ui("phone.rulesHint"))
                 }
                 .panelRows()
             }
         }
         .linkerList()
+        .environment(\.editMode, $order)
         .quietSearch(text: $query, prompt: Words.ui("phone.searchRules"))
+        // The rows found are not next to each other: no order to change.
+        .onChange(of: query) { if !query.isEmpty { order = .inactive } }
         .contentMargins(.bottom, tabBarClearance, for: .scrollContent)
         .navigationTitle(Words.ui("rules.title"))
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            if order.isEditing {
+                Button(Words.ui("onb.finish")) { withAnimation { order = .inactive } }
+            } else {
+                Button {
+                    withAnimation { order = .active }
+                } label: {
+                    Label(Words.ui("phone.rulesOrder"), systemImage: "arrow.up.arrow.down")
+                }
+                .disabled((model.rules?.count ?? 0) < 3 || !query.isEmpty) // two can move, and the final one
+                Button {
+                    editing = Edited()
+                } label: {
+                    Label(Words.ui("rules.new"), systemImage: "plus")
+                }
+                .disabled(model.rules == nil)
+            }
+        }
+        .sheet(item: $editing) { e in RuleEditorView(rule: e.rule, index: e.index) }
         .refreshable { await model.loadRules() }
         .onAppear { model.loadRules() }
+    }
+
+    /// One of the person's rules, with what can be done to it.
+    @ViewBuilder
+    private func own(_ i: Int, _ rule: RuleInfo) -> some View {
+        let last = rule.type == "MATCH"
+        if order.isEditing {
+            // The final rule has a handle too, and goes back when dragged:
+            // iOS takes no drop onto or below a row that cannot move, so no
+            // rule could be dropped at the end.
+            RuleRow(index: i + 1, rule: rule)
+        } else {
+            Button {
+                editing = Edited(index: i, rule: rule)
+            } label: {
+                RuleRow(index: i + 1, rule: rule).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .contextMenu { menu(i, rule, last: last) }
+            .swipeActions(edge: .trailing) {
+                if !last { remove(i) }
+            }
+            .moveDisabled(true)
+        }
+    }
+
+    @ViewBuilder
+    private func menu(_ i: Int, _ rule: RuleInfo, last: Bool) -> some View {
+        let range = RuleEdit.range(model.rules ?? [], i)
+        Button { editing = Edited(index: i, rule: rule) } label: { Label(Words.ui("rules.editBtn"), systemImage: "pencil") }
+        if !last {
+            Button { model.moveRule(from: i, to: i - 1) } label: { Label(Words.ui("rules.up"), systemImage: "arrow.up") }
+                .disabled(i <= range.lowerBound)
+            Button { model.moveRule(from: i, to: i + 1) } label: { Label(Words.ui("rules.down"), systemImage: "arrow.down") }
+                .disabled(i >= range.upperBound)
+            remove(i)
+        }
+    }
+
+    private func remove(_ i: Int) -> some View {
+        Button(role: .destructive) { model.removeRule(at: i) } label: { Label(Words.ui("rules.remove"), systemImage: "trash") }
+    }
+
+    private func move(_ from: IndexSet, _ drop: Int) {
+        let rows = shown.map { row -> Int? in
+            if case let .rule(n, _) = row { return n - 1 }
+            return nil
+        }
+        guard let row = from.first, rows.indices.contains(row), let i = rows[row],
+              let to = RuleEdit.target(rows: rows, from: row, drop: drop, in: model.rules ?? []) else { return }
+        model.moveRule(from: i, to: to)
     }
 }
 

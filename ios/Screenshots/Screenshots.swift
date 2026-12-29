@@ -193,6 +193,11 @@ final class Screenshots: XCTestCase {
         try await shoot("12-policy-groups", { _ in NavigationStack { PolicyGroupsView() } }, model: { self.model(.connected) })
         try await shoot("13-group", { _ in NavigationStack { GroupView(name: "Auto") } }, model: { self.model(.connected) })
         try await shoot("14-rules", { _ in NavigationStack { RulesView() } }, model: { self.model(.connected) })
+        // The editor: a new rule, a rule in the form, one that stays text.
+        try await shoot("14-rule-new", { _ in RuleEditorView(types: Fixtures.ruleTypes) }, model: { self.model(.connected) })
+        try await shoot("14-rule-edit", { _ in RuleEditorView(rule: Fixtures.rules[0], index: 0, types: Fixtures.ruleTypes) }, model: { self.model(.connected) })
+        let and: RuleInfo = Fixtures.decode(#"{"type": "AND", "policy": "REJECT", "line": "AND,((NETWORK,UDP),(DST-PORT,443)),REJECT", "conditions": [{}, {}]}"#)
+        try await shoot("14-rule-text", { _ in RuleEditorView(rule: and, index: 1, types: Fixtures.ruleTypes) }, model: { self.model(.connected) })
         try await shoot("15-modules", { _ in NavigationStack { ModulesView() } }, model: { self.model(.connected) })
         try await shoot("15-module", { _ in NavigationStack { ModuleDetail(name: "Work") } }, model: { self.model(.connected) })
         try await shoot("18-data-usage", { _ in NavigationStack { DataUsageView() } }, model: { self.model(.connected) })

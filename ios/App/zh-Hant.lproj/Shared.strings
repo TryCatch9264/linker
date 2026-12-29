@@ -679,7 +679,8 @@
 "phone.remove" = "移除";
 "phone.report" = "分享問題報告";
 "phone.report.hint" = "包含版本、設定、線路名稱和最近的記錄。不含密碼和伺服器位址，但記錄裡可能有你造訪過的網站。";
-"phone.rulesReadOnly" = "這裡只能檢視。請在電腦上的 Linker 裡編輯規則。";
+"phone.rulesHint" = "從上往下比對，先符合的生效。點一下可編輯，長按可移動或刪除；點右上角的箭頭可拖曳排序。最後一條規則始終在最後。";
+"phone.rulesOrder" = "調整順序";
 "phone.scanHint" = "將相機對準訂閱或線路的 QR Code。";
 "phone.scanNoLink" = "這個 QR Code 裡沒有訂閱位址或分享連結。";
 "phone.scanQR" = "掃描 QR Code";
