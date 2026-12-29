@@ -14,6 +14,9 @@ struct LinkerCheckView: View {
         _running = State(initialValue: running)
     }
 
+    /// Off, there is nothing to compare.
+    private var on: Bool { model.status?.running == true }
+
     var body: some View {
         Form {
             if let result, !running {
@@ -36,12 +39,13 @@ struct LinkerCheckView: View {
                     .accessibilityElement(children: .combine)
                 } else {
                     Button(Words.ui(result == nil ? "phone.check.start" : "net.again"), action: check)
+                        .disabled(!on)
                 }
             } footer: {
-                if problem.isEmpty {
-                    Text(Words.ui("phone.check.hint"))
-                } else {
+                if !problem.isEmpty {
                     Text(problem).foregroundStyle(Palette.warn)
+                } else {
+                    Text(Words.ui(on ? "phone.check.hint" : "phone.check.off"))
                 }
             }
             .panelRows()
@@ -61,9 +65,9 @@ struct LinkerCheckView: View {
 
     private func answer(_ r: LinkerCheck) -> some View {
         VStack(alignment: .leading, spacing: Space.s) {
-            Text(Words.ui(r.words.says)).font(.lkHeadline).foregroundStyle(Palette.fg)
+            Text(r.words.says).font(.lkHeadline).foregroundStyle(Palette.fg)
             if let next = r.words.next {
-                Text(Words.ui(next)).font(.lkBody).foregroundStyle(Palette.muted)
+                Text(next).font(.lkBody).foregroundStyle(Palette.muted)
             }
             if r.verdict == "line" {
                 // Lines has the speed test too.
@@ -98,7 +102,7 @@ struct LinkerCheckView: View {
         Task {
             do {
                 result = try await Task.detached {
-                    try LinkerClient.shared().post("/v1/linkercheck", Empty(), as: LinkerCheck.self)
+                    try LinkerClient.shared().post("/v1/diagnostics/speedcheck", Empty(), as: LinkerCheck.self)
                 }.value
             } catch {
                 result = nil

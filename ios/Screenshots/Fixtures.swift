@@ -7,11 +7,11 @@ enum Fixtures {
     /// The answer of "Is Linker slowing me down?".
     static func check(_ verdict: String) -> LinkerCheck {
         LinkerCheck(
-            verdict: verdict, node: lines[0],
-            direct: .init(samples: 10, lost: verdict == "network" ? 4 : 0, avgMs: verdict == "network" ? 420 : 14, jitterMs: verdict == "network" ? 180 : 2),
-            line: .init(samples: 6, lost: verdict == "line" ? 3 : 0, avgMs: verdict == "line" ? 1640 : 78, jitterMs: verdict == "line" ? 410 : 5),
-            addedMs: verdict == "linker" ? 380 : 3, dnsMs: verdict == "linker" ? 900 : 24, dnsFailed: false,
-            memory: .init(used: (verdict == "linker" ? 47 : 31) << 20, limit: 50 << 20))
+            verdict: verdict,
+            targets: [.init(outbound: "DIRECT", bypass: .init(connectMs: verdict == "network" ? 420 : 14), addedMs: verdict == "linker" ? 380 : 3)],
+            dns: .init(linker: .init(ms: verdict == "linker" ? 900 : 24)),
+            line: .init(name: lines[0], probes: 10, ok: verdict == "line" ? 6 : 10, medianMs: verdict == "line" ? 1640 : 78),
+            memory: .init(goTotal: (verdict == "linker" ? 43 : 31) << 20, limitBytes: 45 << 20))
     }
 
     static func decode<T: Decodable>(_ json: String, as type: T.Type = T.self) -> T {

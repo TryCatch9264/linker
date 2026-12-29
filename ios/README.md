@@ -53,7 +53,7 @@ Settings > About > Share a problem report hands the diagnostics zip (`GET /v1/di
 
 ## Is Linker slowing me down?
 
-Settings > Is Linker slowing me down? asks Linker to measure (`POST /v1/linkercheck`, about ten seconds) and says whether it is Linker, the line or the phone's own network, with the numbers. The tunnel does the measuring: the app's own connections go through the VPN, so only the tunnel can compare with and without Linker. `LinkerCheck.swift` words the answer, `LinkerCheckView.swift` is the page.
+Settings > Is Linker slowing me down? asks Linker to measure (`POST /v1/diagnostics/speedcheck`, about ten seconds) and says whether it is Linker, the line or the phone's own network, with the numbers. The tunnel does the measuring: the app's own connections go through the VPN, so only the tunnel can compare with and without Linker. `LinkerCheck.swift` words the answer, `LinkerCheckView.swift` is the page.
 
 ## Updating subscriptions in the background
 
