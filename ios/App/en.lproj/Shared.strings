@@ -649,6 +649,8 @@
 "phone.sitesOnline" = "Sites online";
 "phone.source" = "Source code (GPL-3.0)";
 "phone.subBack" = "{name} is back, and its lines download again";
+"phone.subNotes" = "Tell me about problems";
+"phone.subNotes.hint" = "Linker also updates subscriptions while it is closed, and notifies you when a plan runs low or is about to end, or updates keep failing.";
 "phone.subTrouble" = "{n, plural, one {# subscription needs} other {# subscriptions need}} a look";
 "phone.subUndoFailed" = "The subscription could not be added back now: its address may not be answering.";
 "phone.subdel.lines" = "Its {n, plural, one {line goes} other {# lines go}} with it, and it leaves your policy groups. You can undo it right after.";

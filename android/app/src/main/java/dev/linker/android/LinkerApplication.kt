@@ -66,6 +66,7 @@ class LinkerApplication : Application() {
         getSystemService(NotificationManager::class.java).createNotificationChannel(
             NotificationChannel(CHANNEL_ALERTS, getString(R.string.channel_alerts), NotificationManager.IMPORTANCE_DEFAULT),
         )
+        runCatching { SubscriptionJob.schedule(this) }.onFailure { Log.w(TAG, "background updates: ${it.message}") }
     }
 
     companion object {

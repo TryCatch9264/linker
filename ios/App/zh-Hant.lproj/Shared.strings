@@ -649,6 +649,8 @@
 "phone.sitesOnline" = "正在造訪的網站";
 "phone.source" = "原始碼（GPL-3.0）";
 "phone.subBack" = "已加回訂閱 {name}，它的線路會重新下載";
+"phone.subNotes" = "有問題時通知我";
+"phone.subNotes.hint" = "Linker 關閉時也會更新訂閱；流量快用完、快到期或一直更新失敗時會通知你。";
 "phone.subTrouble" = "{n} 個訂閱需要查看";
 "phone.subUndoFailed" = "現在沒能加回這個訂閱：它的地址可能沒有回應。";
 "phone.subdel.lines" = "它的 {n} 條線路會一起刪除，策略組裡也不再有它。刪除後可以馬上復原。";
