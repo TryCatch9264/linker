@@ -141,7 +141,7 @@ The Sites tab is the desktop's Sites page: where kinds of sites (AI tools, Googl
 
 ## Tabs
 
-Home, Lines, Sites and Settings: the desktop's main pages ([docs/design/ui-standard.md](../docs/design/ui-standard.md) §5.2). Requests, Subscriptions, Policy groups, Rules and Modules are Advanced on the desktop, so they are rows in Settings > Advanced. Failed actions show as toasts (red title and the next step), not system alerts.
+Home, Lines, Sites and Settings: the desktop's main pages ([docs/design/ui-standard.md](../docs/design/ui-standard.md) §5.2). Subscriptions is the first row in Settings. Requests, Policy groups, Rules and Modules are Advanced on the desktop, so they are rows in Settings > Advanced. Failed actions show as toasts (red title and the next step), not system alerts.
 
 ## Data usage
 
