@@ -196,8 +196,8 @@ fun SettingsScreen(
             NavRow(stringResource(R.string.ag_title), icon = R.drawable.lc_sparkles) { page = "assistant" }
         }
 
-        // Advanced, as on the desktop: Requests, the rules (read only) and
-        // the modules with their switches (both edited on a computer).
+        // Advanced, as on the desktop: Requests, the rules, and the modules
+        // with their switches (added and removed on a computer).
         Section(stringResource(R.string.nav_advanced)) {
             NavRow(stringResource(R.string.stats_title), icon = R.drawable.lc_bar_chart) { page = "usage" }
             RowDivider(50.dp)
