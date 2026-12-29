@@ -3,6 +3,7 @@ package dev.linker.android.ui
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,8 +15,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -31,6 +35,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -42,6 +47,11 @@ import dev.linker.android.AppState
 import dev.linker.android.R
 import dev.linker.android.Request
 import dev.linker.android.RequestApp
+import dev.linker.android.RouteDuration
+import dev.linker.android.SiteRoute
+import dev.linker.android.TempRoute
+import dev.linker.android.timeLeft
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.time.Duration
@@ -106,6 +116,8 @@ fun RequestsScreen(state: AppState, labels: AppLabels, onBack: (() -> Unit)? = n
     var attempt by remember { mutableStateOf(0) }
     var refreshing by remember { mutableStateOf(false) }
     var open by remember { mutableStateOf<Request?>(null) }
+    // The request whose site is being sent another way.
+    var routing by remember { mutableStateOf<Request?>(null) }
     val running = state.status?.running == true
 
     // Another app's rows, or the whole list's, are not this one's.
@@ -222,12 +234,13 @@ fun RequestsScreen(state: AppState, labels: AppLabels, onBack: (() -> Unit)? = n
 
     open?.let { r ->
         ModalBottomSheet(onDismissRequest = { open = null }, containerColor = c.panel, tonalElevation = 0.dp) {
-            RequestDetails(r, labels) {
+            RequestDetails(r, labels, onRoute = { routing = r; open = null }) {
                 scope.launch { state.act { closeConnection(r.id) } }
                 open = null
             }
         }
     }
+    routing?.let { r -> SiteRouteSheet(state, r, scope) { routing = null } }
 }
 
 @Composable
@@ -331,9 +344,10 @@ private fun RequestRow(r: Request, labels: AppLabels, onClick: () -> Unit) {
 }
 
 @Composable
-private fun RequestDetails(r: Request, labels: AppLabels, onClose: () -> Unit) {
+internal fun RequestDetails(r: Request, labels: AppLabels, onRoute: () -> Unit, onClose: () -> Unit) {
     val tones = LocalTones.current
-    Column(Modifier.padding(horizontal = 24.dp).padding(bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    // The sheet can be taller than a small phone.
+    Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 24.dp).padding(bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Text(stringResource(R.string.req_details), style = MaterialTheme.typography.titleLarge)
         Detail(stringResource(R.string.req_target), listOfNotNull(r.target, r.destIp?.takeIf { it != r.host }).joinToString("\n"))
         Detail(stringResource(R.string.req_app), appName(r, labels))
@@ -344,7 +358,120 @@ private fun RequestDetails(r: Request, labels: AppLabels, onClose: () -> Unit) {
             Detail(stringResource(R.string.req_started), stringResource(if (r.active) R.string.req_open_for else R.string.req_closed_after, shortDuration(it)))
         }
         reasonText(r.errorCode)?.let { Detail(stringResource(R.string.req_error), stringResource(it), tones.bad) }
+        // An address has no site to route.
+        if (r.site != null) GhostButton(stringResource(R.string.req_route_site), onRoute, Modifier.fillMaxWidth(), icon = R.drawable.lc_globe)
         if (r.active) GhostButton(stringResource(R.string.req_close), onClose, Modifier.fillMaxWidth(), tone = tones.bad, icon = R.drawable.lc_x)
+    }
+}
+
+/** Where a request's site goes from now on, for good or for a while; scope is the page's, which outlives the sheet. */
+@Composable
+private fun SiteRouteSheet(state: AppState, r: Request, scope: CoroutineScope, onDismiss: () -> Unit) {
+    val site = r.site ?: return
+    val context = LocalContext.current
+    val haptic = rememberHaptic()
+    val options = routeOptions(state)
+    var now by remember(site) { mutableStateOf<SiteRoute?>(null) }
+    var lasting by rememberSaveable(site) { mutableStateOf(RouteDuration.Always) }
+    LaunchedEffect(site) {
+        while (true) {
+            state.siteRoute(site)?.let { now = it }
+            delay(5000)
+        }
+    }
+    val words = listOf("off", "proxy", "auto", "direct", "reject").associateWith { options.text(it) }
+    RouteSheet(
+        site,
+        stringResource(R.string.route_goes),
+        { SiteTile(site) },
+        now?.route ?: "",
+        options,
+        onDismiss,
+        site = true,
+        top = {
+            SiteRouteTop(
+                now?.temporary, state.status?.mode, r.byApp, lasting, { lasting = it }, enabled = !state.busy,
+                onExtend = { t -> scope.launch { state.act { extendTemporary(t) }; state.siteRoute(site)?.let { now = it } } },
+                onEnd = { t -> scope.launch { state.act { endTemporary(t.id) }; state.siteRoute(site)?.let { now = it } } },
+            )
+        },
+    ) { via, place ->
+        // Default is the way back to the rules: there is no "for a while" to it.
+        val time = if (via == "off") RouteDuration.Always else lasting
+        haptic()
+        onDismiss()
+        scope.launch {
+            if (state.run { routeSite(site, via, time) } != null) {
+                Toasts.ok(context.getString(R.string.sites_set, site, place ?: words[via] ?: via))
+            }
+        }
+    }
+}
+
+@Composable
+internal fun SiteTile(site: String) {
+    Box(Modifier.size(32.dp).clip(RoundedCornerShape(8.dp)).background(linkerColors.wash(0.06f)), contentAlignment = Alignment.Center) {
+        Text(site.take(1).uppercase(), style = MaterialTheme.typography.titleSmall, color = linkerColors.muted)
+    }
+}
+
+/** Above a site's choices: the temporary one in force, how long the next lasts, and what goes before it. */
+@Composable
+internal fun SiteRouteTop(
+    temporary: TempRoute?,
+    mode: String?,
+    byApp: Boolean,
+    lasting: RouteDuration,
+    onLasting: (RouteDuration) -> Unit,
+    enabled: Boolean,
+    onExtend: (TempRoute) -> Unit,
+    onEnd: (TempRoute) -> Unit,
+) {
+    val c = linkerColors
+    Column(Modifier.padding(horizontal = 20.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        temporary?.let { t ->
+            val via = when (t.via) {
+                "DIRECT" -> stringResource(R.string.req_via_direct)
+                "REJECT" -> stringResource(R.string.sites_r_reject)
+                else -> t.via
+            }
+            val left = timeLeft(t.expires).let {
+                when {
+                    it.days > 0 -> stringResource(R.string.temp_days, it.days.toString(), it.hours.toString())
+                    it.hours > 0 -> stringResource(R.string.temp_hours, it.hours.toString(), it.minutes.toString())
+                    else -> stringResource(R.string.temp_minutes, it.minutes.toString())
+                }
+            }
+            Column(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(c.wash(0.05f)).padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text("$via · ${stringResource(R.string.temp_left, left)}", style = MaterialTheme.typography.bodyMedium)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    GhostButton(stringResource(R.string.temp_extend), { onExtend(t) }, enabled = enabled)
+                    GhostButton(stringResource(R.string.temp_remove), { onEnd(t) }, enabled = enabled)
+                }
+            }
+        }
+        Row(Modifier.horizontalScroll(rememberScrollState()).selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            for (d in RouteDuration.choices()) {
+                val label = when (d) {
+                    RouteDuration.Always -> R.string.dur_always
+                    RouteDuration.Hour -> R.string.dur_1h
+                    RouteDuration.FourHours -> R.string.dur_4h
+                    RouteDuration.Tonight -> R.string.dur_tonight
+                }
+                FilterPill(stringResource(label), d == lasting, { onLasting(d) })
+            }
+        }
+        val hint = when {
+            mode == "global" -> R.string.sites_mode_global
+            mode == "direct" -> R.string.sites_mode_direct
+            byApp && lasting == RouteDuration.Always -> R.string.req_app_first
+            lasting != RouteDuration.Always -> R.string.dur_temp_hint
+            else -> null
+        }
+        hint?.let { Text(stringResource(it), style = MaterialTheme.typography.bodySmall, color = c.muted) }
     }
 }
 

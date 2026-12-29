@@ -142,6 +142,9 @@ class AppState(
     /** Apps seen online with their route choice ([] while they cannot be read). */
     suspend fun apps(): List<SeenApp> = runCatching { api().apps() }.getOrDefault(emptyList())
 
+    /** How a site goes now, or null while it cannot be read. */
+    suspend fun siteRoute(site: String): SiteRoute? = runCatching { api().siteRoute(site) }.getOrNull()
+
     /** One API call for the AI assistant's screen; it throws ApiException. */
     suspend fun assistantCall(method: String, path: String, body: org.json.JSONObject? = null): org.json.JSONObject =
         api().raw(method, path, body)

@@ -54,4 +54,6 @@
     <string name="scan_open_settings">開啟設定</string>
     <string name="scan_no_camera">這支手機沒有可用的相機。</string>
     <string name="scan_not_linker">這個 QR Code 裡沒有訂閱網址或線路。</string>
+    <!-- Requests: routing a site while its app is routed on its own. -->
+    <string name="req_app_first">這個應用程式在「應用程式」頁有自己的設定，會優先生效；臨時的選擇比兩者都優先。</string>
 </resources>

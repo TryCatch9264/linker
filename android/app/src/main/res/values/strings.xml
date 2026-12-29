@@ -61,4 +61,6 @@
     <string name="scan_open_settings">Open settings</string>
     <string name="scan_no_camera">This phone has no camera Linker can use.</string>
     <string name="scan_not_linker">This QR code holds no subscription address or line.</string>
+    <!-- Requests: routing a site while its app is routed on its own. -->
+    <string name="req_app_first">This app has a choice of its own (Apps page), and it goes first. A choice for a while goes before both.</string>
 </resources>
