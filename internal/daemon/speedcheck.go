@@ -51,6 +51,9 @@ const (
 	speedDNSBadMS   = 1500 // a fresh lookup on the network's DNS
 	speedFakeBadMS  = 200  // an answer from Linker's own DNS
 	speedGCBad      = 0.25 // the collector's share of the core's CPU
+	// speedMemoryFresh: a sample older than this (seconds; samples come
+	// every 10) is not the memory now.
+	speedMemoryFresh = 30
 )
 
 // speedSites are the sites near the person (by the countries the profile
@@ -177,12 +180,16 @@ func (s *Service) speedCheck(ctx context.Context) (api.SpeedCheck, error) {
 		wg.Wait()
 	}
 
-	// The core's memory now: not what a tunnel that no longer answers
-	// saved (Saved), nor anything while Linker is off.
-	if smp := s.Samples(); f.running && !smp.Saved && len(smp.Samples) > 0 {
+	// The core's latest memory, with its age. Only a fresh one from a
+	// running core that answered is judged: the file a tunnel saved before
+	// it went may be an hour old.
+	if smp := s.Samples(); len(smp.Samples) > 0 {
 		n := len(smp.Samples)
 		last := smp.Samples[n-1]
-		sc.Memory = &api.SpeedCheckMemory{Used: last.Used, Limit: smp.LimitBytes, NearLimit: last.NearLimit, GCCPU: last.GCCPU}
+		age := max(0, int(time.Since(last.At).Seconds()))
+		sc.Memory = &api.SpeedCheckMemory{Used: last.Used, Limit: smp.LimitBytes, NearLimit: last.NearLimit, GCCPU: last.GCCPU,
+			At: last.At, AgeSeconds: age, Saved: smp.Saved,
+			Stale: smp.Saved || !f.running || age > speedMemoryFresh}
 		sc.SamplesMinutes = int(last.At.Sub(smp.Samples[0].At).Minutes())
 	}
 	if f.running && pc != nil {
@@ -193,7 +200,10 @@ func (s *Service) speedCheck(ctx context.Context) (api.SpeedCheck, error) {
 			f.pastOK++
 		}
 	}
-	f.direct, f.line, f.added, f.dnsMS, f.dnsFailed, f.mem, f.node = sc.Direct, sc.Line, sc.AddedMS, sc.DNSMS, sc.DNSFailed, sc.Memory, node
+	f.direct, f.line, f.added, f.dnsMS, f.dnsFailed, f.node = sc.Direct, sc.Line, sc.AddedMS, sc.DNSMS, sc.DNSFailed, node
+	if sc.Memory != nil && !sc.Memory.Stale {
+		f.mem = sc.Memory
+	}
 	if sc.LinkerDNSFake {
 		f.linkerDNS = sc.LinkerDNSMS // only a fake IP answer is Linker's alone
 	}
@@ -430,8 +440,8 @@ type speedFacts struct {
 }
 
 // speedVerdict says which part is slow, the first that applies of:
-// offline, network.slow, off, unknown, linker.fails, the DNS (Linker's own
-// direct server, else the network's), line, linker; else ok.
+// offline, network.slow, off, unknown, linker.dns_direct, linker.fails,
+// network.dns, line, linker; else ok.
 func speedVerdict(f speedFacts) (verdict, code string, args map[string]string, reason string) {
 	d := f.direct
 	a := func(kv ...any) map[string]string {
@@ -451,15 +461,17 @@ func speedVerdict(f speedFacts) (verdict, code string, args map[string]string, r
 		return "off", "off", a("avg_ms", d.AvgMS), fmt.Sprintf("Linker is off; the network answers in %d ms.", d.AvgMS)
 	case f.unknown != "":
 		return "unknown", "unknown", a("error", f.unknown), "Linker could not measure: " + f.unknown + "."
-	case f.throughFails > 0 && f.throughFails*2 >= f.directSites:
-		// Before DNS: the sites resolve and answer past Linker, so
-		// whatever the DNS does, it is Linker that fails them.
-		return "linker", "linker.fails", a("failed", f.throughFails, "sites", f.directSites),
-			fmt.Sprintf("Sites that answer past Linker fail through it (%d of %d).", f.throughFails, f.directSites)
+	// A direct DNS server set in Linker that fails is Linker's setting,
+	// whatever else fails with it.
 	case f.dnsFailed && f.ownDNS:
 		return "linker", "linker.dns_direct", nil, "The DNS server set in Linker for direct sites did not answer a fresh lookup; without Linker the network's own DNS is used."
 	case f.dnsMS != nil && *f.dnsMS > speedDNSBadMS && f.ownDNS:
 		return "linker", "linker.dns_direct", a("ms", *f.dnsMS), fmt.Sprintf("The DNS server set in Linker for direct sites is slow: a fresh lookup took %d ms.", *f.dnsMS)
+	case f.throughFails > 0 && f.throughFails*2 >= f.directSites:
+		// Before the network's DNS: the sites resolve and answer past
+		// Linker, so whatever the DNS does, it is Linker that fails them.
+		return "linker", "linker.fails", a("failed", f.throughFails, "sites", f.directSites),
+			fmt.Sprintf("Sites that answer past Linker fail through it (%d of %d).", f.throughFails, f.directSites)
 	case f.dnsFailed:
 		return "network", "network.dns", nil, "The network's DNS did not answer a fresh lookup."
 	case f.dnsMS != nil && *f.dnsMS > speedDNSBadMS:

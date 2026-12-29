@@ -40,7 +40,14 @@ func humanSpeedCheck(w io.Writer, v any) {
 		if m.Limit > 0 {
 			fmt.Fprintf(w, " of %d MB", m.Limit>>20)
 		}
-		fmt.Fprintf(w, ", collector %d%% of CPU\n", int(m.GCCPU*100+0.5))
+		fmt.Fprintf(w, ", collector %d%% of CPU", int(m.GCCPU*100+0.5))
+		switch {
+		case m.Saved:
+			fmt.Fprintf(w, " (saved by the VPN %ds ago; not judged)", m.AgeSeconds)
+		case m.Stale:
+			fmt.Fprintf(w, " (%ds old; not judged)", m.AgeSeconds)
+		}
+		fmt.Fprintln(w)
 	}
 	for _, t := range sc.Targets {
 		fmt.Fprintf(w, "  %-20s past %s, through %s (%s)\n", t.Host, timing(t.Direct), timing(t.Through), t.Outbound)

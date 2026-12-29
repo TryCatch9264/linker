@@ -136,22 +136,44 @@ func TestSpeedCheck(t *testing.T) {
 	if sc, _ := s.SpeedCheck(context.Background()); sc.Verdict != "unknown" || sc.Direct.AvgMS != 25 || sc.Line == nil || sc.Through != nil {
 		t.Fatalf("too old: %+v", sc)
 	}
-	// Linker off: the network only, from this process, and not the memory
-	// a tunnel saved before it ended (near the limit then).
+	// Linker off: the network only, from this process. The memory a tunnel
+	// saved before it ended (near the limit then, 20 minutes ago) is
+	// reported with its age, as saved and stale.
 	file := filepath.Join(t.TempDir(), "perf-samples.json")
-	saved, _ := json.Marshal(core.PerfSamples{IntervalSeconds: 10, LimitBytes: 45 << 20, Samples: []core.PerfSample{{At: time.Now().UTC(), Used: 44 << 20, NearLimit: true}}})
+	savedAt := time.Now().Add(-20 * time.Minute).UTC().Truncate(time.Second)
+	saved, _ := json.Marshal(core.PerfSamples{IntervalSeconds: 10, LimitBytes: 45 << 20, Samples: []core.PerfSample{{At: savedAt, Used: 44 << 20, NearLimit: true}}})
 	if err := os.WriteFile(file, saved, 0o600); err != nil {
 		t.Fatal(err)
 	}
 	s = speedService(t, &pathCore{}, file)
 	*s.core.(*pathCore).on = false
-	if sc, _ := s.SpeedCheck(context.Background()); sc.Verdict != "off" || sc.Direct.AvgMS != 25 || sc.Line != nil || sc.Node != "" || sc.Memory != nil {
-		t.Fatalf("off: %+v", sc)
+	if sc, _ := s.SpeedCheck(context.Background()); sc.Verdict != "off" || sc.Direct.AvgMS != 25 || sc.Line != nil || sc.Node != "" ||
+		sc.Memory == nil || !sc.Memory.Saved || !sc.Memory.Stale || sc.Memory.AgeSeconds < 1190 || !sc.Memory.At.Equal(savedAt) {
+		t.Fatalf("off: %+v %+v", sc, sc.Memory)
 	}
-	// Nor while it runs but does not answer for its samples.
+	// Running, but its process does not answer for its samples: the saved
+	// near-limit sample gives no linker.memory.
 	s = speedService(t, &pathCore{added: 10, lineMS: 120}, file)
-	if sc, _ := s.SpeedCheck(context.Background()); sc.Verdict != "ok" || sc.Memory != nil {
-		t.Fatalf("saved memory judged: %+v", sc)
+	if sc, _ := s.SpeedCheck(context.Background()); sc.Verdict != "ok" || sc.Memory == nil || !sc.Memory.Saved || !sc.Memory.Stale {
+		t.Fatalf("saved memory judged: %+v %+v", sc, sc.Memory)
+	}
+	// From the running core: a fresh near-limit sample is judged, one that
+	// is minutes old (the recorder stopped) is not.
+	for _, tc := range []struct {
+		age  time.Duration
+		code string
+	}{{5 * time.Second, "linker.memory"}, {3 * time.Minute, "ok"}} {
+		pc := &perfPathCore{pathCore: &pathCore{added: 10, lineMS: 120}, at: time.Now().Add(-tc.age)}
+		on := true
+		pc.fakeCore = fakeCore{on: &on}
+		s, err := New(Config{Home: t.TempDir(), Core: pc, SystemProxy: nopProxy{}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		sc, _ := s.SpeedCheck(context.Background())
+		if sc.ReasonCode != tc.code || sc.Memory == nil || sc.Memory.Saved || sc.Memory.Stale != (tc.age > time.Minute) {
+			t.Fatalf("%s old: %+v %+v", tc.age, sc, sc.Memory)
+		}
 	}
 
 	// Linker's DNS is judged only when it answers from its fake IPs: a
@@ -210,6 +232,9 @@ func TestSpeedVerdict(t *testing.T) {
 		// Sites answer past Linker but fail through it: Linker, not the DNS.
 		{speedFacts{running: true, direct: good, throughFails: 4, directSites: 4, pastOK: 4, dnsFailed: true}, "linker.fails"},
 		{speedFacts{running: true, direct: good, throughFails: 4, directSites: 4, pastOK: 4, dnsFailed: true, line: &api.Probe{Samples: 10, Lost: 10}}, "linker.fails"},
+		// The coordinator's case: the DNS server set in Linker fails, the
+		// sites answer past Linker and fail through it: Linker's DNS setting.
+		{speedFacts{running: true, direct: good, throughFails: 4, directSites: 4, pastOK: 4, dnsFailed: true, ownDNS: true}, "linker.dns_direct"},
 		// A direct DNS server set in Linker that fails is Linker's setting.
 		{speedFacts{running: true, direct: good, dnsFailed: true, ownDNS: true}, "linker.dns_direct"},
 		{speedFacts{running: true, direct: good, dnsMS: ms(3000), ownDNS: true}, "linker.dns_direct"},
@@ -248,4 +273,15 @@ func TestOwnDirectDNS(t *testing.T) {
 			t.Errorf("%v: %v", tc.in, got)
 		}
 	}
+}
+
+// perfPathCore is a pathCore whose process answers for its samples: one,
+// near the memory limit, taken at at.
+type perfPathCore struct {
+	*pathCore
+	at time.Time
+}
+
+func (c *perfPathCore) PerfSamples() (core.PerfSamples, error) {
+	return core.PerfSamples{IntervalSeconds: 10, LimitBytes: 45 << 20, Samples: []core.PerfSample{{At: c.at, Used: 44 << 20, NearLimit: true}}}, nil
 }

@@ -221,7 +221,7 @@ type SpeedCheck struct {
 	// answers), off (Linker is not running: only the network was
 	// measured) or unknown (the core could not measure; Reason says why).
 	// When several apply: offline, network.slow, off, unknown,
-	// linker.fails, the DNS (linker.dns_direct, network.dns), line, linker.
+	// linker.dns_direct, linker.fails, network.dns, line, linker.
 	Verdict string `json:"verdict"`
 	// Reason says why in English; ReasonCode and ReasonArgs say it for
 	// the apps' own words: ok, offline, off, unknown, network.slow,
@@ -259,8 +259,10 @@ type SpeedCheck struct {
 	LinkerDNSFake bool `json:"linker_dns_fake,omitempty"`
 	// Line is the line in use, 10 tests (absent without one).
 	Line *Probe `json:"line,omitempty"`
-	// Memory is the core's latest sample; absent when Linker is off or its
-	// process does not answer (a saved sample is not the memory now).
+	// Memory is the core's latest sample (absent with none). AgeSeconds
+	// says how old it is; Stale marks one that is not the memory now (from
+	// the file a tunnel that no longer answers saved, or older than a few
+	// intervals), which the verdict never uses.
 	Memory *SpeedCheckMemory `json:"memory,omitempty"`
 	// SamplesMinutes is how far back GET /v1/diagnostics/samples goes.
 	SamplesMinutes int `json:"samples_minutes"`
@@ -274,6 +276,13 @@ type SpeedCheckMemory struct {
 	Limit     uint64  `json:"limit,omitempty"` // the Go memory limit (iOS: 45 MiB)
 	NearLimit bool    `json:"near_limit"`
 	GCCPU     float64 `json:"gc_cpu"`
+	// At is when the sample was taken; AgeSeconds how long before the check.
+	At         time.Time `json:"at"`
+	AgeSeconds int       `json:"age_seconds"`
+	// Saved: from the samples file, the core's process did not answer.
+	// Stale: Saved, Linker off, or older than 30 seconds: not judged.
+	Saved bool `json:"saved,omitempty"`
+	Stale bool `json:"stale,omitempty"`
 }
 
 // SpeedTarget is one site of a speed check: its connections past Linker
