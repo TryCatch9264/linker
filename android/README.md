@@ -20,6 +20,12 @@ cd android && ./gradlew assembleDebug   # app/build/outputs/apk/debug/app-debug.
 `make android-aar` builds arm64 (phones) and x86_64 (emulators). Set
 `ANDROID_TARGETS=android/arm64` to build only for phones, which is faster.
 
+A debug build has Linker's application id and another signature, so it does
+not install over a released Linker. To try a change beside it, build with
+`./gradlew assembleDebug -PlinkerTest`: the APK is another app, "Linker Test"
+(`dev.linker.android.test`), with its own profile. Android runs one VPN at a
+time, so turning one on turns the other off.
+
 Builds declare `QUERY_ALL_PACKAGES`, so the per-app picker's "Show system
 apps" lists every installed app. Google Play restricts that permission: a
 Play build adds `-PlinkerPlay` (`./gradlew assembleRelease -PlinkerPlay`),

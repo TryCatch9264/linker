@@ -1053,7 +1053,7 @@ func init() {
 		{
 			Noun: "diag", Verb: "speed",
 			Summary:  "is it Linker? times the network past Linker and the same sites through it, Linker's DNS, the line in use and Linker's memory (about 10 s), and says which part is slow",
-			Examples: []string{"linker diag speed", "linker diag speed --json"},
+			Examples: []string{"linker diag speed", "linker --json diag speed"},
 			Run: func(ctx context.Context, e *Env) (any, error) {
 				return do[api.SpeedCheck](ctx, e, http.MethodPost, "/v1/diagnostics/speedcheck", struct{}{})
 			},
@@ -1062,7 +1062,7 @@ func init() {
 		{
 			Noun: "diag", Verb: "samples",
 			Summary:  "the last hour of the core process's memory, garbage collector, connections, DNS answer time and traffic, every 10 s (on a phone, the VPN's); no site or address",
-			Examples: []string{"linker diag samples", "linker diag samples --json"},
+			Examples: []string{"linker diag samples", "linker --json diag samples"},
 			Run:      get[api.DiagSamples]("/v1/diagnostics/samples"),
 			Human:    humanSamples,
 		},
