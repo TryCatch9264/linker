@@ -140,6 +140,14 @@ enum Fixtures {
      "final": {"route": "proxy"}}
     """)
 
+    /// github.com goes direct for another 45 minutes.
+    static var temporary: [TempRuleInfo] {
+        let ends = ISO8601DateFormatter().string(from: Date().addingTimeInterval(45 * 60 + 5))
+        return decode("""
+        [{"id": "t1", "subject": "site:github.com", "via": "DIRECT", "expires": "\(ends)"}]
+        """)
+    }
+
     static let rules: [RuleInfo] = decode("""
     [{"type": "DOMAIN-SUFFIX", "value": "openai.com", "policy": "🇯🇵 Tokyo 01", "line": "DOMAIN-SUFFIX,openai.com", "source": "site"},
      {"type": "GEOSITE", "value": "category-ai-!cn", "policy": "Auto", "line": "GEOSITE,category-ai-!cn", "source": "category"},

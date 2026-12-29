@@ -139,6 +139,10 @@ The Lines tab follows the desktop's Lines page (v0.3.9): Auto and nested groups 
 
 The Sites tab is the desktop's Sites page: where kinds of sites (AI tools, Google, streaming, social, Telegram, GitHub, Microsoft, Apple, games, ads, mainland China), your own sites, subscribed rule lists and everything else go. Each row has a menu with the desktop's choices: Default, Home choice, Fastest, Direct, a country, a line, Block. iOS does not tell a Packet Tunnel which app made a connection, so per-app choices are not possible on iPhone; this page is how to route by service. It uses the desktop's API (`GET /v1/sites`, `POST /v1/sites/route`, `/v1/rulelists`); temporary routes are set on a computer.
 
+## Requests
+
+Settings > Advanced > Requests lists open and recent connections, by request or by site. A request's details also say where its site goes from now on, with the Sites tab's menu: for good (a site rule, `POST /v1/sites/route`) or for 1 hour, 4 hours or until tonight (a temporary rule, which ends by itself, shows the time left, and can be extended or ended there). An address without a name has no site to route.
+
 ## Tabs
 
 Home, Lines, Sites and Settings: the desktop's main pages ([docs/design/ui-standard.md](../docs/design/ui-standard.md) §5.2). Subscriptions is the first row in Settings. Requests, Policy groups, Rules and Modules are Advanced on the desktop, so they are rows in Settings > Advanced. Failed actions show as toasts (red title and the next step), not system alerts.

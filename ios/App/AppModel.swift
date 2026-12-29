@@ -39,6 +39,8 @@ final class AppModel: ObservableObject {
     @Published private(set) var modules: [ModuleInfo]?
     /// Routing by site and service (Sites & services).
     @Published private(set) var sites: SitesInfo?
+    /// The rules that end by themselves, for a request's details.
+    @Published private(set) var temporary: [TempRuleInfo] = []
     /// Data usage: per day and month, and the series of the chosen range.
     @Published private(set) var usage: UsageInfo?
     @Published private(set) var usageSeries: UsageSeries?
@@ -540,6 +542,57 @@ final class AppModel: ObservableObject {
         }
     }
 
+    func loadTemporary() {
+        load("temporary", "/v1/temporary", as: TempRuleList.self) { model, list in model.temporary = list.rules }
+    }
+
+    /// Sends one site another way, from a request's details: for good, or
+    /// for a while. A choice for good also ends a temporary one, which
+    /// would go before it.
+    func routeRequestSite(_ site: String, via: String, lasting duration: RouteDuration) {
+        let limits = duration.limits()
+        let notice = Words.ui("sites.set", ["what": site, "how": routeLabel(via)])
+        perform { client in
+            try client.post("/v1/sites/route", SiteRouteRequest(domain: site, via: via, for: limits.for, until: limits.until))
+            if duration == .always {
+                let old = try client.get("/v1/temporary", as: TempRuleList.self).rules
+                for r in old where r.subject == "site:\(site)" {
+                    try client.post("/v1/temporary/remove", TempChange(id: r.id))
+                }
+            }
+            return try Self.routesRead(client, notice: notice)
+        }
+    }
+
+    /// Ends a temporary rule now.
+    func endTemporary(_ rule: TempRuleInfo) {
+        perform { client in
+            let ch = try client.post("/v1/temporary/remove", TempChange(id: rule.id))
+            return try Self.routesRead(client, notice: ch.text)
+        }
+    }
+
+    /// Lets a temporary rule last an hour longer.
+    func extendTemporary(_ rule: TempRuleInfo) {
+        guard let ends = rule.ends else { return }
+        let until = ISO8601DateFormatter().string(from: ends.addingTimeInterval(3600))
+        perform { client in
+            try client.post("/v1/temporary/extend", TempChange(id: rule.id, until: until))
+            return try Self.routesRead(client, notice: nil)
+        }
+    }
+
+    /// The sites and temporary rules as they are after a change.
+    nonisolated private static func routesRead(_ client: LinkerClient, notice: String?) throws -> Apply {
+        let s = try client.get("/v1/sites", as: SitesInfo.self)
+        let t = try client.get("/v1/temporary", as: TempRuleList.self).rules
+        return { model in
+            model.sites = s
+            model.temporary = t
+            if let notice { model.notice = notice }
+        }
+    }
+
     /// Subscribes to a rule list (Surge, Clash or sing-box); it goes
     /// through the Home choice until routed otherwise, as on the desktop.
     func addRuleList(_ url: String, done: @escaping @MainActor () -> Void) {
@@ -753,7 +806,7 @@ extension AppModel {
     /// do nothing and the fixture stays.
     func useFixture(status: Status?, traffic: Traffic? = nil, delays: [String: Delay] = [:], regions: [String: RegionInfo] = [:],
                     nodes: [String: NodeBrief] = [:], subscriptions: [SubscriptionInfo]? = nil, requests: [RequestEntry] = [],
-                    sites: SitesInfo? = nil, rules: [RuleInfo]? = nil, modules: [ModuleInfo]? = nil,
+                    sites: SitesInfo? = nil, temporary: [TempRuleInfo] = [], rules: [RuleInfo]? = nil, modules: [ModuleInfo]? = nil,
                     usage: UsageInfo? = nil, usageSeries: UsageSeries? = nil, tab: AppTab = .home, testing: Set<String> = [],
                     defaults: UserDefaults? = nil) {
         self.defaults = defaults
@@ -768,6 +821,7 @@ extension AppModel {
         self.overrides = []
         self.requests = requests
         self.sites = sites
+        self.temporary = temporary
         self.rules = rules
         self.modules = modules
         self.usage = usage
