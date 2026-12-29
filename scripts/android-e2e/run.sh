@@ -254,8 +254,24 @@ if python3 "$HERE/ui.py" tap Lines && sleep 2 && python3 "$HERE/ui.py" tap "Test
 			bad "Lines: no Cards view in the menu"
 			adb shell input keyevent KEYCODE_BACK; sleep 1
 		fi
-		# The locate button shows the line in use.
-		python3 "$HERE/ui.py" tap "Show the current line: SS" && ok "Lines: locate the current line" || bad "Lines: no locate button"
+		# The + has every way to add lines.
+		if python3 "$HERE/ui.py" tap Add && sleep 1 && python3 "$HERE/ui.py" has "Scan QR code"; then
+			shot 2-lines-add
+			python3 "$HERE/ui.py" tap "Add a subscription" && wait_has "Add and update" 5 && ok "Lines: + opens Add subscription" || bad "Lines: + does not open Add subscription"
+			adb shell input keyevent KEYCODE_BACK
+		else
+			bad "Lines: no + to add lines"
+			adb shell input keyevent KEYCODE_BACK
+		fi
+		sleep 2
+		# The menu also shows the line in use.
+		python3 "$HERE/ui.py" tap Filters && sleep 1
+		if python3 "$HERE/ui.py" tap "Show the current line: SS"; then
+			ok "Lines: locate the current line"
+		else
+			bad "Lines: the Filters menu has no way to the current line"
+			adb shell input keyevent KEYCODE_BACK
+		fi
 		sleep 2
 	else
 		bad "Lines: Filters menu"
