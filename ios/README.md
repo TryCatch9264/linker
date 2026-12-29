@@ -188,6 +188,10 @@ The app offers Shortcuts actions (App Intents, `App/Intents.swift`): **Turn On L
 
 The app's screens and its actions share one Linker in the app process (`LinkerClient.shared()`).
 
+## Always on
+
+Settings > Always on has iOS connect Linker again by itself when the VPN drops and, once the phone is unlocked, after a restart (connect on demand, `NEOnDemandRuleConnect`). It holds from when Linker is turned on until it is turned off in the app, the widget, Control Center or Shortcuts. It does not set `includeAllNetworks`, so nothing is blocked while the VPN is down; the kill switch sets that and includes Always on. `AlwaysOn` and `OnDemand` are in `VPNController.swift`, the rules in `WiFiOff.swift`.
+
 ## Off on these Wi-Fi networks
 
 Settings > Off on these Wi-Fi networks keeps Linker off on the Wi-Fi networks listed there and turns it on again elsewhere, also with the app closed: iOS does it (connect on demand, `NEOnDemandRuleDisconnect` with the names, then `NEOnDemandRuleConnect`). `WiFiOff.swift` holds the list and makes the rules, `OnDemand` in `VPNController.swift` puts them, together with the kill switch's, into the VPN configuration.

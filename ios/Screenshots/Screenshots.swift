@@ -166,7 +166,7 @@ final class Screenshots: XCTestCase {
         try await shoot("08-sites", { _ in ContentView() }, model: { self.model(.connected, tab: .sites) })
         try await shoot("09-settings", { _ in ContentView() }, model: { self.model(.connected, tab: .settings) })
         // The whole page, down to About.
-        try await shoot("09-settings-about", size: CGSize(width: 393, height: 1700), { _ in ContentView() }, model: { self.model(.connected, tab: .settings) })
+        try await shoot("09-settings-about", size: CGSize(width: 393, height: 2000), { _ in ContentView() }, model: { self.model(.connected, tab: .settings) })
         // The Wi-Fi networks where Linker is off: none yet; two, on one of them.
         try await shoot("09-wifi-off-empty", { _ in NavigationStack { WiFiOffView() } }, model: { self.model(.connected) })
         WiFiOff.names = ["Home 5G", "Office"]

@@ -622,6 +622,10 @@
 "phone.addCopied" = "Add what you copied";
 "phone.addCopiedBody" = "A subscription address, share links or a config you copied.";
 "phone.addLinesHint" = "Add lines on the Lines page.";
+"phone.alwaysOn" = "Always on";
+"phone.alwaysOn.byKillSwitch" = "Included in the kill switch, which is on.";
+"phone.alwaysOn.error" = "Couldn't change Always on: {err}";
+"phone.alwaysOn.hint" = "iOS connects Linker again by itself when it drops. After the phone restarts, it connects once you unlock the phone. Turning Linker off in the app stops this until you turn it on again. While it reconnects, apps can go online without Linker; the kill switch prevents that.";
 "phone.appVersion" = "App version";
 "phone.autoAdded" = "Added. Tap it to use the fastest line";
 "phone.bySite" = "By site";

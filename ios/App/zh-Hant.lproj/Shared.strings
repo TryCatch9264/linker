@@ -622,6 +622,10 @@
 "phone.addCopied" = "新增已複製的內容";
 "phone.addCopiedBody" = "你複製的訂閱位址、分享連結或設定。";
 "phone.addLinesHint" = "請在線路頁新增線路。";
+"phone.alwaysOn" = "始終開啟";
+"phone.alwaysOn.byKillSwitch" = "斷網保護已開啟，其中包含此項。";
+"phone.alwaysOn.error" = "無法變更「始終開啟」：{err}";
+"phone.alwaysOn.hint" = "連線中斷時，iOS 會自動重新連接 Linker。手機重新開機後，解鎖一次就會連上。在 App 裡關閉 Linker 就會停止，直到你再次開啟。重新連線期間，App 可能不經過 Linker 上網；要避免這種情況，請用斷網保護。";
 "phone.appVersion" = "App 版本";
 "phone.autoAdded" = "已新增，點它即可使用最快的線路";
 "phone.bySite" = "按網站";

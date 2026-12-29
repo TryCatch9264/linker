@@ -622,6 +622,10 @@
 "phone.addCopied" = "添加已复制的内容";
 "phone.addCopiedBody" = "你复制的订阅地址、分享链接或配置。";
 "phone.addLinesHint" = "请在线路页添加线路。";
+"phone.alwaysOn" = "始终开启";
+"phone.alwaysOn.byKillSwitch" = "断网保护已开启，其中包含此项。";
+"phone.alwaysOn.error" = "无法更改“始终开启”：{err}";
+"phone.alwaysOn.hint" = "连接中断时，iOS 会自动重新连接 Linker。手机重启后，解锁一次就会连上。在 App 里关闭 Linker 就会停止，直到你再次开启。重新连接期间，App 可能不经过 Linker 上网；要避免这种情况，请用断网保护。";
 "phone.appVersion" = "App 版本";
 "phone.autoAdded" = "已添加，点它即可使用最快的线路";
 "phone.bySite" = "按网站";
