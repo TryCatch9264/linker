@@ -2,9 +2,10 @@ package dev.linker.android
 
 import org.json.JSONObject
 
-// Rules and modules, read only (GET /v1/rules, GET /v1/modules). They are
-// edited on the desktop (web/src/pages/Rules.tsx, components/Modules.tsx);
-// the iOS app shows them the same way (ios/App/Views/RulesModulesView.swift).
+// Rules, read only (GET /v1/rules), and modules, which can be turned on and
+// off (GET /v1/modules). The rest is edited on the desktop
+// (web/src/pages/Rules.tsx, components/Modules.tsx); the iOS app shows them
+// the same way (ios/App/Views/RulesModulesView.swift).
 
 /** One rule, in match order. */
 data class Rule(

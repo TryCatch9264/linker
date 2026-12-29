@@ -338,6 +338,7 @@ const KEYS = {
   "mod.via.auto": "mod_via_auto",
   "mod.via.direct": "mod_via_direct",
   "mod.showRules": "mod_show_rules",
+  "mod.switch": "mod_switch",
   "mod.skipped": "mod_skipped",
   "mod.skip.line": "mod_skip_line",
   "mod.reason.mitm": "mod_reason_mitm",

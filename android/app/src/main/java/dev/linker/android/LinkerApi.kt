@@ -180,8 +180,12 @@ class LinkerApi(private val manager: Manager) {
     /** The subscription overrides in the order they apply (read only; never with secrets). */
     suspend fun overrides(): List<Override> = parseOverrides(call("GET", "/v1/overrides"))
 
-    /** The modules in the order they apply (read only; addresses masked). */
+    /** The modules in the order they apply (addresses masked). */
     suspend fun modules(): List<Module> = parseModules(call("GET", "/v1/modules"))
+
+    /** Turns a module on or off. */
+    suspend fun setModule(name: String, on: Boolean) =
+        call("POST", if (on) "/v1/modules/enable" else "/v1/modules/disable", JSONObject().put("name", name))
 
     /** Tests latency of every member of a group. */
     suspend fun testGroup(group: String) =

@@ -322,6 +322,7 @@
     <string name="mod_via_auto">Самый быстрый</string>
     <string name="mod_via_direct">Напрямую</string>
     <string name="mod_show_rules">Показать правила %1$s</string>
+    <string name="mod_switch">Модуль %1$s</string>
     <string name="mod_skipped">Пропущено</string>
     <string name="mod_skip_line">[%1$s] строка %2$s</string>
     <string name="mod_reason_mitm">для MITM нужен доверенный корневой сертификат; Linker не расшифровывает HTTPS</string>

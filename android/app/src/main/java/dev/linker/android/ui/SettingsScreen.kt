@@ -92,7 +92,7 @@ fun SettingsScreen(
     var adding by remember { mutableStateOf<AddLines?>(null) }
     // The subscription its row's button is updating: the button spins.
     var updating by remember { mutableStateOf<String?>(null) }
-    // A read-only subpage: rules or modules.
+    // A subpage: rules or modules.
     var page by rememberSaveable { mutableStateOf<String?>(null) }
     // Remembered before a subpage takes the screen, so Back returns to the
     // row the person left from, not to the top (V2EX #214).
@@ -196,8 +196,8 @@ fun SettingsScreen(
             NavRow(stringResource(R.string.ag_title), icon = R.drawable.lc_sparkles) { page = "assistant" }
         }
 
-        // Advanced, as on the desktop: Requests, and the rules and modules,
-        // read only (edited on a computer).
+        // Advanced, as on the desktop: Requests, the rules (read only) and
+        // the modules with their switches (both edited on a computer).
         Section(stringResource(R.string.nav_advanced)) {
             NavRow(stringResource(R.string.stats_title), icon = R.drawable.lc_bar_chart) { page = "usage" }
             RowDivider(50.dp)
