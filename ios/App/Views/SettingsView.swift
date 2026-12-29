@@ -1,13 +1,15 @@
 import SwiftUI
 
 /// Settings: subscriptions first, as on Android; then appearance, the
-/// guide, the kill switch, the Advanced pages and about.
+/// guide, the kill switch, the Wi-Fi networks where Linker is off, the
+/// Advanced pages and about.
 struct SettingsView: View {
     @EnvironmentObject private var model: AppModel
     @AppStorage(OnboardingView.key) private var guide = ""
     @AppStorage(ThemeChoice.key) private var theme = ThemeChoice.system.rawValue
     @AppStorage(KillSwitch.key) private var killSwitch = false
     @State private var killSwitchError = ""
+    @State private var wifiOff = 0
 
     var body: some View {
         NavigationStack {
@@ -85,6 +87,22 @@ struct SettingsView: View {
                     }
                 }
                 .panelRows()
+
+                Section {
+                    NavigationLink {
+                        WiFiOffView()
+                    } label: {
+                        HStack {
+                            SettingsLabel(Words.ui("phone.wifiOff"), icon: "wifi.slash")
+                            Spacer(minLength: Space.s)
+                            if wifiOff > 0 {
+                                Text(verbatim: String(wifiOff)).foregroundStyle(Palette.muted)
+                            }
+                        }
+                    }
+                }
+                .panelRows()
+                .onAppear { wifiOff = WiFiOff.names.count }
 
                 // The desktop's AI assistant page, as a row (docs/assistant.md).
                 Section {

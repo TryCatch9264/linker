@@ -166,6 +166,16 @@ The app offers Shortcuts actions (App Intents, `App/Intents.swift`): **Turn On L
 
 The app's screens and its actions share one Linker in the app process (`LinkerClient.shared()`).
 
+## Off on these Wi-Fi networks
+
+Settings > Off on these Wi-Fi networks keeps Linker off on the Wi-Fi networks listed there and turns it on again elsewhere, also with the app closed: iOS does it (connect on demand, `NEOnDemandRuleDisconnect` with the names, then `NEOnDemandRuleConnect`). `WiFiOff.swift` holds the list and makes the rules, `OnDemand` in `VPNController.swift` puts them, together with the kill switch's, into the VPN configuration.
+
+- The rules act from when Linker is turned on until it is turned off (in the app, the widget, Control Center or Shortcuts). Turned off by hand, it stays off on every network.
+- On a listed network the kill switch does not apply: the tunnel is off.
+- While iOS keeps Linker off, the page says so and offers Keep it off. If iOS stops the tunnel right after Turn on, the app says why (`core.vpn_held`).
+- The app cannot read the Wi-Fi's name, so people write it. Case matters; both kinds of apostrophe match.
+- The Simulator has no VPN: this needs a real iPhone.
+
 ## Widget and Control Center
 
 `Widgets/` is a WidgetKit extension: a home screen widget (small and medium) that shows whether Linker is on, its line and mode, with a switch, and on iOS 18 a Control Center control that turns Linker on and off. The extension runs no Linker. It reads `widget.json` in the App Group directory, which the app writes when the state changes, and it asks NetworkExtension for the VPN's own state and starts or stops the Packet Tunnel directly (the tunnel starts from `tunnel.json`). Linker must have been turned on once in the app first, where iOS asks to allow the VPN.

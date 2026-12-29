@@ -656,6 +656,15 @@
 "phone.undoChanged" = "The profile changed after this, so it was not undone.";
 "phone.vpnOnce" = "iOS asks once to allow Linker's VPN configuration.";
 "phone.whereHint" = "Type a site to see which rule and line it would use, by your rules as they are now.";
+"phone.wifiOff" = "Off on these Wi-Fi networks";
+"phone.wifiOff.add" = "Add";
+"phone.wifiOff.error" = "Couldn't change it: {err}";
+"phone.wifiOff.hint" = "On these networks iOS turns Linker off and, when you leave, on again, even with the app closed. The kill switch doesn't apply there. It works once Linker is on; if you turn Linker off yourself, it stays off everywhere. Write each name exactly as in Settings > Wi-Fi.";
+"phone.wifiOff.listed" = "This network is already on the list.";
+"phone.wifiOff.name" = "Wi-Fi name";
+"phone.wifiOff.stayOff" = "Keep it off";
+"phone.wifiOff.tooLong" = "That's too long for a Wi-Fi name.";
+"phone.wifiOff.waiting" = "Linker is off for now and turns on by itself on other networks.";
 "plan.alert.exhausted" = "No data left";
 "plan.alert.expired" = "Plan expired";
 "plan.alert.expiring" = "Expires soon";
@@ -790,6 +799,8 @@
 "reason.core.port_busy.hint" = "Quit the other program (often another proxy app), or pick a free port for listen on the Profile page.";
 "reason.core.vpn_denied" = "Linker was not allowed to set up a VPN";
 "reason.core.vpn_denied.hint" = "Turn Linker on again and allow the VPN when your phone asks.";
+"reason.core.vpn_held" = "iOS turned Linker off again";
+"reason.core.vpn_held.hint" = "If this Wi-Fi is on your list (Settings, Off on these Wi-Fi networks), Linker turns on by itself when you leave it. If not, turn off other VPN apps and try again.";
 "reason.core.vpn_timeout" = "The VPN did not start";
 "reason.core.vpn_timeout.hint" = "Turn off other VPN apps, then turn Linker on again.";
 "reason.delay.closed" = "The server closed the connection";

@@ -167,6 +167,11 @@ final class Screenshots: XCTestCase {
         try await shoot("09-settings", { _ in ContentView() }, model: { self.model(.connected, tab: .settings) })
         // The whole page, down to About.
         try await shoot("09-settings-about", size: CGSize(width: 393, height: 1700), { _ in ContentView() }, model: { self.model(.connected, tab: .settings) })
+        // The Wi-Fi networks where Linker is off: none yet; two, on one of them.
+        try await shoot("09-wifi-off-empty", { _ in NavigationStack { WiFiOffView() } }, model: { self.model(.connected) })
+        WiFiOff.names = ["Home 5G", "Office"]
+        try await shoot("09-wifi-off", { _ in NavigationStack { WiFiOffView(waiting: true) } }, model: { self.model(.off) })
+        UserDefaults.standard.removeObject(forKey: WiFiOff.key)
         try await shoot("10-subscriptions", { _ in NavigationStack { SubscriptionsView() } }, model: { self.model(.connected) })
         try await shoot("11-requests", { _ in NavigationStack { RequestsView() } }, model: { self.model(.connected) })
         // A request's details: a site with a rule of its own; one that goes
