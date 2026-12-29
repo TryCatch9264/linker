@@ -1271,6 +1271,39 @@ func (s *Service) applyConfig(p *profile.Profile, dry bool, sm summary, backupRe
 	return ch, nil
 }
 
+// ConfigSaver is a Core that can be started without the daemon from the
+// last config it was given: a phone's VPN, by the system, the widget or the
+// tile. While it is stopped, the daemon hands it each new config to start
+// from.
+type ConfigSaver interface {
+	// SaveConfig keeps config for the next start and starts nothing.
+	SaveConfig(config []byte) error
+}
+
+// SaveStoppedConfig hands a stopped core that can be started without the
+// daemon (ConfigSaver: a phone's VPN) what it would start with now, so
+// that a line, mode or rule chosen while Linker is off holds when the
+// widget, the tile or the system turns it on. A running core has its config
+// already; a profile that does not build leaves the last one that did.
+func (s *Service) SaveStoppedConfig() {
+	saver, ok := s.core.(ConfigSaver)
+	if !ok {
+		return
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.core.Running() {
+		return
+	}
+	_, _, cfg, err := s.build(s.prof)
+	if err != nil {
+		return
+	}
+	if err := saver.SaveConfig(cfg); err != nil {
+		log.Printf("linkerd: %v", err)
+	}
+}
+
 // safeOff reports whether p only turns things off that old has on:
 // enhanced mode, IPv6, other devices' access to the proxy (allow_lan).
 // Such a change goes back to a safe state, so a profile that does not
@@ -3435,6 +3468,7 @@ func (s *Service) AutoUpdate(ctx context.Context) {
 	s.mu.Unlock()
 	if len(due) > 0 {
 		_, _ = s.UpdateSubscriptions(ctx, due)
+		s.SaveStoppedConfig()
 	}
 	s.fetchDueRuleSets(ctx)
 }
@@ -3443,6 +3477,7 @@ func (s *Service) AutoUpdate(ctx context.Context) {
 func (s *Service) fetchDueRuleSets(ctx context.Context) {
 	if due := s.dueRuleSets(); len(due) > 0 {
 		_, _ = s.updateRuleSets(ctx, due, false, false)
+		s.SaveStoppedConfig()
 	}
 }
 
