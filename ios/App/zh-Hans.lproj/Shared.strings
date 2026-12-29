@@ -638,6 +638,8 @@
 "phone.openSettings" = "打开设置";
 "phone.paste" = "粘贴";
 "phone.remove" = "移除";
+"phone.report" = "分享问题报告";
+"phone.report.hint" = "包含版本、设置、线路名称和最近的日志。不含密码和服务器地址，但日志里可能有你访问过的网站。";
 "phone.rulesReadOnly" = "这里只能查看。请在电脑上的 Linker 里编辑规则。";
 "phone.scanHint" = "将相机对准订阅或线路的二维码。";
 "phone.scanNoLink" = "这个二维码里没有订阅地址或分享链接。";
