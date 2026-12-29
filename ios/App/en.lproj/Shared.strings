@@ -1003,6 +1003,7 @@
 "set.accent.mist" = "Mist blue";
 "set.accent.mono" = "Black and white only";
 "set.accent.sage" = "Sage";
+"set.note.denied" = "The system does not allow Linker to show notifications. Allow them in the system settings.";
 "set.theme" = "Appearance";
 "set.theme.dark" = "Dark";
 "set.theme.light" = "Light";

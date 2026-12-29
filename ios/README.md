@@ -47,6 +47,16 @@ Running on a device needs an Apple Developer account with these capabilities on 
 
 Set the team, either in Xcode or with `xcodebuild DEVELOPMENT_TEAM=...`, and build with automatic signing. The first Connect asks the person to allow the VPN configuration.
 
+## Updating subscriptions in the background
+
+iOS wakes the app now and then (`BGAppRefreshTask`, asked for about every six hours; iOS picks the time and may wait much longer). `SubscriptionRefresh.swift` then has Linker update what is due (linkerkit `BackgroundUpdate`) and shows the notifications it returns: a plan runs low, is about to end or has ended, or updates have failed for a day. Each is told once. Settings > Subscriptions has the switch, which also asks for permission to notify. The task's name is in `Info.plist` too.
+
+To run it at once on a phone attached to Xcode, send the app to the background, pause it in the debugger and enter:
+
+```
+e -l objc -- (void)[[BGTaskScheduler sharedScheduler] _simulateLaunchForTaskWithIdentifier:@"dev.linker.ios.subscriptions"]
+```
+
 ## Releasing to TestFlight
 
 `ios/scripts/testflight.sh` archives a signed Release build (the app, `LinkerTunnel` and `LinkerWidgets`) and uploads it to App Store Connect. It runs on a Mac with Xcode, XcodeGen and Go:
