@@ -56,7 +56,7 @@ struct RulesView: View {
                     ForEach(Array(shown.enumerated()), id: \.offset) { _, row in
                         switch row {
                         case let .rule(n, rule): own(n - 1, rule)
-                        case let .added(o): OverrideRuleRow(rule: o).moveDisabled(true)
+                        case let .added(o): OverrideRuleRow(rule: o).moveDisabled(!order.isEditing)
                         }
                     }
                     .onMove(perform: move)
@@ -102,7 +102,10 @@ struct RulesView: View {
     private func own(_ i: Int, _ rule: RuleInfo) -> some View {
         let last = rule.type == "MATCH"
         if order.isEditing {
-            RuleRow(index: i + 1, rule: rule).moveDisabled(last)
+            // The final rule has a handle too, and goes back when dragged:
+            // iOS takes no drop onto or below a row that cannot move, so no
+            // rule could be dropped at the end.
+            RuleRow(index: i + 1, rule: rule)
         } else {
             Button {
                 editing = Edited(index: i, rule: rule)

@@ -51,6 +51,14 @@ final class RuleEditTests: XCTestCase {
         XCTAssertEqual(RuleEdit.range(rules, 5), 5...5)
     }
 
+    /// Linker counts rules from 0, the list from 1.
+    func testAChangeNamesThePlaceTheListShows() {
+        XCTAssertEqual(Words.places("rule.moved", ["rule": "MATCH,3", "to": "3"]), ["rule": "MATCH,3", "to": "4"])
+        XCTAssertEqual(Words.places("rule.added", ["pos": "0"]), ["pos": "1"])
+        XCTAssertEqual(Words.places("override.moved", ["to": "1"]), ["to": "1"])
+        XCTAssertEqual(Words.places("group.renamed", ["to": "7"]), ["to": "7"])
+    }
+
     func testDragging() {
         let all = rules
         let plain: [Int?] = [0, 1, 2, 3, 4, 5]
@@ -64,6 +72,14 @@ final class RuleEditTests: XCTestCase {
         XCTAssertEqual(RuleEdit.target(rows: plain, from: 2, drop: 6, in: all), 4)
         XCTAssertEqual(RuleEdit.target(rows: plain, from: 0, drop: 5, in: all), 1)
         XCTAssertNil(RuleEdit.target(rows: plain, from: 5, drop: 0, in: all))
+        // Dropped just above the final rule or below it, also under a rule an
+        // override adds at the end: just above the final rule.
+        XCTAssertEqual(RuleEdit.target(rows: plain, from: 3, drop: 5, in: all), 4)
+        XCTAssertEqual(RuleEdit.target(rows: plain, from: 3, drop: 6, in: all), 4)
+        XCTAssertEqual(RuleEdit.target(rows: plain + [nil], from: 3, drop: 7, in: all), 4)
+        // The final rule and an override's go back wherever they are dropped.
+        XCTAssertNil(RuleEdit.target(rows: plain, from: 5, drop: 3, in: all))
+        XCTAssertNil(RuleEdit.target(rows: plain + [nil], from: 6, drop: 0, in: all))
         // A rule an override adds, in between, does not count.
         let mixed: [Int?] = [0, 1, 2, nil, 3, 4, 5]
         XCTAssertEqual(RuleEdit.target(rows: mixed, from: 2, drop: 5, in: all), 3)

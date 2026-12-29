@@ -130,7 +130,19 @@ enum Words {
     /// What a change did, when this app knows its summary code.
     static func change(_ code: String?, _ args: [String: String]?) -> String? {
         guard let code, !code.isEmpty else { return nil }
-        return text("chg.\(code)", args ?? [:])
+        return text("chg.\(code)", places(code, args ?? [:]))
+    }
+
+    /// A change's values as this app counts: Linker counts rules from 0, as
+    /// the desktop's Rules page and the command line do; the list here
+    /// starts at 1.
+    static func places(_ code: String, _ args: [String: String]) -> [String: String] {
+        guard code.hasPrefix("rule.") else { return args }
+        var out = args
+        for key in ["pos", "to"] {
+            if let n = args[key].flatMap({ Int($0) }) { out[key] = String(n + 1) }
+        }
+        return out
     }
 
     /// A failed latency test: "Timed out", or "Not reachable" with the cause
