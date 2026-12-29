@@ -39,6 +39,13 @@ final class LinkerCheckTests: XCTestCase {
         XCTAssertNil(rows[3].detail)
     }
 
+    func testOldMemoryIsNotShown() throws {
+        for (stale, titles) in [(false, ["phone.check.memory"]), (true, [])] {
+            let c = try decode(#"{"verdict":"unknown","memory":{"used":31,"limit":45,"age_seconds":900,"stale":\#(stale)}}"#)
+            XCTAssertEqual(c.rows { _ in "" }.map(\.title), titles)
+        }
+    }
+
     func testOffShowsOnlyTheNetwork() throws {
         let c = try decode(#"{"verdict":"off","direct":{"samples":10,"lost":1,"avg_ms":14},"memory":{"used":31,"limit":45}}"#)
         XCTAssertEqual(c.rows { _ in "" }.map(\.title), ["net.local"])
