@@ -26,6 +26,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -43,6 +44,7 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.linker.android.AppState
+import dev.linker.android.LinkerApi
 import dev.linker.android.Module
 import dev.linker.android.ModuleSkip
 import dev.linker.android.R
@@ -51,15 +53,17 @@ import dev.linker.android.RuleEntry
 import dev.linker.android.RuleList
 import dev.linker.android.RuleText
 import dev.linker.android.rulesInPlace
+import dev.linker.android.ruleRange
 import dev.linker.android.ruleSourceTag
 import dev.linker.android.ruleText
 import dev.linker.android.searchRules
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-// Settings → Rules, read only, and Settings → Modules, each with its switch;
-// the rest is edited in Linker on a computer (web/src/pages/Rules.tsx,
-// components/Modules.tsx), as on iOS (ios/App/Views/RulesModulesView.swift).
+// Settings → Rules (web/src/pages/Rules.tsx; a tap edits, moves or removes
+// one) and Settings → Modules, each with its switch; modules are added and
+// removed in Linker on a computer (web/src/components/Modules.tsx).
 
 /** A subpage's title row, with Back (the system's back does the same). */
 @Composable
@@ -79,18 +83,62 @@ internal fun Loading() {
     }
 }
 
-/** The rules in the order they are checked, with search. */
+/** The rules in the order they are checked, with search; a tap on one offers what can be done with it. */
 @Composable
 fun RulesScreen(state: AppState, onBack: () -> Unit) {
     var rules by remember { mutableStateOf<RuleList?>(null) }
     var query by rememberSaveable { mutableStateOf("") }
     var searching by rememberSaveable { mutableStateOf(false) }
+    // The rule whose actions show, and the one being edited (-1: a new one).
+    var open by rememberSaveable { mutableStateOf<Int?>(null) }
+    var editing by rememberSaveable { mutableStateOf<Int?>(null) }
+    var busy by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    val list = rememberLazyListState()
     LaunchedEffect(Unit) { rules = state.rules() ?: RuleList(emptyList(), emptyList()) }
 
-    LazyColumn(contentPadding = PaddingValues(bottom = 24.dp)) {
+    /** Runs a change and reads the rules again; leaving the page does not cut it short. */
+    fun change(then: (Boolean) -> Unit = {}, work: suspend LinkerApi.() -> Unit) {
+        if (busy) return
+        busy = true
+        scope.launch {
+            withContext(NonCancellable) {
+                val ok = state.run { work() } != null
+                state.rules()?.let { rules = it }
+                busy = false
+                then(ok)
+            }
+        }
+    }
+
+    val own = rules?.rules.orEmpty()
+    editing?.let { i ->
+        val rule = own.getOrNull(i)
+        if (i == -1 || rule != null) {
+            RuleEditor(state, rule, i, busy, onBack = { editing = null }) { line, top ->
+                change({ ok -> if (ok) editing = null }) { if (rule == null) addRule(line, top) else updateRule(i, line) }
+            }
+            return
+        }
+    }
+    open?.let { i ->
+        own.getOrNull(i)?.let { r ->
+            LinkerSheet(onDismiss = { open = null }, title = ruleTitle(r)) {
+                RuleActions(
+                    i, r, ruleRange(own, i), busy,
+                    onEdit = { open = null; editing = i },
+                    onMove = { to -> change({ ok -> if (ok) open = to }) { moveRule(i, to) } },
+                    onRemove = { change({ ok -> if (ok) open = null }) { removeRule(i) } },
+                )
+            }
+        }
+    }
+
+    LazyColumn(state = list, contentPadding = PaddingValues(bottom = 24.dp)) {
         item {
             PageTitle(stringResource(R.string.rules_title), onBack) {
                 SearchButton(stringResource(R.string.rules_search)) { searching = true }
+                IconAction(stringResource(R.string.rules_new), R.drawable.lc_plus, enabled = rules != null, onClick = { editing = -1 })
             }
         }
         if (searching || query.isNotEmpty()) {
@@ -110,34 +158,37 @@ fun RulesScreen(state: AppState, onBack: () -> Unit) {
             val c = linkerColors
             Column(Modifier.padding(horizontal = PageGutter).cardItem(i == 0, i == shown.lastIndex, c.panel, c.line)) {
                 when (e) {
-                    is RuleEntry.Own -> RuleRow(e.n, e.rule, e.rule.removedBy?.let { stringResource(R.string.ovr_mark_removed, it) }, removed = e.rule.removedBy != null)
+                    is RuleEntry.Own -> RuleRow(e.n, e.rule, e.rule.removedBy?.let { stringResource(R.string.ovr_mark_removed, it) }, removed = e.rule.removedBy != null) { open = e.n - 1 }
                     is RuleEntry.Added -> RuleRow(null, e.rule, stringResource(R.string.ovr_mark_from, e.override), removed = false)
                 }
                 if (i != shown.lastIndex) RowDivider(46.dp)
             }
         }
-        item { Hint(stringResource(R.string.read_only_here)) }
+        item { Hint(stringResource(R.string.rules_hint)) }
     }
+}
+
+/** A rule in one line: "Everything else" for the final one. */
+@Composable
+internal fun ruleTitle(r: Rule): String = when (val t = ruleText(r)) {
+    RuleText.EverythingElse -> stringResource(R.string.rules_everything_else)
+    is RuleText.Text -> t.text
 }
 
 /** One rule: its number (none for one an override adds), a caption about an override, dimmed when one takes it out. */
 @Composable
-private fun RuleRow(n: Int?, r: Rule, caption: String? = null, removed: Boolean = false) {
+private fun RuleRow(n: Int?, r: Rule, caption: String? = null, removed: Boolean = false, onClick: (() -> Unit)? = null) {
     val tones = LocalTones.current
     Row(
-        Modifier.fillMaxWidth().alpha(if (removed) 0.5f else 1f).padding(horizontal = 12.dp, vertical = 10.dp),
+        Modifier.fillMaxWidth().then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier).alpha(if (removed) 0.5f else 1f).padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.Top,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Text(n?.toString().orEmpty(), style = MaterialTheme.typography.labelSmall.merge(Numeric), color = linkerColors.soft, textAlign = TextAlign.End, modifier = Modifier.widthIn(min = 24.dp).padding(top = 3.dp))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                val text = when (val t = ruleText(r)) {
-                    RuleText.EverythingElse -> stringResource(R.string.rules_everything_else)
-                    is RuleText.Text -> t.text
-                }
                 Text(
-                    text,
+                    ruleTitle(r),
                     style = MaterialTheme.typography.bodyMedium,
                     textDecoration = if (removed) TextDecoration.LineThrough else null,
                     maxLines = 2,
