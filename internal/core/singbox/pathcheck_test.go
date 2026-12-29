@@ -113,3 +113,34 @@ func TestDNSFallbackTimed(t *testing.T) {
 		t.Fatalf("%+v", s)
 	}
 }
+
+// With a direct DNS server that does not answer, a site's name fails past
+// Linker (at "dns:") and through it, and a fresh lookup fails as a failure,
+// not as an NXDOMAIN answer.
+func TestCheckPathDeadDNS(t *testing.T) {
+	dead := freePort(t) // nothing listens there
+	c := New()
+	cfg := fmt.Sprintf(`{"log":{"level":"error"},
+"dns":{"servers":[{"type":"udp","tag":"dns-direct","server":"127.0.0.1","server_port":%d}],"final":"dns-direct"},
+"inbounds":[{"type":"mixed","tag":"mixed-in","listen":"127.0.0.1","listen_port":%d}],
+"outbounds":[{"type":"direct","tag":"DIRECT"}],
+"route":{"final":"DIRECT","default_domain_resolver":"dns-direct"}}`, dead, freePort(t))
+	if err := c.Start([]byte(cfg)); err != nil {
+		t.Fatal(err)
+	}
+	defer c.Stop()
+	ctx := context.Background()
+	past, err := c.CheckPath(ctx, core.PathCheck{Addr: "example.com:443", TLS: true, TimeoutMS: 3000})
+	if err != nil || !strings.HasPrefix(past.Error, "dns: ") || past.ConnectMS != 0 {
+		t.Fatalf("past: %v %+v", err, past)
+	}
+	through, err := c.CheckPath(ctx, core.PathCheck{Addr: "example.com:443", Through: true, TimeoutMS: 3000})
+	if err != nil || through.Error == "" {
+		t.Fatalf("through: %v %+v", err, through)
+	}
+	_, err = c.LookupDirect(ctx, "linker-0123456789ab.example.com")
+	if err == nil || strings.Contains(err.Error(), "NXDOMAIN") {
+		t.Fatalf("fresh lookup: %v", err)
+	}
+	t.Logf("past %q, through %q, fresh %q", past.Error, through.Error, err)
+}

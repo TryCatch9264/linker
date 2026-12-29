@@ -113,6 +113,7 @@ func (s *Service) speedCheck(ctx context.Context) (api.SpeedCheck, error) {
 	live, liveErr := s.liveGroups(running) // before s.mu: it can ask the Helper
 	s.mu.Lock()
 	direct := localDirect(s.prof)
+	ownDNS := ownDirectDNS(s.prof.DNS.Direct)
 	sites := speedSites(direct)
 	groups, _ := s.groupsFrom(running, live, liveErr)
 	testURL := s.prof.TestURL
@@ -122,7 +123,7 @@ func (s *Service) speedCheck(ctx context.Context) (api.SpeedCheck, error) {
 		node = ""
 	}
 
-	f := speedFacts{running: running}
+	f := speedFacts{running: running, ownDNS: ownDNS}
 	pc, _ := s.core.(core.PathChecker)
 	if f.running && pc != nil {
 		// Is the core able to? (An older Helper or tunnel is not.)
@@ -377,6 +378,16 @@ func throughOf(ts []api.SpeedTarget) (p *api.Probe, added *int, fails, sites int
 	return p, added, fails, sites
 }
 
+// ownDirectDNS: none of the direct DNS servers is the system's resolver.
+func ownDirectDNS(servers []string) bool {
+	for _, d := range servers {
+		if d == "system" || d == "local" {
+			return false
+		}
+	}
+	return len(servers) > 0
+}
+
 // speedFacts is what speedVerdict judges.
 type speedFacts struct {
 	running bool
@@ -391,12 +402,16 @@ type speedFacts struct {
 	added        *int
 	dnsMS        *int
 	dnsFailed    bool
-	linkerDNS    *int
-	mem          *api.SpeedCheckMemory
+	// ownDNS: the direct DNS server is one set in Linker, not the system's
+	// (the network's), so when it fails, Linker's setting does.
+	ownDNS    bool
+	linkerDNS *int
+	mem       *api.SpeedCheckMemory
 }
 
 // speedVerdict says which part is slow, the first that applies of:
-// offline, network, off, unknown, line, linker; else ok.
+// offline, network.slow, off, unknown, linker.fails, the DNS (Linker's own
+// direct server, else the network's), line, linker; else ok.
 func speedVerdict(f speedFacts) (verdict, code string, args map[string]string, reason string) {
 	d := f.direct
 	a := func(kv ...any) map[string]string {
@@ -416,6 +431,15 @@ func speedVerdict(f speedFacts) (verdict, code string, args map[string]string, r
 		return "off", "off", a("avg_ms", d.AvgMS), fmt.Sprintf("Linker is off; the network answers in %d ms.", d.AvgMS)
 	case f.unknown != "":
 		return "unknown", "unknown", a("error", f.unknown), "Linker could not measure: " + f.unknown + "."
+	case f.throughFails > 0 && f.throughFails*2 >= f.directSites:
+		// Before DNS: the sites resolve and answer past Linker, so
+		// whatever the DNS does, it is Linker that fails them.
+		return "linker", "linker.fails", a("failed", f.throughFails, "sites", f.directSites),
+			fmt.Sprintf("Sites that answer past Linker fail through it (%d of %d).", f.throughFails, f.directSites)
+	case f.dnsFailed && f.ownDNS:
+		return "linker", "linker.dns_direct", nil, "The DNS server set in Linker for direct sites did not answer a fresh lookup; without Linker the network's own DNS is used."
+	case f.dnsMS != nil && *f.dnsMS > speedDNSBadMS && f.ownDNS:
+		return "linker", "linker.dns_direct", a("ms", *f.dnsMS), fmt.Sprintf("The DNS server set in Linker for direct sites is slow: a fresh lookup took %d ms.", *f.dnsMS)
 	case f.dnsFailed:
 		return "network", "network.dns", nil, "The network's DNS did not answer a fresh lookup."
 	case f.dnsMS != nil && *f.dnsMS > speedDNSBadMS:
@@ -432,9 +456,6 @@ func speedVerdict(f speedFacts) (verdict, code string, args map[string]string, r
 	case f.mem != nil && f.mem.GCCPU > speedGCBad:
 		pct := int(f.mem.GCCPU*100 + 0.5)
 		return "linker", "linker.memory", a("gc_pct", pct), fmt.Sprintf("Linker spends %d%% of its CPU time collecting memory.", pct)
-	case f.throughFails > 0 && f.throughFails*2 >= f.directSites:
-		return "linker", "linker.fails", a("failed", f.throughFails, "sites", f.directSites),
-			fmt.Sprintf("Sites that answer past Linker fail through it (%d of %d).", f.throughFails, f.directSites)
 	case f.added != nil && *f.added > speedAddedBadMS:
 		return "linker", "linker.overhead", a("added_ms", *f.added), fmt.Sprintf("Linker adds %d ms to each new connection.", *f.added)
 	case f.linkerDNS != nil && *f.linkerDNS > speedFakeBadMS:

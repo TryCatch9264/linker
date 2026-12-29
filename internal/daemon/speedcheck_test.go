@@ -171,6 +171,12 @@ func TestSpeedVerdict(t *testing.T) {
 		{speedFacts{running: true, direct: good, line: line, mem: &api.SpeedCheckMemory{Used: 42 << 20, Limit: 45 << 20, NearLimit: true}}, "linker.memory"},
 		{speedFacts{running: true, direct: good, mem: &api.SpeedCheckMemory{GCCPU: 0.4}}, "linker.memory"},
 		{speedFacts{running: true, direct: good, throughFails: 2, directSites: 3}, "linker.fails"},
+		// Sites answer past Linker but fail through it: Linker, not the DNS.
+		{speedFacts{running: true, direct: good, throughFails: 4, directSites: 4, pastOK: 4, dnsFailed: true}, "linker.fails"},
+		{speedFacts{running: true, direct: good, throughFails: 4, directSites: 4, pastOK: 4, dnsFailed: true, line: &api.Probe{Samples: 10, Lost: 10}}, "linker.fails"},
+		// A direct DNS server set in Linker that fails is Linker's setting.
+		{speedFacts{running: true, direct: good, dnsFailed: true, ownDNS: true}, "linker.dns_direct"},
+		{speedFacts{running: true, direct: good, dnsMS: ms(3000), ownDNS: true}, "linker.dns_direct"},
 		{speedFacts{running: true, direct: good, throughFails: 1, directSites: 3, added: ms(20)}, "ok"},
 		{speedFacts{running: true, direct: good, added: ms(151)}, "linker.overhead"},
 		{speedFacts{running: true, direct: good, linkerDNS: ms(500)}, "linker.dns"},
@@ -193,6 +199,17 @@ func TestSpeedSites(t *testing.T) {
 	for _, s := range SpeedSites {
 		if err := core.ValidatePathCheck(core.PathCheck{Addr: s.Host + ":443", Through: true}); err != nil {
 			t.Errorf("%s: %v", s.Host, err)
+		}
+	}
+}
+
+func TestOwnDirectDNS(t *testing.T) {
+	for _, tc := range []struct {
+		in   []string
+		want bool
+	}{{nil, false}, {[]string{"system"}, false}, {[]string{"local"}, false}, {[]string{"223.5.5.5"}, true}, {[]string{"https://dns.alidns.com/dns-query", "system"}, false}} {
+		if got := ownDirectDNS(tc.in); got != tc.want {
+			t.Errorf("%v: %v", tc.in, got)
 		}
 	}
 }

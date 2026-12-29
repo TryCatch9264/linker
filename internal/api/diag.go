@@ -220,13 +220,15 @@ type SpeedCheck struct {
 	// is slow or down), network (the network itself), offline (nothing
 	// answers), off (Linker is not running: only the network was
 	// measured) or unknown (the core could not measure; Reason says why).
-	// When several apply: offline, network, line, linker.
+	// When several apply: offline, network.slow, off, unknown,
+	// linker.fails, the DNS (linker.dns_direct, network.dns), line, linker.
 	Verdict string `json:"verdict"`
 	// Reason says why in English; ReasonCode and ReasonArgs say it for
 	// the apps' own words: ok, offline, off, unknown, network.slow,
 	// network.dns, line.down, line.unstable, linker.overhead, linker.fails,
-	// linker.memory, linker.dns. New codes may come; an app that does not
-	// know one uses the part before the dot, then the verdict.
+	// linker.memory, linker.dns, linker.dns_direct. New codes may come; an
+	// app that does not know one uses the part before the dot, then the
+	// verdict.
 	Reason     string            `json:"reason"`
 	ReasonCode string            `json:"reason_code"`
 	ReasonArgs map[string]string `json:"reason_args,omitempty"`
