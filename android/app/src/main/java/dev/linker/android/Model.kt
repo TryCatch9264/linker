@@ -295,6 +295,8 @@ data class Request(
     val errorCode: String?,
     /** The site host belongs to (example.com of www.example.com); null for an address. */
     val site: String? = null,
+    /** What put the rule in force, when it is not one of the person's own: a temporary rule, a module, an override. */
+    val layer: String? = null,
 ) {
     /** host:port, as people read an address. */
     val target: String get() = if (destPort.isNullOrEmpty()) host else "$host:$destPort"
@@ -305,8 +307,8 @@ data class Request(
     /** The Android package it came from, when Linker knows it. */
     val pkg: String? get() = packageOf(process, app)
 
-    /** Whether a rule about its app decided, which goes before a site's own rule. */
-    val byApp: Boolean get() = rule.startsWith("PROCESS-")
+    /** Whether the person's own choice for its app decided, which goes before a site's own rule. */
+    val byApp: Boolean get() = layer == null && rule.startsWith("PROCESS-")
 
     /** The app By app counts it under ([RequestApp.key]). */
     val appKey: String get() = app ?: process ?: ""
@@ -363,6 +365,7 @@ fun parseRequests(o: JSONObject): List<Request> = o.optJSONArray("requests").obj
         error = it.optString("error").ifEmpty { null },
         errorCode = it.optString("error_code").ifEmpty { null },
         site = it.optString("site").ifEmpty { null },
+        layer = it.optString("layer").ifEmpty { null },
     )
 }
 
