@@ -47,6 +47,7 @@ type Tunnel struct {
 	ln   net.Listener
 	srv  *http.Server
 	mu   sync.Mutex
+	perf *perfSaver
 }
 
 // StartTunnel starts the core from dir's ConfigFile with p as its
@@ -74,10 +75,11 @@ func startTunnel(dir string, c *singbox.Core) (*Tunnel, error) {
 	if err != nil {
 		return nil, fmt.Errorf("read the tunnel config (open Linker once): %w", err)
 	}
+	perf := startPerf(dir, c) // before the core starts its samples
 	if err := c.Start(cfg); err != nil {
 		return nil, err
 	}
-	t := &Tunnel{dir: dir, core: c}
+	t := &Tunnel{dir: dir, core: c, perf: perf}
 	sock := filepath.Join(dir, SocketFile)
 	_ = os.Remove(sock) // left behind by a tunnel that was killed
 	ln, err := net.Listen("unix", sock)
@@ -118,7 +120,10 @@ func (t *Tunnel) Running() bool {
 
 // Sleep is NEPacketTunnelProvider.sleep (or the device going idle):
 // give memory back.
-func (t *Tunnel) Sleep() { debug.FreeOSMemory() }
+func (t *Tunnel) Sleep() {
+	t.perf.save()
+	debug.FreeOSMemory()
+}
 
 // Wake is NEPacketTunnelProvider.wake.
 func (t *Tunnel) Wake() {}
@@ -134,7 +139,9 @@ func (t *Tunnel) Close() error {
 		t.srv = nil
 		_ = os.Remove(filepath.Join(t.dir, SocketFile))
 	}
-	return t.core.Stop()
+	err := t.core.Stop()
+	t.perf.save()
+	return err
 }
 
 // tunnelCore is the core as the control socket offers it. Stopping it
