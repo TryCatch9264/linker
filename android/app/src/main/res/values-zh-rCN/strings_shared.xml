@@ -214,6 +214,11 @@
     <string name="sub_hour">%1$s 小时前</string>
     <string name="sub_day">%1$s 天前</string>
     <string name="sub_never_ok">还没有成功更新过。</string>
+    <string name="plan_left">剩余 %1$s / 共 %2$s</string>
+    <string name="plan_expired">已于 %1$s 到期</string>
+    <string name="plan_used">已用流量</string>
+    <string name="plan_alert_exhausted">流量已用完</string>
+    <string name="plan_alert_low">流量快用完了</string>
     <string name="sub_added">已添加订阅「%1$s」</string>
     <string name="imp_title">添加线路</string>
     <string name="imp_body">粘贴服务商给你的链接（一般以 vless://、ss://、trojan:// 等开头），一次可以粘贴很多条，也可粘贴完整 Surge 或 Clash 配置，自动识别格式。</string>
@@ -661,6 +666,9 @@
     </plurals>
     <plurals name="sub_line">
         <item quantity="other">%1$d 条线路 · %2$s更新</item>
+    </plurals>
+    <plurals name="plan_expires">
+        <item quantity="other">%2$s 到期（还剩 %1$d 天）</item>
     </plurals>
     <plurals name="loc_test_n">
         <item quantity="other">测速 · %1$d 条</item>

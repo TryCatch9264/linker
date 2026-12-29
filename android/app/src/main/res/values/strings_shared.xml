@@ -214,6 +214,11 @@
     <string name="sub_hour">%1$s h ago</string>
     <string name="sub_day">%1$s d ago</string>
     <string name="sub_never_ok">It has not updated successfully yet.</string>
+    <string name="plan_left">%1$s left of %2$s</string>
+    <string name="plan_expired">expired %1$s</string>
+    <string name="plan_used">Data used</string>
+    <string name="plan_alert_exhausted">No data left</string>
+    <string name="plan_alert_low">Data running low</string>
     <string name="sub_added">Added subscription “%1$s”</string>
     <string name="imp_title">Add lines</string>
     <string name="imp_body">Paste the links your provider gave you (they start with vless://, ss://, trojan:// …). Many at once is fine. Surge and Clash configurations are detected automatically.</string>
@@ -664,6 +669,10 @@
     <plurals name="sub_line">
         <item quantity="one">%1$d line · updated %2$s</item>
         <item quantity="other">%1$d lines · updated %2$s</item>
+    </plurals>
+    <plurals name="plan_expires">
+        <item quantity="one">expires %2$s (%1$d day)</item>
+        <item quantity="other">expires %2$s (%1$d days)</item>
     </plurals>
     <plurals name="loc_test_n">
         <item quantity="one">Test %1$d line</item>

@@ -370,7 +370,51 @@ data class Subscription(
     /** Which known problem lastError is, for the person's language ([problemOf]). */
     val lastErrorCode: String = "",
     val lastErrorArgs: Map<String, String> = emptyMap(),
+    val plan: Plan? = null,
 )
+
+/**
+ * A subscription's plan as its provider reports it: data and expiry. Total
+ * 0 means no limit was given. The alert (expired, exhausted, expiring, low)
+ * is Linker's, so every app warns at the same point.
+ */
+data class Plan(
+    val used: Long,
+    val total: Long,
+    val remaining: Long,
+    /** The day it ends, "2026-12-31". */
+    val expire: String?,
+    val daysLeft: Int?,
+    val alert: String,
+) {
+    /** 0 to 1. */
+    val share: Float get() = if (total > 0) (used.toDouble() / total).coerceIn(0.0, 1.0).toFloat() else 0f
+    val ended get() = alert == "expired" || alert == "exhausted"
+}
+
+/** Null when the provider gave neither a limit nor an expiry. */
+fun parsePlan(o: JSONObject?): Plan? = o?.let {
+    Plan(
+        used = it.optLong("used"),
+        total = it.optLong("total"),
+        remaining = it.optLong("remaining"),
+        expire = it.optString("expire").take(10).ifEmpty { null },
+        daysLeft = if (it.isNull("days_left")) null else it.optInt("days_left"),
+        alert = it.optString("alert"),
+    )
+}?.takeIf { it.total > 0 || it.expire != null }
+
+/** Data as plans are sold and the desktop shows it, in powers of 1024: "100 GB". */
+fun planBytes(n: Long): String {
+    var v = n.toDouble()
+    var i = 0
+    val units = listOf("B", "KB", "MB", "GB", "TB", "PB")
+    while (v >= 1024 && i < units.lastIndex) {
+        v /= 1024
+        i++
+    }
+    return "${java.text.DecimalFormat("0.#").format(v)} ${units[i]}"
+}
 
 fun parseSubscriptions(a: JSONArray): List<Subscription> = a.objects().map {
     Subscription(
@@ -381,6 +425,7 @@ fun parseSubscriptions(a: JSONArray): List<Subscription> = a.objects().map {
         lastErrorCode = it.optString("last_error_code"),
         lastErrorArgs = parseArgs(it.optJSONObject("last_error_args")),
         failures = it.optInt("failures"),
+        plan = parsePlan(it.optJSONObject("usage")),
     )
 }
 

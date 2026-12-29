@@ -82,7 +82,7 @@ fun AddLinesDialogs(state: AppState, open: AddLines?, onOpen: (AddLines?) -> Uni
 }
 
 /** Updates these subscriptions (all of them without names) and says how each went, as on iOS. */
-fun updateSubscriptions(context: Context, scope: CoroutineScope, state: AppState, names: List<String>? = null) {
+fun updateSubscriptions(context: Context, scope: CoroutineScope, state: AppState, names: List<String>? = null) =
     scope.launch {
         val results = state.run { updateSubscriptions(names) } ?: return@launch
         val failed = results.filter { it.error != null }
@@ -98,7 +98,6 @@ fun updateSubscriptions(context: Context, scope: CoroutineScope, state: AppState
             Toasts.fail(lines, failed.map { problemOf(context, it.error.orEmpty(), it.errorCode, it.errorArgs).hint }.distinct().singleOrNull())
         }
     }
-}
 
 private fun importLines(context: Context, scope: CoroutineScope, state: AppState, text: String) {
     scope.launch {
