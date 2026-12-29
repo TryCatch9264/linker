@@ -112,6 +112,11 @@ struct SettingsView: View {
                         SettingsLabel(Words.ui("nav.stats"), icon: "chart.bar")
                     }
                     NavigationLink {
+                        LinkerCheckView()
+                    } label: {
+                        SettingsLabel(Words.ui("phone.check"), icon: "gauge.with.dots.needle.33percent")
+                    }
+                    NavigationLink {
                         AssistantView()
                     } label: {
                         SettingsLabel(Words.ui("ag.title"), icon: "sparkles")

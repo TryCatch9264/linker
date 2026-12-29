@@ -4,6 +4,16 @@ import Foundation
 /// Fixture data for the screenshots, as Linker's API would send it (JSON
 /// in snake case, decoded as the app decodes it).
 enum Fixtures {
+    /// The answer of "Is Linker slowing me down?".
+    static func check(_ verdict: String) -> LinkerCheck {
+        LinkerCheck(
+            verdict: verdict, node: lines[0],
+            direct: .init(samples: 10, lost: verdict == "network" ? 4 : 0, avgMs: verdict == "network" ? 420 : 14, jitterMs: verdict == "network" ? 180 : 2),
+            line: .init(samples: 6, lost: verdict == "line" ? 3 : 0, avgMs: verdict == "line" ? 1640 : 78, jitterMs: verdict == "line" ? 410 : 5),
+            addedMs: verdict == "linker" ? 380 : 3, dnsMs: verdict == "linker" ? 900 : 24, dnsFailed: false,
+            memory: .init(used: (verdict == "linker" ? 47 : 31) << 20, limit: 50 << 20))
+    }
+
     static func decode<T: Decodable>(_ json: String, as type: T.Type = T.self) -> T {
         let d = JSONDecoder()
         d.keyDecodingStrategy = .convertFromSnakeCase

@@ -51,6 +51,10 @@ Set the team, either in Xcode or with `xcodebuild DEVELOPMENT_TEAM=...`, and bui
 
 Settings > About > Share a problem report hands the diagnostics zip (`GET /v1/diagnostics`; no passwords or server addresses) to the share sheet. `ProblemReport.swift` makes it when the person picks where it goes.
 
+## Is Linker slowing me down?
+
+Settings > Is Linker slowing me down? asks Linker to measure (`POST /v1/linkercheck`, about ten seconds) and says whether it is Linker, the line or the phone's own network, with the numbers. The tunnel does the measuring: the app's own connections go through the VPN, so only the tunnel can compare with and without Linker. `LinkerCheck.swift` words the answer, `LinkerCheckView.swift` is the page.
+
 ## Updating subscriptions in the background
 
 iOS wakes the app now and then (`BGAppRefreshTask`, asked for about every six hours; iOS picks the time and may wait much longer). `SubscriptionRefresh.swift` then has Linker update what is due (linkerkit `BackgroundUpdate`) and shows the notifications it returns: a plan runs low, is about to end or has ended, or updates have failed for a day. Each is told once. Settings > Subscriptions has the switch, which also asks for permission to notify. The task's name is in `Info.plist` too.
