@@ -1014,6 +1014,7 @@
 "set.accent.mist" = "雾蓝";
 "set.accent.mono" = "只要黑白";
 "set.accent.sage" = "鼠尾草绿";
+"set.note.denied" = "系统不允许 Linker 显示通知，请在系统设置里允许。";
 "set.theme" = "外观";
 "set.theme.dark" = "深色";
 "set.theme.light" = "浅色";

@@ -1014,6 +1014,7 @@
 "set.accent.mist" = "Туман";
 "set.accent.mono" = "Ч/б";
 "set.accent.sage" = "Шалфей";
+"set.note.denied" = "Система не разрешает Linker показывать уведомления. Разрешите их в настройках системы.";
 "set.theme" = "Оформление";
 "set.theme.dark" = "Тёмное";
 "set.theme.light" = "Светлое";
