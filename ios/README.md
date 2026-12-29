@@ -47,6 +47,10 @@ Running on a device needs an Apple Developer account with these capabilities on 
 
 Set the team, either in Xcode or with `xcodebuild DEVELOPMENT_TEAM=...`, and build with automatic signing. The first Connect asks the person to allow the VPN configuration.
 
+## Problem reports
+
+Settings > About > Share a problem report hands the diagnostics zip (`GET /v1/diagnostics`; no passwords or server addresses) to the share sheet. `ProblemReport.swift` makes it when the person picks where it goes.
+
 ## Releasing to TestFlight
 
 `ios/scripts/testflight.sh` archives a signed Release build (the app, `LinkerTunnel` and `LinkerWidgets`) and uploads it to App Store Connect. It runs on a Mac with Xcode, XcodeGen and Go:
