@@ -281,6 +281,7 @@ struct RequestEntry: Decodable, Identifiable {
     var via: String?
     var active: Bool?
     var error: String?
+    var errorCode: String?
     var destIp: String?
     var destPort: String?
     var network: String?
