@@ -381,7 +381,7 @@ Linker's DNS checks, in this order:
 2. `dns.policy` (the chosen server's real answer);
 3. in enhanced mode with Fake IP: local names (`.lan`, `.local`, `.localdomain`, `.home.arpa`, `.ts.net`);
 4. names that `DOMAIN`, `DOMAIN-SUFFIX` or `GEOSITE` rules send `DIRECT`: the direct resolver;
-5. with Fake IP and IP rules: the direct resolver, keeping its answer only when an IP rule covers it;
+5. with Fake IP and IP rules: the direct resolver, keeping its answer only when an IP rule covers it. On phones it gets 1 second: a resolver that is slower, or does not answer, no longer holds the lookup (it used to wait up to 10 seconds), and the name gets a fake address (computers have public servers behind the direct resolver after 400 ms instead);
 6. with Fake IP: a fake address; otherwise the remote resolver (or direct, without one).
 
 So hosts and per-domain names always get real answers, never fake ones (an alias gets a fake IP on purpose, see above). `linker dns query --name <domain>` (also in Settings and over MCP) shows which step answers a name, the server, the answer and whether it is a fake IP. `GEOSITE` and `RULE-SET` entries cannot be checked offline; the explanation lists them.
