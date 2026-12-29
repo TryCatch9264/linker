@@ -587,6 +587,7 @@
     <string name="chg_node_via">%1$s теперь подключается через %2$s</string>
     <string name="chg_node_via_direct">%1$s теперь подключается напрямую</string>
     <string name="chg_chain_added">Добавлена цепочка %1$s: %2$s → %3$s</string>
+    <string name="chg_chain_added_to">Добавлена цепочка %1$s: %2$s → %3$s, в группе %4$s</string>
     <string name="chg_chain_changed">Цепочка %1$s теперь %2$s → %3$s</string>
     <string name="chg_chain_removed">Цепочка %1$s удалена</string>
     <string name="chg_profile_replaced">Конфигурация заменена</string>

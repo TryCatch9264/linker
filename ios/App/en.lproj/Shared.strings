@@ -173,6 +173,7 @@
 "chg.assistant.key_set" = "API key saved";
 "chg.assistant.saved" = "Assistant settings saved";
 "chg.chain.added" = "Chained line {name} added: {entry} → {exit}";
+"chg.chain.added_to" = "Chained line {name} added: {entry} → {exit}, in {group}";
 "chg.chain.changed" = "Chained line {name} is now {entry} → {exit}";
 "chg.chain.removed" = "Chained line {name} removed";
 "chg.conn.closed" = "Connection closed";
