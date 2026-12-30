@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- **Windows, enhanced mode:** the proxy core's log lines now show up in Linker's log; before, they were missing while enhanced mode was on. (#627)
+- **Direct connections:** when the system routes an address to a network interface that cannot be found, Linker no longer reads the list of interfaces again for every connection. (#627)
+
 ## v0.8.1
 
 **Downloads.**
